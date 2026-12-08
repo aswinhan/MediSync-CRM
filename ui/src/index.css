@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand & Semantic Colors (DESIGN.md) */
+  --color-primary: #155EEF;
+  --color-primary-hover: #004EEB;
+  --color-primary-subtle: #EFF4FF;
+  --color-on-primary: #FFFFFF;
+  --color-on-primary-subtle: #1045B8;
+
+  --color-secondary: #334155;
+  --color-on-secondary: #FFFFFF;
+
+  --color-tertiary: #0E7490;
+  --color-tertiary-subtle: #ECFEFF;
+  --color-on-tertiary: #FFFFFF;
+  --color-on-tertiary-subtle: #155E75;
+
+  --color-neutral: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1F5F9;
+  --color-surface-dark: #0F172A;
+  --color-on-surface: #0F172A;
+  --color-on-surface-muted: #475569;
+
+  --color-border: #CBD5E1;
+  --color-border-subtle: #E2E8F0;
+
+  --color-success: #047857;
+  --color-success-subtle: #ECFDF5;
+  --color-on-success: #FFFFFF;
+  --color-on-success-subtle: #065F46;
+
+  --color-warning: #B45309;
+  --color-warning-subtle: #FFFBEB;
+  --color-on-warning: #FFFFFF;
+  --color-on-warning-subtle: #92400E;
+
+  --color-error: #B91C1C;
+  --color-error-subtle: #FEF2F2;
+  --color-on-error: #FFFFFF;
+  --color-on-error-subtle: #991B1B;
+
+  /* Font Families */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-headline: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-label: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Typography Scale */
+  --text-headline-display: 28px;
+  --text-headline-display--line-height: 1.25;
+  --text-headline-display--letter-spacing: -0.02em;
+  --text-headline-display--font-weight: 700;
+
+  --text-headline-lg: 22px;
+  --text-headline-lg--line-height: 1.3;
+  --text-headline-lg--letter-spacing: -0.015em;
+  --text-headline-lg--font-weight: 600;
+
+  --text-headline-md: 16px;
+  --text-headline-md--line-height: 1.4;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-headline-md--font-weight: 600;
+
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 1.55;
+  --text-body-lg--letter-spacing: 0em;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 1.5;
+  --text-body-md--letter-spacing: 0em;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 1.45;
+  --text-body-sm--letter-spacing: 0em;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 1.35;
+  --text-label-lg--letter-spacing: 0em;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 1.3;
+  --text-label-md--letter-spacing: 0.02em;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 1.3;
+  --text-label-sm--letter-spacing: 0.01em;
+  --text-label-sm--font-weight: 500;
+
+  /* Border Radii */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Spacing Tokens */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+
+  /* Elevation Shadows */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-overlay: 0 12px 32px rgba(15, 23, 42, 0.12);
+
+  /* Motion */
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-neutral);
+    color: var(--color-on-surface);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.mono-id {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.clinical-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(21, 94, 239, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(21, 94, 239, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}

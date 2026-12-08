@@ -1,0 +1,398 @@
+import { useEffect } from 'react';
+import { useFormContext, useWatch } from 'react-hook-form';
+import { AlertTriangle, CloudDownload } from 'lucide-react';
+import {
+  Button,
+  ConditionalPanel,
+  FormInput,
+  FormSelect,
+} from '../../../components/ui';
+import { US_STATE_OPTIONS } from '../../../constants/practitionerCatalogs';
+import {
+  BUTTON_SIZE,
+  BUTTON_VARIANT,
+  CONDITIONAL_PANEL_TONE,
+} from '../../../types/constants';
+import type { PractitionerWizardFormValues } from './practitionerSchema';
+
+export interface Step1IdentityAddressesProps {
+  onPullSalesforcePrefill?: (salesforceId: string) => void;
+}
+
+export function Step1IdentityAddresses({
+  onPullSalesforcePrefill,
+}: Step1IdentityAddressesProps) {
+  const {
+    register,
+    control,
+    setValue,
+    formState: { errors },
+  } = useFormContext<PractitionerWizardFormValues>();
+
+  const isMedicareProvider = useWatch({
+    control,
+    name: 'medicareProvider',
+  });
+  const isSameAsOffice = useWatch({
+    control,
+    name: 'sameAsOfficeAddress',
+  });
+  const officeAddress = useWatch({
+    control,
+    name: 'officeAddress',
+  });
+  const salesforceProfileId = useWatch({
+    control,
+    name: 'salesforceProfileId',
+  });
+
+  useEffect(() => {
+    if (!isSameAsOffice) {
+      return;
+    }
+    setValue('homeAddress', { ...officeAddress }, { shouldDirty: true });
+  }, [isSameAsOffice, officeAddress, setValue]);
+
+  return (
+    <div className="flex flex-col gap-lg">
+      {/* Card 1: Submission & Practitioner Identity */}
+      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
+        <header className="pb-md border-b border-border-subtle">
+          <h2 className="font-headline text-headline-lg text-on-surface">
+            Submission &amp; Practitioner Identity
+          </h2>
+          <p className="font-body text-body-sm text-on-surface-muted">
+            Enter legal practitioner identifiers exactly as registered with
+            NPPES and Michigan LARA.
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+          <FormInput
+            label="Submission Date"
+            type="date"
+            required
+            isTabular
+            errorMessage={errors.submissionDate?.message}
+            {...register('submissionDate')}
+          />
+
+          <FormInput
+            label="Salesforce Credentialing Profile ID"
+            placeholder="a20BZ..."
+            isMonospace
+            helperText="Optional: pre-fill from MDHHS if provided by PIHP."
+            errorMessage={errors.salesforceProfileId?.message}
+            rightAdornment={
+              <Button
+                variant={BUTTON_VARIANT.SECONDARY}
+                size={BUTTON_SIZE.MD}
+                leftIcon={
+                  <CloudDownload className="h-4 w-4 text-tertiary" aria-hidden="true" />
+                }
+                onClick={() =>
+                  onPullSalesforcePrefill?.(salesforceProfileId)
+                }
+              >
+                Pull Existing
+              </Button>
+            }
+            {...register('salesforceProfileId')}
+          />
+
+          <FormInput
+            label="First Name"
+            required
+            placeholder="Legal first name"
+            errorMessage={errors.firstName?.message}
+            {...register('firstName')}
+          />
+
+          <FormInput
+            label="Middle Initial"
+            maxLength={1}
+            placeholder="Optional"
+            errorMessage={errors.middleInitial?.message}
+            {...register('middleInitial')}
+          />
+
+          <FormInput
+            label="Last Name"
+            required
+            placeholder="Legal last name"
+            errorMessage={errors.lastName?.message}
+            {...register('lastName')}
+          />
+
+          <FormInput
+            label="Former Last Name"
+            placeholder="Optional"
+            errorMessage={errors.formerLastName?.message}
+            {...register('formerLastName')}
+          />
+
+          <FormInput
+            label="Work Email"
+            type="email"
+            placeholder="practitioner@organization.org"
+            errorMessage={errors.email?.message}
+            {...register('email')}
+          />
+
+          <FormInput
+            label="Date of Birth"
+            type="date"
+            required
+            isTabular
+            errorMessage={errors.dateOfBirth?.message}
+            {...register('dateOfBirth')}
+          />
+
+          <FormInput
+            label="Tax ID #"
+            required
+            inputMode="numeric"
+            maxLength={9}
+            isMonospace
+            isTabular
+            placeholder="9-digit SSN or EIN"
+            helperText="9-digit SSN or EIN (encrypted at rest)."
+            errorMessage={errors.taxId?.message}
+            {...register('taxId')}
+          />
+
+          <div className="md:col-span-2 flex flex-col gap-xs">
+            <FormInput
+              label="Practitioner NPI #"
+              required
+              inputMode="numeric"
+              maxLength={10}
+              isMonospace
+              isTabular
+              placeholder="10-digit Individual NPI"
+              errorMessage={errors.npi?.message}
+              {...register('npi')}
+            />
+            <div className="rounded-md bg-warning-subtle border border-border-subtle border-l-[3px] border-l-warning p-sm flex items-center gap-sm mt-xs">
+              <AlertTriangle
+                className="h-[18px] w-[18px] text-warning shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-body text-body-sm text-on-warning-subtle">
+                Important: Individual Practitioner NPI only. Organizational NPI
+                number must not be used.
+              </span>
+            </div>
+          </div>
+
+          {/* Medicare Provider Checkbox + Conditional Reveal */}
+          <div className="md:col-span-2 pt-sm border-t border-border-subtle flex flex-col gap-md">
+            <label className="flex items-start gap-sm cursor-pointer select-none">
+              <input
+                type="checkbox"
+                className="w-4 h-4 mt-1 rounded-sm border-border text-primary focus:ring-primary"
+                {...register('medicareProvider', {
+                  onChange: (event) => {
+                    const isChecked = (event.target as HTMLInputElement).checked;
+                    if (!isChecked) {
+                      setValue('medicareNumber', '', { shouldDirty: true });
+                    }
+                  },
+                })}
+              />
+              <div className="flex flex-col">
+                <span className="font-label text-label-lg text-on-surface">
+                  Medicare Provider?
+                </span>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Medicare and/or MI Health Link Provider
+                </span>
+              </div>
+            </label>
+
+            <ConditionalPanel
+              isVisible={Boolean(isMedicareProvider)}
+              tone={CONDITIONAL_PANEL_TONE.INFO}
+            >
+              <FormInput
+                label="Medicare Number"
+                required
+                inputMode="numeric"
+                isMonospace
+                isTabular
+                placeholder="Enter Medicare / PTAN number"
+                helperText="Required when enrolled as a Medicare or MI Health Link provider."
+                containerClassName="max-w-[440px]"
+                errorMessage={errors.medicareNumber?.message}
+                {...register('medicareNumber')}
+              />
+            </ConditionalPanel>
+          </div>
+        </div>
+      </section>
+
+      {/* Card 2: Office Address */}
+      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
+        <header className="pb-md border-b border-border-subtle">
+          <h2 className="font-headline text-headline-lg text-on-surface">
+            Office Address
+          </h2>
+          <p className="font-body text-body-sm text-on-surface-muted">
+            Primary clinical practice location for MDHHS directory listing.
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+          <FormInput
+            label="Office Address Street 1"
+            required
+            placeholder="Street address"
+            containerClassName="md:col-span-2"
+            errorMessage={errors.officeAddress?.street1?.message}
+            {...register('officeAddress.street1')}
+          />
+
+          <FormInput
+            label="Office Address Street 2"
+            placeholder="Suite, building, or floor (optional)"
+            containerClassName="md:col-span-2"
+            errorMessage={errors.officeAddress?.street2?.message}
+            {...register('officeAddress.street2')}
+          />
+
+          <FormInput
+            label="City"
+            required
+            placeholder="City"
+            errorMessage={errors.officeAddress?.city?.message}
+            {...register('officeAddress.city')}
+          />
+
+          <FormSelect
+            label="State"
+            required
+            options={US_STATE_OPTIONS}
+            placeholder="Select state..."
+            errorMessage={errors.officeAddress?.state?.message}
+            {...register('officeAddress.state')}
+          />
+
+          <FormInput
+            label="Zipcode"
+            required
+            inputMode="numeric"
+            isTabular
+            placeholder="5-digit ZIP"
+            errorMessage={errors.officeAddress?.zipcode?.message}
+            {...register('officeAddress.zipcode')}
+          />
+
+          <FormInput
+            label="County"
+            required
+            placeholder="e.g., Wayne"
+            helperText="Enter county name, e.g., Wayne, Oakland — do not enter country."
+            errorMessage={errors.officeAddress?.county?.message}
+            {...register('officeAddress.county')}
+          />
+        </div>
+      </section>
+
+      {/* Card 3: Home Address */}
+      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
+        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+          <div>
+            <h2 className="font-headline text-headline-lg text-on-surface">
+              Home Address
+            </h2>
+            <p className="font-body text-body-sm text-on-surface-muted">
+              Private residential address for MDHHS CVO background verification.
+            </p>
+          </div>
+
+          <label className="inline-flex items-center gap-sm cursor-pointer select-none">
+            <input
+              type="checkbox"
+              className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
+              {...register('sameAsOfficeAddress', {
+                onChange: (event) => {
+                  const isChecked = (event.target as HTMLInputElement).checked;
+                  if (isChecked) {
+                    setValue(
+                      'homeAddress',
+                      { ...officeAddress },
+                      { shouldDirty: true },
+                    );
+                  }
+                },
+              })}
+            />
+            <span className="font-label text-label-lg text-on-surface">
+              Same as Office Address
+            </span>
+          </label>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+          <FormInput
+            label="Home Address Street 1"
+            required={!isSameAsOffice}
+            disabled={isSameAsOffice}
+            placeholder="Residential street address"
+            containerClassName="md:col-span-2"
+            errorMessage={errors.homeAddress?.street1?.message}
+            {...register('homeAddress.street1')}
+          />
+
+          <FormInput
+            label="Home Address Street 2"
+            disabled={isSameAsOffice}
+            placeholder="Apartment or unit (optional)"
+            containerClassName="md:col-span-2"
+            errorMessage={errors.homeAddress?.street2?.message}
+            {...register('homeAddress.street2')}
+          />
+
+          <FormInput
+            label="City"
+            required={!isSameAsOffice}
+            disabled={isSameAsOffice}
+            placeholder="City"
+            errorMessage={errors.homeAddress?.city?.message}
+            {...register('homeAddress.city')}
+          />
+
+          <FormSelect
+            label="State"
+            required={!isSameAsOffice}
+            disabled={isSameAsOffice}
+            options={US_STATE_OPTIONS}
+            placeholder="Select state..."
+            errorMessage={errors.homeAddress?.state?.message}
+            {...register('homeAddress.state')}
+          />
+
+          <FormInput
+            label="Zipcode"
+            required={!isSameAsOffice}
+            disabled={isSameAsOffice}
+            inputMode="numeric"
+            isTabular
+            placeholder="5-digit ZIP"
+            errorMessage={errors.homeAddress?.zipcode?.message}
+            {...register('homeAddress.zipcode')}
+          />
+
+          <FormInput
+            label="County"
+            required={!isSameAsOffice}
+            disabled={isSameAsOffice}
+            placeholder="e.g., Wayne"
+            errorMessage={errors.homeAddress?.county?.message}
+            {...register('homeAddress.county')}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
