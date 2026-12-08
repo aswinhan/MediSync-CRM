@@ -24,7 +24,6 @@ import {
   ArrowUpDown,
   CheckCircle2,
   CloudDownload,
-  CloudUpload,
   Columns3,
   Download,
   Edit3,
@@ -46,6 +45,7 @@ import {
 import {
   Button,
   ConfirmDeleteModal,
+  CustomSelect,
   StatusBadge,
 } from '../../components/ui';
 import {
@@ -123,24 +123,48 @@ const PSV_STATUS_BADGE_MAP: Record<PsvStatus, BadgeVariant> = {
   [PSV_STATUS.EXPIRED]: BADGE_VARIANT.ERROR,
 };
 
-const SPECIALTY_FILTER_OPTIONS: readonly string[] = [
-  'Social Worker',
-  'Adult Psych',
-  'Child Psych',
-  'Clinical Psych',
-  'SUD Detox',
-  'Co-occurring',
-];
-
 const COLUMN_LABEL_MAP: Record<string, string> = {
   fullName: 'Practitioner',
   npi: 'NPI & Tax ID',
-  specialty: 'Specialty & LARA',
   completedSteps: 'Progress',
   profileStatus: 'Profile Status',
   psvStatus: 'PSV Status',
   syncStatus: 'Salesforce Sync',
 };
+
+const PROFILE_STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'Profile Status: All' },
+  { value: PROFILE_STATUS.DRAFT, label: 'Draft' },
+  { value: PROFILE_STATUS.IN_REVIEW, label: 'In Review' },
+  { value: PROFILE_STATUS.COMPLETED, label: 'Completed' },
+  { value: PROFILE_STATUS.PUBLISHED, label: 'Published' },
+  { value: PROFILE_STATUS.AMENDMENT_DRAFT, label: 'Amendment Draft' },
+] as const;
+
+const PSV_STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'PSV Status: All' },
+  { value: PSV_STATUS.NOT_STARTED, label: 'Not Started' },
+  { value: PSV_STATUS.IN_PROGRESS, label: 'In-Progress' },
+  { value: PSV_STATUS.COMPLETE, label: 'Complete' },
+  { value: PSV_STATUS.EXPIRED_LICENSURE, label: 'Expired Licensure/Cert' },
+  { value: PSV_STATUS.EXPIRED, label: 'Expired' },
+] as const;
+
+const EXPIRY_FILTER_OPTIONS = [
+  { value: '', label: 'Document Expiry: All' },
+  { value: EXPIRATION_RISK.WITHIN_30D, label: 'Expiring <30d' },
+  { value: EXPIRATION_RISK.WITHIN_60D, label: 'Expiring <60d' },
+  { value: EXPIRATION_RISK.WITHIN_90D, label: 'Expiring <90d' },
+  { value: EXPIRATION_RISK.EXPIRED, label: 'Expired' },
+] as const;
+
+const SYNC_FILTER_OPTIONS = [
+  { value: '', label: 'Salesforce Sync: All' },
+  { value: SYNC_STATUS.NOT_SYNCED, label: 'Not Synced' },
+  { value: SYNC_STATUS.SYNCED, label: 'Synced' },
+  { value: SYNC_STATUS.FAILED, label: 'Sync Failed' },
+  { value: SYNC_STATUS.EDIT_LOCKED, label: 'Edit Locked' },
+] as const;
 
 export function PractitionerDirectoryPage() {
   const navigate = useNavigate();
@@ -151,7 +175,6 @@ export function PractitionerDirectoryPage() {
   const [showFiltersRow, setShowFiltersRow] = useState<boolean>(true);
   const [profileStatusFilter, setProfileStatusFilter] = useState<string>('');
   const [psvStatusFilter, setPsvStatusFilter] = useState<string>('');
-  const [specialtyFilter, setSpecialtyFilter] = useState<string>('');
   const [expiryRiskFilter, setExpiryRiskFilter] = useState<string>('');
   const [syncStatusFilter, setSyncStatusFilter] = useState<string>('');
 
@@ -261,10 +284,6 @@ export function PractitionerDirectoryPage() {
         return false;
       }
 
-      if (specialtyFilter && recordItem.specialty !== specialtyFilter) {
-        return false;
-      }
-
       if (expiryRiskFilter) {
         const riskValue: ExpirationRisk = recordItem.expirationRisk;
         if (expiryRiskFilter === EXPIRATION_RISK.WITHIN_30D) {
@@ -302,7 +321,6 @@ export function PractitionerDirectoryPage() {
     searchQuery,
     profileStatusFilter,
     psvStatusFilter,
-    specialtyFilter,
     expiryRiskFilter,
     syncStatusFilter,
   ]);
@@ -329,13 +347,6 @@ export function PractitionerDirectoryPage() {
       onClear: () => setPsvStatusFilter(''),
     });
   }
-  if (specialtyFilter) {
-    activeFilterPills.push({
-      key: 'specialty',
-      label: `Specialty: ${specialtyFilter}`,
-      onClear: () => setSpecialtyFilter(''),
-    });
-  }
   if (expiryRiskFilter) {
     activeFilterPills.push({
       key: 'expiryRisk',
@@ -355,7 +366,6 @@ export function PractitionerDirectoryPage() {
     setSearchQuery('');
     setProfileStatusFilter('');
     setPsvStatusFilter('');
-    setSpecialtyFilter('');
     setExpiryRiskFilter('');
     setSyncStatusFilter('');
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
@@ -523,36 +533,6 @@ export function PractitionerDirectoryPage() {
           );
         },
       }),
-      columnHelper.accessor('specialty', {
-        header: 'Specialty & LARA',
-        cell: ({ row }) => {
-          const record = row.original;
-          return (
-            <div className="flex flex-col tabular-nums">
-              <span className="font-body text-body-md text-on-surface">
-                {record.specialty} • {record.credentialTitle}
-              </span>
-              {record.expirationRisk === EXPIRATION_RISK.WITHIN_30D ? (
-                <StatusBadge
-                  variant={BADGE_VARIANT.ERROR}
-                  label="Expiring <30d"
-                  className="mt-xs"
-                />
-              ) : record.expirationRisk === EXPIRATION_RISK.EXPIRED ? (
-                <StatusBadge
-                  variant={BADGE_VARIANT.ERROR}
-                  label={`Expired ${record.laraExpirationDate}`}
-                  className="mt-xs"
-                />
-              ) : (
-                <span className="font-body text-body-sm text-on-surface-muted">
-                  LARA Exp. {record.laraExpirationDate}
-                </span>
-              )}
-            </div>
-          );
-        },
-      }),
       columnHelper.accessor('completedSteps', {
         header: 'Progress',
         cell: ({ row }) => {
@@ -686,11 +666,6 @@ export function PractitionerDirectoryPage() {
         header: () => <span className="block text-right">Actions</span>,
         cell: ({ row }) => {
           const record = row.original;
-          const isPushEligible =
-            canPushSalesforce &&
-            !record.editLocked &&
-            record.completedSteps === record.totalSteps &&
-            record.syncStatus !== SYNC_STATUS.SYNCED;
 
           return (
             <div className="flex items-center justify-end gap-xs">
@@ -705,31 +680,6 @@ export function PractitionerDirectoryPage() {
 
               <button
                 type="button"
-                disabled={!isPushEligible}
-                onClick={() => handlePushToSalesforce(record)}
-                aria-label={`Send ${record.fullName} to Salesforce`}
-                title={
-                  isPushEligible
-                    ? 'Push to Salesforce'
-                    : record.syncStatus === SYNC_STATUS.SYNCED
-                      ? 'Already synced'
-                      : record.editLocked
-                        ? 'Edit locked during provider amendment'
-                        : !canPushSalesforce
-                          ? 'Requires salesforce:push permission'
-                          : 'Complete all 6 steps first'
-                }
-                className={
-                  isPushEligible
-                    ? 'w-[32px] h-[32px] rounded-md border border-primary bg-primary-subtle text-on-primary-subtle hover:bg-primary hover:text-on-primary flex items-center justify-center transition-colors duration-150'
-                    : 'w-[32px] h-[32px] rounded-md border border-border-subtle bg-surface-subtle text-on-surface-muted flex items-center justify-center cursor-not-allowed'
-                }
-              >
-                <CloudUpload className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
                 aria-label={`More actions for ${record.fullName}`}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -740,7 +690,7 @@ export function PractitionerDirectoryPage() {
                     leftPx: Math.max(16, rect.right - 290),
                   });
                 }}
-                className="w-[32px] h-[32px] rounded-md border border-border bg-surface hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
+                className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
               >
                 <MoreVertical className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -749,7 +699,7 @@ export function PractitionerDirectoryPage() {
         },
       }),
     ]),
-    [canEdit, canPushSalesforce, handlePushToSalesforce, navigate, revealedTaxIds],
+    [canEdit, handlePushToSalesforce, canPushSalesforce, navigate, revealedTaxIds],
   );
 
   const table = useTable({
@@ -807,7 +757,7 @@ export function PractitionerDirectoryPage() {
             }
             onClick={() => setIsPullModalOpen(true)}
           >
-            Pull from Salesforce (by ID)
+            Pull from Salesforce
           </Button>
 
           <Button
@@ -840,7 +790,7 @@ export function PractitionerDirectoryPage() {
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
               placeholder="Search Practitioner name, NPI #, Tax ID, License #, or Salesforce Profile ID..."
-              className="w-full h-[40px] pl-9 pr-md rounded-md border border-border bg-surface text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -942,93 +892,50 @@ export function PractitionerDirectoryPage() {
         </div>
 
         {showFiltersRow && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-sm pt-sm border-t border-border-subtle">
-            <select
-              aria-label="Filter by Profile Status"
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-sm pt-sm border-t border-border-subtle">
+            <CustomSelect
+              ariaLabel="Filter by Profile Status"
+              searchable={false}
+              options={PROFILE_STATUS_FILTER_OPTIONS}
               value={profileStatusFilter}
-              onChange={(event) => {
-                setProfileStatusFilter(event.target.value);
+              onChange={(nextValue) => {
+                setProfileStatusFilter(nextValue);
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
-              className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Profile Status: All</option>
-              <option value={PROFILE_STATUS.DRAFT}>Draft</option>
-              <option value={PROFILE_STATUS.IN_REVIEW}>In Review</option>
-              <option value={PROFILE_STATUS.COMPLETED}>Completed</option>
-              <option value={PROFILE_STATUS.PUBLISHED}>Published</option>
-              <option value={PROFILE_STATUS.AMENDMENT_DRAFT}>
-                Amendment Draft
-              </option>
-            </select>
+            />
 
-            <select
-              aria-label="Filter by PSV Status"
+            <CustomSelect
+              ariaLabel="Filter by PSV Status"
+              searchable={false}
+              options={PSV_STATUS_FILTER_OPTIONS}
               value={psvStatusFilter}
-              onChange={(event) => {
-                setPsvStatusFilter(event.target.value);
+              onChange={(nextValue) => {
+                setPsvStatusFilter(nextValue);
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
-              className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">PSV Status: All</option>
-              <option value={PSV_STATUS.NOT_STARTED}>Not Started</option>
-              <option value={PSV_STATUS.IN_PROGRESS}>In-Progress</option>
-              <option value={PSV_STATUS.COMPLETE}>Complete</option>
-              <option value={PSV_STATUS.EXPIRED_LICENSURE}>
-                Expired Licensure/Cert
-              </option>
-              <option value={PSV_STATUS.EXPIRED}>Expired</option>
-            </select>
+            />
 
-            <select
-              aria-label="Filter by Specialty"
-              value={specialtyFilter}
-              onChange={(event) => {
-                setSpecialtyFilter(event.target.value);
-                setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-              }}
-              className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Specialty: All</option>
-              {SPECIALTY_FILTER_OPTIONS.map((specialtyOption) => (
-                <option key={specialtyOption} value={specialtyOption}>
-                  {specialtyOption}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by Document Expiry"
+            <CustomSelect
+              ariaLabel="Filter by Document Expiry"
+              searchable={false}
+              options={EXPIRY_FILTER_OPTIONS}
               value={expiryRiskFilter}
-              onChange={(event) => {
-                setExpiryRiskFilter(event.target.value);
+              onChange={(nextValue) => {
+                setExpiryRiskFilter(nextValue);
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
-              className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Document Expiry: All</option>
-              <option value={EXPIRATION_RISK.WITHIN_30D}>Expiring &lt;30d</option>
-              <option value={EXPIRATION_RISK.WITHIN_60D}>Expiring &lt;60d</option>
-              <option value={EXPIRATION_RISK.WITHIN_90D}>Expiring &lt;90d</option>
-              <option value={EXPIRATION_RISK.EXPIRED}>Expired</option>
-            </select>
+            />
 
-            <select
-              aria-label="Filter by Salesforce Sync"
+            <CustomSelect
+              ariaLabel="Filter by Salesforce Sync"
+              searchable={false}
+              options={SYNC_FILTER_OPTIONS}
               value={syncStatusFilter}
-              onChange={(event) => {
-                setSyncStatusFilter(event.target.value);
+              onChange={(nextValue) => {
+                setSyncStatusFilter(nextValue);
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
-              className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Salesforce Sync: All</option>
-              <option value={SYNC_STATUS.NOT_SYNCED}>Not Synced</option>
-              <option value={SYNC_STATUS.SYNCED}>Synced</option>
-              <option value={SYNC_STATUS.FAILED}>Sync Failed</option>
-              <option value={SYNC_STATUS.EDIT_LOCKED}>Edit Locked</option>
-            </select>
+            />
           </div>
         )}
 
@@ -1067,7 +974,7 @@ export function PractitionerDirectoryPage() {
       {/* Enterprise DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1260px] border-collapse text-left">
+          <table className="w-full min-w-[1040px] border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="h-[44px]">

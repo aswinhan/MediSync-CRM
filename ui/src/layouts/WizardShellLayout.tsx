@@ -10,6 +10,7 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
+import { ThemeToggleButton } from '../components/theme/ThemeProvider';
 import {
   AUTOSAVE_STATE,
   BADGE_VARIANT,
@@ -157,8 +158,8 @@ export function WizardShellLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-neutral text-on-surface">
-      {/* Sticky 64px Autosave Top Bar */}
-      <header className="h-[64px] bg-surface border-b border-border-subtle sticky top-0 z-30 px-lg flex items-center justify-between gap-md shrink-0">
+      {/* Sticky 60px Top Bar */}
+      <header className="h-[60px] bg-surface border-b border-border sticky top-0 z-30 px-5 flex items-center justify-between gap-md shrink-0">
         <div className="flex items-center gap-md min-w-0">
           <Link
             to={backTo}
@@ -193,6 +194,8 @@ export function WizardShellLayout({
         </div>
 
         <div className="flex items-center gap-sm shrink-0">
+          <ThemeToggleButton />
+
           <Button
             variant={BUTTON_VARIANT.SECONDARY}
             isLoading={isSavingDraft}
@@ -207,9 +210,9 @@ export function WizardShellLayout({
               onClick={onOpenActivityLog}
               aria-label="View Activity Log"
               title="Activity Log"
-              className="inline-flex items-center justify-center w-[40px] h-[40px] rounded-md bg-surface hover:bg-surface-subtle text-on-surface-muted border border-border transition-colors duration-150"
+              className="inline-flex items-center justify-center w-[36px] h-[36px] rounded-md bg-surface-input hover:bg-surface-subtle text-on-surface-muted hover:text-on-surface border border-border transition-colors duration-150"
             >
-              <History className="h-5 w-5" aria-hidden="true" />
+              <History className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
           )}
 
@@ -226,30 +229,24 @@ export function WizardShellLayout({
         </div>
       </header>
 
-      {/* Wizard Body: 264px Left Progress Rail + Centered Content Canvas */}
+      {/* Wizard Body: Compact 220px Midnight Indigo-Slate Left Rail + Fluid Full-Width Content */}
       <div className="flex-1 flex">
-        <aside className="w-[264px] shrink-0 bg-surface border-r border-border-subtle p-lg flex flex-col justify-between sticky top-[64px] h-[calc(100vh-64px)] overflow-y-auto">
-          <div className="flex flex-col gap-lg">
+        <aside className="w-[220px] shrink-0 bg-secondary text-on-secondary border-r border-secondary-hover p-4 flex flex-col justify-between sticky top-[60px] h-[calc(100vh-60px)] overflow-y-auto">
+          <div className="flex flex-col gap-5">
             {/* Rail Header + Overall Progress */}
-            <div className="flex flex-col gap-xs">
-              <span className="font-headline text-headline-md text-on-surface">
+            <div className="flex flex-col gap-1.5">
+              <span className="font-headline text-headline-md text-on-secondary">
                 {profileTypeLabel}
               </span>
-              <div className="flex items-center justify-between text-body-sm text-on-surface-muted tabular-nums">
+              <div className="flex items-center justify-between text-body-sm text-on-secondary/75 tabular-nums">
                 <span>
                   Step {activeStepNumber} of {totalSteps}
                 </span>
-                <span
-                  className={
-                    isAllCompleted
-                      ? 'font-label text-on-success-subtle'
-                      : 'font-label text-on-primary-subtle'
-                  }
-                >
-                  {completionPercentage}% Complete
+                <span className="font-label text-on-secondary">
+                  {completionPercentage}%
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden mt-xs">
+              <div className="w-full h-1.5 rounded-full bg-secondary-hover overflow-hidden mt-0.5">
                 <div
                   className={`h-full rounded-full transition-all duration-200 ${
                     isAllCompleted ? 'bg-success' : 'bg-primary'
@@ -260,7 +257,7 @@ export function WizardShellLayout({
             </div>
 
             {/* 6-Step Vertical Progress Navigation */}
-            <nav aria-label="Wizard steps" className="flex flex-col gap-xs">
+            <nav aria-label="Wizard steps" className="flex flex-col gap-1">
               {steps.map((stepItem) => {
                 const isActive = stepItem.stepNumber === activeStepNumber;
                 const isCompleted = stepItem.state === WIZARD_STEP_STATE.COMPLETED;
@@ -274,57 +271,57 @@ export function WizardShellLayout({
                     aria-current={isActive ? 'step' : undefined}
                     onClick={() => onSelectStep(stepItem.stepNumber)}
                     className={[
-                      'w-full text-left p-sm rounded-md flex items-center gap-sm transition-colors duration-150',
+                      'w-full text-left p-2 rounded-md flex items-center gap-2.5 transition-colors duration-150',
                       isActive
-                        ? 'bg-primary-subtle text-on-primary-subtle'
-                        : 'hover:bg-surface-subtle text-on-surface',
+                        ? 'bg-primary text-on-primary'
+                        : 'hover:bg-secondary-hover text-on-secondary/85',
                     ].join(' ')}
                   >
                     {isActive ? (
-                      <span className="w-[24px] h-[24px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="w-[22px] h-[22px] rounded-full bg-white/20 text-white font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     ) : isCompleted ? (
-                      <span className="w-[24px] h-[24px] rounded-full bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
-                        <Check className="h-4 w-4" aria-hidden="true" />
+                      <span className="w-[22px] h-[22px] rounded-full bg-success text-on-success flex items-center justify-center shrink-0">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       </span>
                     ) : isError ? (
-                      <span className="w-[24px] h-[24px] rounded-full bg-error-subtle text-on-error-subtle font-label text-label-md flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="w-[22px] h-[22px] rounded-full bg-error text-on-error font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     ) : isPsv ? (
-                      <span className="w-[24px] h-[24px] rounded-full border border-tertiary text-tertiary font-label text-label-md flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="w-[22px] h-[22px] rounded-full border border-tertiary text-tertiary font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     ) : (
-                      <span className="w-[24px] h-[24px] rounded-full border border-border text-on-surface-muted font-label text-label-md flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="w-[22px] h-[22px] rounded-full border border-on-secondary/30 text-on-secondary/70 font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     )}
 
                     <div className="flex flex-col min-w-0">
-                      <span className="font-label text-label-md leading-tight truncate">
+                      <span className="font-label text-label-sm leading-tight truncate">
                         {stepItem.title}
                       </span>
 
-                      {isPsv && !isCompleted ? (
+                      {isPsv && !isCompleted && !isActive ? (
                         <StatusBadge
                           variant={BADGE_VARIANT.PSV}
                           label="PSV"
                           icon={<ShieldCheck className="h-3 w-3" aria-hidden="true" />}
-                          className="mt-xs"
+                          className="mt-0.5"
                         />
                       ) : (
                         <span
                           className={[
-                            'font-body text-body-sm',
+                            'font-body text-[11px]',
                             isActive
-                              ? 'text-on-primary-subtle'
+                              ? 'text-white/85'
                               : isCompleted
-                                ? 'text-on-success-subtle'
+                                ? 'text-success'
                                 : isError
                                   ? 'text-error'
-                                  : 'text-on-surface-muted',
+                                  : 'text-on-secondary/60',
                           ].join(' ')}
                         >
                           {getDefaultStepSubtitle(stepItem)}
@@ -338,17 +335,17 @@ export function WizardShellLayout({
           </div>
 
           {/* Bottom Rail Helper Card */}
-          <div className="p-md rounded-lg bg-neutral border border-border-subtle flex items-start gap-sm">
-            <Info className="h-[18px] w-[18px] text-primary shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="font-body text-body-sm text-on-surface-muted">
+          <div className="p-3 rounded-lg bg-secondary-hover/70 border border-white/10 flex items-start gap-2">
+            <Info className="h-4 w-4 text-primary-subtle shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="font-body text-[11px] leading-snug text-on-secondary/75">
               {railHelperMessage}
             </p>
           </div>
         </aside>
 
-        {/* Centered Single-Focus Content Canvas (max-width 920px) */}
-        <main className="flex-1 min-w-0 p-xl flex flex-col items-center">
-          <div className="w-full max-w-[920px] flex flex-col gap-lg">
+        {/* Fluid Full-Width Content Canvas (max-w-[1440px], 20px padding) */}
+        <main className="flex-1 min-w-0 p-5">
+          <div className="w-full max-w-[1440px] mx-auto flex flex-col gap-4">
             {children ?? <Outlet />}
           </div>
         </main>

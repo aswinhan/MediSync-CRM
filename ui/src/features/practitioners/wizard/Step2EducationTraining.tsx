@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {
   Button,
+  FormDatePicker,
   FormInput,
   FormSelect,
   StatusBadge,
@@ -117,10 +118,10 @@ export function Step2EducationTraining() {
   }
 
   return (
-    <div className="flex flex-col gap-lg">
+    <div className="space-y-4">
       {/* Card 1: Education */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Education
@@ -161,9 +162,9 @@ export function Step2EducationTraining() {
               {educationFields.map((educationField, recordIndex) => (
                 <div
                   key={educationField.id}
-                  className="rounded-lg border border-border-subtle bg-neutral p-md flex flex-col gap-md"
+                  className="rounded-lg border border-border-subtle bg-surface-subtle p-4 space-y-3.5"
                 >
-                  <div className="flex items-center justify-between gap-sm pb-sm border-b border-border-subtle">
+                  <div className="flex items-center justify-between gap-sm pb-2.5 border-b border-border-subtle">
                     <span className="font-headline text-headline-md text-on-surface">
                       Education #{recordIndex + 1}
                     </span>
@@ -184,7 +185,7 @@ export function Step2EducationTraining() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                     <FormSelect
                       label="Degree"
                       required
@@ -196,11 +197,10 @@ export function Step2EducationTraining() {
                       {...register(`educationRecords.${recordIndex}.degree`)}
                     />
 
-                    <FormInput
+                    <FormDatePicker
                       label="Graduation Date"
-                      type="date"
                       required
-                      isTabular
+                      placeholder="YYYY-MM-DD"
                       errorMessage={
                         errors.educationRecords?.[recordIndex]?.graduationDate
                           ?.message
@@ -270,15 +270,15 @@ export function Step2EducationTraining() {
       </section>
 
       {/* Card 2: Post-Graduate Medical Training */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Post-Graduate Medical Training
             </h2>
             <p className="font-body text-body-sm text-on-surface-muted">
-              Include internships, residencies, fellowships, or clinical
-              preceptorships.
+              Include internships, residencies, fellowships, or supervised
+              practicums.
             </p>
           </div>
 
@@ -318,9 +318,9 @@ export function Step2EducationTraining() {
                 return (
                   <div
                     key={trainingField.id}
-                    className="rounded-lg border border-border-subtle bg-neutral p-md flex flex-col gap-md"
+                    className="rounded-lg border border-border-subtle bg-surface-subtle p-4 space-y-3.5"
                   >
-                    <div className="flex items-center justify-between gap-sm pb-sm border-b border-border-subtle">
+                    <div className="flex items-center justify-between gap-sm pb-2.5 border-b border-border-subtle">
                       <span className="font-headline text-headline-md text-on-surface">
                         Training #{recordIndex + 1}
                         {selectedType ? ` — ${selectedType}` : ''}
@@ -345,7 +345,7 @@ export function Step2EducationTraining() {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                       <FormSelect
                         label="Medical Training Type"
                         required
@@ -375,9 +375,9 @@ export function Step2EducationTraining() {
                       />
 
                       <FormInput
-                        label="Medical Training Hospital Name"
+                        label="Training Facility Name"
                         required
-                        placeholder="Hospital or clinic name"
+                        placeholder="Facility or program site name"
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.hospitalName
                             ?.message
@@ -388,7 +388,7 @@ export function Step2EducationTraining() {
                       />
 
                       <FormInput
-                        label="Medical Training Hospital Address"
+                        label="Training Facility Address"
                         required
                         placeholder="Street, city, state, ZIP"
                         errorMessage={
@@ -400,11 +400,10 @@ export function Step2EducationTraining() {
                         )}
                       />
 
-                      <FormInput
+                      <FormDatePicker
                         label="Training Start Date"
-                        type="date"
                         required
-                        isTabular
+                        placeholder="YYYY-MM-DD"
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.startDate
                             ?.message
@@ -414,11 +413,10 @@ export function Step2EducationTraining() {
                         )}
                       />
 
-                      <FormInput
+                      <FormDatePicker
                         label="Training End Date"
-                        type="date"
                         required
-                        isTabular
+                        placeholder="YYYY-MM-DD"
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.endDate
                             ?.message
@@ -460,21 +458,22 @@ export function Step2EducationTraining() {
         )}
       </section>
 
-      {/* Card 3: Hospital Affiliations */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      {/* Card 3: Facility Affiliations */}
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
-              Hospital Affiliations
+              Facility Affiliations
             </h2>
             <p className="font-body text-body-sm text-on-surface-muted">
-              List current and past hospital privileges or clinical affiliations.
+              List current and past facility privileges or practice
+              affiliations.
             </p>
           </div>
 
           <label className="inline-flex items-center gap-sm cursor-pointer select-none">
             <span className="font-label text-label-lg text-on-surface">
-              Has Hospital Affiliations
+              Has Facility Affiliations
             </span>
             <input
               type="checkbox"
@@ -510,9 +509,9 @@ export function Step2EducationTraining() {
                 return (
                   <div
                     key={affiliationField.id}
-                    className="rounded-lg border border-border-subtle bg-neutral p-md flex flex-col gap-md"
+                    className="rounded-lg border border-border-subtle bg-surface-subtle p-4 space-y-3.5"
                   >
-                    <div className="flex items-center justify-between gap-sm pb-sm border-b border-border-subtle">
+                    <div className="flex items-center justify-between gap-sm pb-2.5 border-b border-border-subtle">
                       <div className="flex items-center gap-sm">
                         <span className="font-headline text-headline-md text-on-surface">
                           Affiliation #{recordIndex + 1}
@@ -545,11 +544,11 @@ export function Step2EducationTraining() {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                       <FormInput
-                        label="Hospital Affiliation Name"
+                        label="Facility Affiliation Name"
                         required
-                        placeholder="Hospital name"
+                        placeholder="Facility name"
                         errorMessage={
                           errors.hospitalAffiliations?.[recordIndex]
                             ?.hospitalName?.message
@@ -560,9 +559,9 @@ export function Step2EducationTraining() {
                       />
 
                       <FormInput
-                        label="Hospital Affiliation Address"
+                        label="Facility Affiliation Address"
                         required
-                        placeholder="Hospital address"
+                        placeholder="Facility address"
                         errorMessage={
                           errors.hospitalAffiliations?.[recordIndex]
                             ?.hospitalAddress?.message
@@ -576,7 +575,7 @@ export function Step2EducationTraining() {
                         label="Category of Membership"
                         required
                         placeholder="e.g., Active Attending, Consulting Staff"
-                        containerClassName="md:col-span-2"
+                        containerClassName="lg:col-span-2"
                         errorMessage={
                           errors.hospitalAffiliations?.[recordIndex]
                             ?.membershipCategory?.message
@@ -586,7 +585,7 @@ export function Step2EducationTraining() {
                         )}
                       />
 
-                      <div className="md:col-span-2 flex items-center">
+                      <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 flex items-center">
                         <label className="inline-flex items-center gap-sm cursor-pointer select-none">
                           <input
                             type="checkbox"
@@ -615,11 +614,10 @@ export function Step2EducationTraining() {
                         </label>
                       </div>
 
-                      <FormInput
+                      <FormDatePicker
                         label="Start Date of Affiliation"
-                        type="date"
                         required
-                        isTabular
+                        placeholder="YYYY-MM-DD"
                         errorMessage={
                           errors.hospitalAffiliations?.[recordIndex]?.startDate
                             ?.message
@@ -630,11 +628,10 @@ export function Step2EducationTraining() {
                       />
 
                       {!isCurrentAffiliation && (
-                        <FormInput
+                        <FormDatePicker
                           label="End Date of Affiliation"
-                          type="date"
                           required
-                          isTabular
+                          placeholder="YYYY-MM-DD"
                           errorMessage={
                             errors.hospitalAffiliations?.[recordIndex]?.endDate
                               ?.message
@@ -656,24 +653,24 @@ export function Step2EducationTraining() {
               className="w-full h-[44px] rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
             >
               <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
-              <span>Add Another Hospital Affiliation</span>
+              <span>Add Another Facility Affiliation</span>
             </button>
           </>
         ) : (
-          <div className="rounded-lg border border-dashed border-border bg-neutral p-lg flex flex-col items-center justify-center gap-sm text-center">
+          <div className="rounded-lg border border-dashed border-border bg-surface-subtle p-lg flex flex-col items-center justify-center gap-sm text-center">
             <Building2
               className="h-7 w-7 text-on-surface-muted"
               aria-hidden="true"
             />
             <p className="font-body text-body-md text-on-surface-muted">
-              No hospital affiliations added
+              No facility affiliations added
             </p>
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               size={BUTTON_SIZE.SM}
               onClick={handleAddAffiliation}
             >
-              + Add Hospital Affiliation
+              + Add Facility Affiliation
             </Button>
           </div>
         )}

@@ -194,7 +194,7 @@ export const SEED_PRACTITIONERS: readonly PractitionerProfileRecord[] = [
     npi: '1982746105',
     taxIdClear: '621-40-3190',
     taxIdMasked: '•••-••-3190',
-    specialty: 'Clinical Psych',
+    specialty: 'Adult Psych',
     credentialTitle: 'LP',
     laraLicenseNumber: '6301014833',
     laraExpirationDate: '2026-12-28',
@@ -403,7 +403,7 @@ export const SEED_ORGANIZATIONS: readonly OrganizationProfileRecord[] = [
     id: 'org-detroit-recovery',
     organizationName: 'Detroit Community Recovery Center',
     primaryContactName: 'Angela Carter',
-    primaryContactTitle: 'Clinical Director',
+    primaryContactTitle: 'Program Director',
     cityCounty: 'Detroit / Wayne',
     einClear: '38-4107309',
     einMasked: '••-•••7309',
@@ -739,3 +739,332 @@ export const SEED_AUDIT_EVENTS: readonly AuditTrailEventRecord[] = [
     dotTone: 'warning',
   },
 ];
+
+// =========================================================================
+// Document Vault Seed Data
+// =========================================================================
+
+export const VAULT_DOC_CATEGORY = {
+  CVO_APPLICATION: 'CVO Application Docs',
+  PSV_VERIFICATION: 'PSV Verification Docs',
+} as const;
+
+export type VaultDocCategory =
+  (typeof VAULT_DOC_CATEGORY)[keyof typeof VAULT_DOC_CATEGORY];
+
+export const VAULT_SF_SYNC_STATE = {
+  SYNCED: 'Synced to ContentVersion',
+  PENDING: 'Pending Push',
+  SUPERSEDED: 'Superseded',
+} as const;
+
+export type VaultSfSyncState =
+  (typeof VAULT_SF_SYNC_STATE)[keyof typeof VAULT_SF_SYNC_STATE];
+
+export interface VaultDocumentRecord {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  sha256Short: string;
+  ucDocumentType: string;
+  category: VaultDocCategory;
+  ownerEntityType: EntityType;
+  ownerEntityId: string;
+  ownerEntityName: string;
+  expirationDate: string;
+  expirationRisk: ExpirationRisk;
+  statusLabel: string;
+  sfSyncState: VaultSfSyncState;
+  sfContentVersionId?: string;
+  isSuperseded: boolean;
+  supersededById?: string;
+  base64Hydrated: boolean;
+  uploadedAtIso: string;
+}
+
+export const SEED_VAULT_DOCUMENTS: readonly VaultDocumentRecord[] = [
+  {
+    id: 'doc-vault-001',
+    fileName: 'LARA-Ebony-License.pdf',
+    sizeBytes: 421_888,
+    sha256Short: '9f84...c21a',
+    ucDocumentType: 'LARA License',
+    category: VAULT_DOC_CATEGORY.CVO_APPLICATION,
+    ownerEntityType: ENTITY_TYPE.PRACTITIONER,
+    ownerEntityId: 'prac-ebony-reynolds',
+    ownerEntityName: 'Ebony Reynolds, LMSW',
+    expirationDate: '2026-12-26',
+    expirationRisk: EXPIRATION_RISK.WITHIN_30D,
+    statusLabel: 'Expiring in 18d',
+    sfSyncState: VAULT_SF_SYNC_STATE.SYNCED,
+    sfContentVersionId: '068BZ000002FGclYAG',
+    isSuperseded: false,
+    base64Hydrated: true,
+    uploadedAtIso: '2026-12-06T14:20:00Z',
+  },
+  {
+    id: 'doc-vault-002',
+    fileName: 'GreatLakes-COI-2026.pdf',
+    sizeBytes: 700_416,
+    sha256Short: '4b12...a09e',
+    ucDocumentType: 'Certificate of Liability',
+    category: VAULT_DOC_CATEGORY.CVO_APPLICATION,
+    ownerEntityType: ENTITY_TYPE.ORGANIZATION,
+    ownerEntityId: 'org-great-lakes',
+    ownerEntityName: 'Great Lakes Behavioral Health Network',
+    expirationDate: '2027-03-29',
+    expirationRisk: EXPIRATION_RISK.NONE,
+    statusLabel: 'Active',
+    sfSyncState: VAULT_SF_SYNC_STATE.SYNCED,
+    sfContentVersionId: '068BZ000002H9mQAS',
+    isSuperseded: false,
+    base64Hydrated: true,
+    uploadedAtIso: '2026-12-05T11:10:00Z',
+  },
+  {
+    id: 'doc-vault-003',
+    fileName: 'Preston-W9-Signed.pdf',
+    sizeBytes: 202_752,
+    sha256Short: '7c31...d44b',
+    ucDocumentType: 'W9',
+    category: VAULT_DOC_CATEGORY.CVO_APPLICATION,
+    ownerEntityType: ENTITY_TYPE.PRACTITIONER,
+    ownerEntityId: 'prac-marissa-preston',
+    ownerEntityName: 'Marissa Preston, MD',
+    expirationDate: '',
+    expirationRisk: EXPIRATION_RISK.NONE,
+    statusLabel: 'Active',
+    sfSyncState: VAULT_SF_SYNC_STATE.PENDING,
+    isSuperseded: false,
+    base64Hydrated: true,
+    uploadedAtIso: '2026-12-08T09:15:00Z',
+  },
+  {
+    id: 'doc-vault-004',
+    fileName: 'Vance-SAM-Check-2026.pdf',
+    sizeBytes: 317_440,
+    sha256Short: '2d19...88ef',
+    ucDocumentType: 'SAM.gov Check',
+    category: VAULT_DOC_CATEGORY.PSV_VERIFICATION,
+    ownerEntityType: ENTITY_TYPE.PRACTITIONER,
+    ownerEntityId: 'prac-marcus-vance',
+    ownerEntityName: 'Marcus Vance, PhD',
+    expirationDate: '2027-02-20',
+    expirationRisk: EXPIRATION_RISK.WITHIN_90D,
+    statusLabel: 'Expiring in 74d',
+    sfSyncState: VAULT_SF_SYNC_STATE.SYNCED,
+    sfContentVersionId: '068BZ000002K8pRTY',
+    isSuperseded: false,
+    base64Hydrated: true,
+    uploadedAtIso: '2026-12-04T16:40:00Z',
+  },
+  {
+    id: 'doc-vault-005',
+    fileName: 'DetroitRecovery-Malpractice-2025.pdf',
+    sizeBytes: 1_245_184,
+    sha256Short: '8a01...e37c',
+    ucDocumentType: 'Professional Liability',
+    category: VAULT_DOC_CATEGORY.CVO_APPLICATION,
+    ownerEntityType: ENTITY_TYPE.ORGANIZATION,
+    ownerEntityId: 'org-detroit-recovery',
+    ownerEntityName: 'Detroit Community Recovery Center',
+    expirationDate: '2026-11-30',
+    expirationRisk: EXPIRATION_RISK.EXPIRED,
+    statusLabel: 'Expired',
+    sfSyncState: VAULT_SF_SYNC_STATE.PENDING,
+    isSuperseded: false,
+    base64Hydrated: false,
+    uploadedAtIso: '2025-11-30T10:00:00Z',
+  },
+  {
+    id: 'doc-vault-006',
+    fileName: 'HuronValley-OIG-Check-2026.pdf',
+    sizeBytes: 289_792,
+    sha256Short: '5e22...91b0',
+    ucDocumentType: 'Office of Inspector General Check',
+    category: VAULT_DOC_CATEGORY.PSV_VERIFICATION,
+    ownerEntityType: ENTITY_TYPE.ORGANIZATION,
+    ownerEntityId: 'org-huron-valley',
+    ownerEntityName: 'Huron Valley Outpatient Clinic',
+    expirationDate: '2027-01-25',
+    expirationRisk: EXPIRATION_RISK.WITHIN_60D,
+    statusLabel: 'Expiring in 48d',
+    sfSyncState: VAULT_SF_SYNC_STATE.SYNCED,
+    sfContentVersionId: '068BZ000002M4wPLQ',
+    isSuperseded: false,
+    base64Hydrated: true,
+    uploadedAtIso: '2026-12-02T15:20:00Z',
+  },
+];
+
+// =========================================================================
+// Enterprise Staff Users Seed Data
+// =========================================================================
+
+export interface StaffUserRecord {
+  id: string;
+  fullName: string;
+  initials: string;
+  email: string;
+  password?: string;
+  department: string;
+  role: UserRole;
+  lastActiveLabel: string;
+  isActive: boolean;
+}
+
+export const SEED_STAFF_USERS: readonly StaffUserRecord[] = [
+  {
+    id: 'usr-01',
+    fullName: 'Aswin Admin',
+    initials: 'AA',
+    email: 'aswin.admin@medisync.org',
+    department: 'Platform Security & Architecture',
+    role: USER_ROLE.SUPER_ADMIN,
+    lastActiveLabel: 'Active now',
+    isActive: true,
+  },
+  {
+    id: 'usr-02',
+    fullName: 'Hannah Kowalski',
+    initials: 'HK',
+    email: 'h.kowalski@mdhhs-cvo.org',
+    department: 'Region 4 Credentialing Operations',
+    role: USER_ROLE.SUPER_ADMIN,
+    lastActiveLabel: '14 mins ago',
+    isActive: true,
+  },
+  {
+    id: 'usr-03',
+    fullName: 'Marcus Vance',
+    initials: 'MV',
+    email: 'marcus.vance@region4pihp.org',
+    department: 'CVO Intake Team',
+    role: USER_ROLE.CVO_SPECIALIST,
+    lastActiveLabel: '38 mins ago',
+    isActive: true,
+  },
+  {
+    id: 'usr-04',
+    fullName: 'Priya Patel',
+    initials: 'PP',
+    email: 'priya.patel@region4pihp.org',
+    department: 'Primary Source Verification Unit',
+    role: USER_ROLE.PSV_VERIFIER,
+    lastActiveLabel: '1 hr ago',
+    isActive: true,
+  },
+  {
+    id: 'usr-05',
+    fullName: 'Elena Rostova',
+    initials: 'ER',
+    email: 'elena.rostova@mdhhs-audit.gov',
+    department: 'MDHHS Network Compliance',
+    role: USER_ROLE.COMPLIANCE_AUDITOR,
+    lastActiveLabel: 'Today, 09:15 AM',
+    isActive: true,
+  },
+  {
+    id: 'usr-06',
+    fullName: 'David Kim',
+    initials: 'DK',
+    email: 'david.kim@region4pihp.org',
+    department: 'Provider Network Relations',
+    role: USER_ROLE.CREDENTIALING_ADMIN,
+    lastActiveLabel: 'Yesterday',
+    isActive: true,
+  },
+  {
+    id: 'usr-07',
+    fullName: 'Samantha Reed',
+    initials: 'SR',
+    email: 'samantha.reed@region4pihp.org',
+    department: 'Quality Improvement Oversight',
+    role: USER_ROLE.READ_ONLY_VIEWER,
+    lastActiveLabel: '2 days ago',
+    isActive: true,
+  },
+];
+
+// =========================================================================
+// Salesforce Sync Settings & Dispatch History Seed Data
+// =========================================================================
+
+export interface SalesforceSettingsRecord {
+  activeEnvironment: 'sit' | 'uat' | 'training' | 'prod';
+  baseUrl: string;
+  tokenUrl: string;
+  apiVersion: string;
+  clientId: string;
+  clientSecretMasked: string;
+  lastVerifiedLabel: string;
+  isConnected: boolean;
+  serviceListingsCount: number;
+  lastServiceCatalogSyncLabel: string;
+  accountSitesCount: number;
+  lastAccountSitesSyncLabel: string;
+}
+
+export const DEFAULT_SALESFORCE_SETTINGS: SalesforceSettingsRecord = {
+  activeEnvironment: 'sit',
+  baseUrl: 'https://mdhhs--sit.sandbox.my.salesforce.com',
+  tokenUrl: 'https://mdhhs--sit.sandbox.my.salesforce.com/services/oauth2/token',
+  apiVersion: 'v59.0',
+  clientId: '3MVG9pRzvMkjMb6m.MediSync.SIT.OAuthClient',
+  clientSecretMasked: '••••••••••••••••••••••••9F4A',
+  lastVerifiedLabel: 'Today at 09:42 AM',
+  isConnected: true,
+  serviceListingsCount: 42,
+  lastServiceCatalogSyncLabel: 'Today, 08:15 AM',
+  accountSitesCount: 128,
+  lastAccountSitesSyncLabel: 'Yesterday, 05:40 PM',
+};
+
+export interface SyncDispatchHistoryItem {
+  id: string;
+  entityType: EntityType;
+  entityId: string;
+  entityName: string;
+  salesforceProfileId: string;
+  dispatchTierLabel: string;
+  outcomeLabel: string;
+  isSuccess: boolean;
+  dispatchedAtLabel: string;
+}
+
+export const SEED_SYNC_HISTORY: readonly SyncDispatchHistoryItem[] = [
+  {
+    id: 'sync-hist-001',
+    entityType: ENTITY_TYPE.PRACTITIONER,
+    entityId: 'prac-ebony-reynolds',
+    entityName: 'Ebony Reynolds, LMSW',
+    salesforceProfileId: 'a20BZ000001sVvXYAU',
+    dispatchTierLabel: 'Tier 1 Composite',
+    outcomeLabel: '200 OK • Composite',
+    isSuccess: true,
+    dispatchedAtLabel: 'Today, 10:14 AM',
+  },
+  {
+    id: 'sync-hist-002',
+    entityType: ENTITY_TYPE.ORGANIZATION,
+    entityId: 'org-great-lakes',
+    entityName: 'Great Lakes Behavioral Health Network',
+    salesforceProfileId: 'a20BZ000001sOrg1AU',
+    dispatchTierLabel: 'Tier 3 Composite Graph',
+    outcomeLabel: '200 OK • Composite Graph',
+    isSuccess: true,
+    dispatchedAtLabel: 'Today, 09:42 AM',
+  },
+  {
+    id: 'sync-hist-003',
+    entityType: ENTITY_TYPE.PRACTITIONER,
+    entityId: 'prac-marcus-vance',
+    entityName: 'Marcus Vance, PhD',
+    salesforceProfileId: 'a20BZ000001sVw8YAE',
+    dispatchTierLabel: 'Tier 1 Composite',
+    outcomeLabel: '200 OK • Composite',
+    isSuccess: true,
+    dispatchedAtLabel: 'Dec 04, 04:22 PM',
+  },
+];
+

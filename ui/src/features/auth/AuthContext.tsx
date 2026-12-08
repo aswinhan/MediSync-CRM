@@ -1,19 +1,17 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { profileStoreActions } from '../../services/profileStore';
 import { USER_ROLE, type UserRole } from '../../types/constants';
 import {
-  AUTH_METHOD,
   AuthContext,
   type AuthContextValue,
-  type AuthMethod,
   type AuthenticatedUser,
-  type PendingMfaChallenge,
 } from './authContextStore';
 import {
   ROLE_PERMISSIONS,
   type PermissionKey,
 } from './permissions';
 
-const SESSION_STORAGE_KEY = 'medisync.auth.session.v1';
+const SESSION_STORAGE_KEY = 'medisync.auth.session.v2';
 const RBAC_PERMISSIONS_STORAGE_KEY = 'medisync.rbac.permissions.v1';
 
 function readStoredRolePermissions(): Record<
@@ -48,7 +46,7 @@ function persistRolePermissions(
       JSON.stringify(nextMap),
     );
   } catch {
-    // Ignore storage quota errors in prototype mode.
+    // Ignore storage quota errors in local mode.
   }
 }
 
@@ -58,7 +56,9 @@ interface StoredAuthSession {
 
 function readStoredUser(): AuthenticatedUser | null {
   try {
-    const serialized = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    const serialized =
+      window.localStorage.getItem(SESSION_STORAGE_KEY) ??
+      window.sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (!serialized) {
       return null;
     }
@@ -69,6 +69,17 @@ function readStoredUser(): AuthenticatedUser | null {
       typeof parsed.user.fullName === 'string' &&
       typeof parsed.user.role === 'string'
     ) {
+      const latestRecord = profileStoreActions.findStaffUserByEmail(
+        parsed.user.email,
+      );
+      if (latestRecord) {
+        return {
+          ...parsed.user,
+          role: latestRecord.role,
+          fullName: latestRecord.fullName,
+          initials: latestRecord.initials,
+        };
+      }
       return parsed.user;
     }
     return null;
@@ -77,39 +88,46 @@ function readStoredUser(): AuthenticatedUser | null {
   }
 }
 
-function persistUser(nextUser: AuthenticatedUser | null): void {
+function persistUser(
+  nextUser: AuthenticatedUser | null,
+  rememberMe = false,
+): void {
   try {
     if (!nextUser) {
       window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
       return;
     }
-    const payload: StoredAuthSession = { user: nextUser };
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+    const payload = JSON.stringify({ user: nextUser } satisfies StoredAuthSession);
+    if (rememberMe) {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, payload);
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } else {
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, payload);
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
   } catch {
-    // Ignore storage quota / private mode failures in prototype mode.
+    // Ignore storage quota / private mode failures.
   }
 }
 
-function deriveDisplayUser(
-  email: string,
-  authMethod: AuthMethod,
-): AuthenticatedUser {
+function deriveUserFromEmail(email: string): AuthenticatedUser {
   const normalizedEmail = email.trim().toLowerCase();
-  const localPart = normalizedEmail.split('@')[0] ?? 'aswin.admin';
+  const matchedStaff = profileStoreActions.findStaffUserByEmail(normalizedEmail);
+  if (matchedStaff) {
+    return {
+      id: matchedStaff.id,
+      fullName: matchedStaff.fullName,
+      initials: matchedStaff.initials,
+      email: matchedStaff.email,
+      role: matchedStaff.role,
+    };
+  }
+
+  const localPart = normalizedEmail.split('@')[0] ?? 'user';
   const nameTokens = localPart
     .split(/[._-]+/)
     .filter((token) => token.length > 0);
-
-  if (normalizedEmail.includes('kowalski')) {
-    return {
-      id: 'usr_hannah_kowalski',
-      fullName: 'Hannah Kowalski',
-      initials: 'HK',
-      email: normalizedEmail,
-      role: USER_ROLE.SUPER_ADMIN,
-      authMethod,
-    };
-  }
 
   const formattedName =
     nameTokens.length >= 2
@@ -117,20 +135,19 @@ function deriveDisplayUser(
           .slice(0, 2)
           .map((token) => token.charAt(0).toUpperCase() + token.slice(1))
           .join(' ')
-      : 'Aswin Admin';
+      : localPart.charAt(0).toUpperCase() + localPart.slice(1);
 
   const initials =
     nameTokens.length >= 2
-      ? `${nameTokens[0]?.charAt(0) ?? 'A'}${nameTokens[1]?.charAt(0) ?? 'S'}`.toUpperCase()
-      : 'AS';
+      ? `${nameTokens[0]?.charAt(0) ?? 'U'}${nameTokens[1]?.charAt(0) ?? 'S'}`.toUpperCase()
+      : formattedName.slice(0, 2).toUpperCase() || 'US';
 
   return {
-    id: `usr_${localPart.replace(/[^a-z0-9]/g, '_') || 'admin'}`,
+    id: `usr_${localPart.replace(/[^a-z0-9]/g, '_') || 'member'}`,
     fullName: formattedName,
     initials,
-    email: normalizedEmail || 'aswin.admin@mdhhs-cvo.org',
-    role: USER_ROLE.SUPER_ADMIN,
-    authMethod,
+    email: normalizedEmail,
+    role: USER_ROLE.READ_ONLY_VIEWER,
   };
 }
 
@@ -145,83 +162,115 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [rolePermissionsMap, setRolePermissionsMap] = useState<
     Record<UserRole, readonly PermissionKey[]>
   >(() => readStoredRolePermissions());
-  const [pendingMfaChallenge, setPendingMfaChallenge] =
-    useState<PendingMfaChallenge | null>(null);
 
-  const commitUserSession = useCallback((nextUser: AuthenticatedUser | null) => {
-    setUser(nextUser);
-    persistUser(nextUser);
-  }, []);
+  const commitUserSession = useCallback(
+    (nextUser: AuthenticatedUser | null, rememberMe = false) => {
+      setUser(nextUser);
+      persistUser(nextUser, rememberMe);
+    },
+    [],
+  );
 
-  const startCredentialsSignIn = useCallback(
+  const signInWithDatabaseCredentials = useCallback(
     (
       email: string,
       password: string,
-      rememberDevice: boolean,
+      rememberMe: boolean,
     ): { ok: true } | { ok: false; errorMessage: string } => {
-      const trimmedEmail = email.trim();
+      const trimmedEmail = email.trim().toLowerCase();
       const trimmedPassword = password.trim();
 
       if (!trimmedEmail || !trimmedEmail.includes('@') || trimmedPassword.length < 4) {
         return {
           ok: false,
           errorMessage:
-            'Invalid work email or password. Repeated failures will lock this account for 15 minutes.',
+            'Enter a valid work email address and password (minimum 4 characters).',
         };
       }
 
-      setPendingMfaChallenge({
-        email: trimmedEmail,
-        rememberDevice,
-      });
-      return { ok: true };
-    },
-    [],
-  );
-
-  const verifyMfaCode = useCallback(
-    (
-      sixDigitCode: string,
-    ): { ok: true } | { ok: false; errorMessage: string } => {
-      const normalizedCode = sixDigitCode.replace(/\D/g, '');
-      if (normalizedCode.length !== 6) {
+      const existingStaff = profileStoreActions.findStaffUserByEmail(trimmedEmail);
+      if (existingStaff && !existingStaff.isActive) {
         return {
           ok: false,
           errorMessage:
-            'Please enter all 6 digits from your enterprise authenticator app.',
+            'This account has been suspended. Contact a Super Admin in Users & RBAC.',
         };
       }
 
-      const targetEmail =
-        pendingMfaChallenge?.email ?? 'h.kowalski@mdhhs-cvo.org';
-      const authenticatedUser = deriveDisplayUser(
-        targetEmail,
-        AUTH_METHOD.CREDENTIALS_MFA,
-      );
-      setPendingMfaChallenge(null);
-      commitUserSession(authenticatedUser);
+      if (
+        existingStaff &&
+        existingStaff.password &&
+        existingStaff.password !== password
+      ) {
+        return {
+          ok: false,
+          errorMessage: 'Incorrect password for this account.',
+        };
+      }
+
+      const authenticatedUser = deriveUserFromEmail(trimmedEmail);
+      commitUserSession(authenticatedUser, rememberMe);
       return { ok: true };
     },
-    [commitUserSession, pendingMfaChallenge],
+    [commitUserSession],
   );
 
-  const cancelMfaChallenge = useCallback(() => {
-    setPendingMfaChallenge(null);
-  }, []);
+  const registerDatabaseAccount = useCallback(
+    (
+      fullName: string,
+      email: string,
+      password: string,
+    ): { ok: true; user: AuthenticatedUser } | { ok: false; errorMessage: string } => {
+      const trimmedName = fullName.trim();
+      const normalizedEmail = email.trim().toLowerCase();
 
-  const signInWithPasskey = useCallback(() => {
-    setPendingMfaChallenge(null);
-    commitUserSession(
-      deriveDisplayUser('aswin.admin@mdhhs-cvo.org', AUTH_METHOD.PASSKEY_FIDO2),
-    );
-  }, [commitUserSession]);
+      if (!trimmedName || trimmedName.length < 2) {
+        return {
+          ok: false,
+          errorMessage: 'Please enter your full name.',
+        };
+      }
 
-  const signInWithEnterpriseSso = useCallback(() => {
-    setPendingMfaChallenge(null);
-    commitUserSession(
-      deriveDisplayUser('h.kowalski@mdhhs-cvo.org', AUTH_METHOD.ENTERPRISE_SSO),
-    );
-  }, [commitUserSession]);
+      if (!normalizedEmail || !normalizedEmail.includes('@')) {
+        return {
+          ok: false,
+          errorMessage: 'Please enter a valid work email address.',
+        };
+      }
+
+      if (password.trim().length < 8) {
+        return {
+          ok: false,
+          errorMessage: 'Password must be at least 8 characters long.',
+        };
+      }
+
+      if (profileStoreActions.findStaffUserByEmail(normalizedEmail)) {
+        return {
+          ok: false,
+          errorMessage: 'An account with this work email already exists. Please sign in.',
+        };
+      }
+
+      const registeredRecord = profileStoreActions.registerStaffUser(
+        trimmedName,
+        normalizedEmail,
+        password,
+      );
+
+      const authenticatedUser: AuthenticatedUser = {
+        id: registeredRecord.id,
+        fullName: registeredRecord.fullName,
+        initials: registeredRecord.initials,
+        email: registeredRecord.email,
+        role: USER_ROLE.READ_ONLY_VIEWER,
+      };
+
+      commitUserSession(authenticatedUser, false);
+      return { ok: true, user: authenticatedUser };
+    },
+    [commitUserSession],
+  );
 
   const switchRole = useCallback(
     (nextRole: UserRole) => {
@@ -261,7 +310,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const signOut = useCallback(() => {
-    setPendingMfaChallenge(null);
     commitUserSession(null);
   }, [commitUserSession]);
 
@@ -270,7 +318,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (!user) {
         return false;
       }
-      return (rolePermissionsMap[user.role] ?? []).includes(permission);
+      const syncedStaff = profileStoreActions.findStaffUserByEmail(user.email);
+      const effectiveRole = syncedStaff?.role ?? user.role;
+      return (rolePermissionsMap[effectiveRole] ?? []).includes(permission);
     },
     [rolePermissionsMap, user],
   );
@@ -280,7 +330,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (!user) {
         return false;
       }
-      const assignedPermissions = rolePermissionsMap[user.role] ?? [];
+      const syncedStaff = profileStoreActions.findStaffUserByEmail(user.email);
+      const effectiveRole = syncedStaff?.role ?? user.role;
+      const assignedPermissions = rolePermissionsMap[effectiveRole] ?? [];
       return permissions.some((permissionItem) =>
         assignedPermissions.includes(permissionItem),
       );
@@ -292,12 +344,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     () => ({
       isAuthenticated: user !== null,
       user,
-      pendingMfaChallenge,
-      startCredentialsSignIn,
-      verifyMfaCode,
-      cancelMfaChallenge,
-      signInWithPasskey,
-      signInWithEnterpriseSso,
+      signInWithDatabaseCredentials,
+      registerDatabaseAccount,
       switchRole,
       rolePermissionsMap,
       updateRolePermissions,
@@ -308,12 +356,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }),
     [
       user,
-      pendingMfaChallenge,
-      startCredentialsSignIn,
-      verifyMfaCode,
-      cancelMfaChallenge,
-      signInWithPasskey,
-      signInWithEnterpriseSso,
+      signInWithDatabaseCredentials,
+      registerDatabaseAccount,
       switchRole,
       rolePermissionsMap,
       updateRolePermissions,

@@ -4,6 +4,16 @@ dist/
 dist-ssr/
 *.tsbuildinfo
 
+# .NET build artifacts
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.Cache
+.vs/
+artifacts/
+
 # Logs & local environment files
 logs/
 *.log

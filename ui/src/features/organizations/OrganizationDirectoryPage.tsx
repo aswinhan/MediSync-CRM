@@ -24,7 +24,6 @@ import {
   ArrowUpDown,
   CheckCircle2,
   CloudDownload,
-  CloudUpload,
   Columns3,
   Download,
   Edit3,
@@ -35,8 +34,8 @@ import {
   Lock,
   MapPin,
   MoreVertical,
-  RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -47,10 +46,10 @@ import {
 import {
   Button,
   ConfirmDeleteModal,
+  CustomSelect,
   StatusBadge,
 } from '../../components/ui';
 import {
-  ACCREDITATION_BODY,
   EXPIRATION_RISK,
   type ExpirationRisk,
   type OrganizationProfileRecord,
@@ -107,11 +106,6 @@ interface OverflowMenuState {
   leftPx: number;
 }
 
-const LICENSED_FILTER = {
-  LICENSED: 'licensed',
-  UNLICENSED: 'unlicensed',
-} as const;
-
 const PROFILE_STATUS_BADGE_MAP: Record<ProfileStatus, BadgeVariant> = {
   [PROFILE_STATUS.DRAFT]: BADGE_VARIANT.DRAFT,
   [PROFILE_STATUS.IN_REVIEW]: BADGE_VARIANT.INFO,
@@ -125,7 +119,7 @@ const PROFILE_STATUS_BADGE_MAP: Record<ProfileStatus, BadgeVariant> = {
 const PSV_STATUS_BADGE_MAP: Record<PsvStatus, BadgeVariant> = {
   [PSV_STATUS.NOT_STARTED]: BADGE_VARIANT.NEUTRAL,
   [PSV_STATUS.IN_PROGRESS]: BADGE_VARIANT.DRAFT,
-  [PSV_STATUS.COMPLETE]: BADGE_VARIANT.PSV,
+  [PSV_STATUS.COMPLETE]: BADGE_VARIANT.VERIFIED,
   [PSV_STATUS.EXPIRED_LICENSURE]: BADGE_VARIANT.ERROR,
   [PSV_STATUS.EXPIRED]: BADGE_VARIANT.ERROR,
 };
@@ -133,23 +127,55 @@ const PSV_STATUS_BADGE_MAP: Record<PsvStatus, BadgeVariant> = {
 const COLUMN_LABEL_MAP: Record<string, string> = {
   organizationName: 'Organization & Primary Contact',
   orgNpi: 'Tax ID & Org NPI',
-  siteCount: 'Sites & Services',
-  accreditationBody: 'Accreditation',
-  requiredDocsActiveCount: 'Required Docs',
-  profileStatus: 'Profile & PSV Status',
+  completedSteps: 'Progress',
+  profileStatus: 'Profile Status',
+  psvStatus: 'PSV Status',
   syncStatus: 'Salesforce Sync',
 };
+
+const PROFILE_STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'Profile Status: All' },
+  { value: PROFILE_STATUS.DRAFT, label: 'Draft' },
+  { value: PROFILE_STATUS.IN_REVIEW, label: 'In Review' },
+  { value: PROFILE_STATUS.COMPLETED, label: 'Completed' },
+  { value: PROFILE_STATUS.PUBLISHED, label: 'Published' },
+  { value: PROFILE_STATUS.AMENDMENT_DRAFT, label: 'Amendment Draft' },
+] as const;
+
+const PSV_STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'PSV Status: All' },
+  { value: PSV_STATUS.NOT_STARTED, label: 'Not Started' },
+  { value: PSV_STATUS.IN_PROGRESS, label: 'In-Progress' },
+  { value: PSV_STATUS.COMPLETE, label: 'Complete' },
+  { value: PSV_STATUS.EXPIRED_LICENSURE, label: 'Expired Licensure/Cert' },
+  { value: PSV_STATUS.EXPIRED, label: 'Expired' },
+] as const;
+
+const EXPIRY_FILTER_OPTIONS = [
+  { value: '', label: 'Document Expiry: All' },
+  { value: EXPIRATION_RISK.WITHIN_30D, label: 'Expiring <30d' },
+  { value: EXPIRATION_RISK.WITHIN_60D, label: 'Expiring <60d' },
+  { value: EXPIRATION_RISK.WITHIN_90D, label: 'Expiring <90d' },
+  { value: EXPIRATION_RISK.EXPIRED, label: 'Expired' },
+] as const;
+
+const SYNC_FILTER_OPTIONS = [
+  { value: '', label: 'Salesforce Sync: All' },
+  { value: SYNC_STATUS.NOT_SYNCED, label: 'Not Synced' },
+  { value: SYNC_STATUS.SYNCED, label: 'Synced' },
+  { value: SYNC_STATUS.FAILED, label: 'Sync Failed' },
+  { value: SYNC_STATUS.EDIT_LOCKED, label: 'Edit Locked' },
+] as const;
 
 export function OrganizationDirectoryPage() {
   const navigate = useNavigate();
   const { user, hasPermission, hasAnyPermission } = useAuth();
-  const { organizations, lastCatalogSyncLabel } = useProfileStore();
+  const { organizations } = useProfileStore();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showFiltersRow, setShowFiltersRow] = useState<boolean>(true);
   const [profileStatusFilter, setProfileStatusFilter] = useState<string>('');
   const [psvStatusFilter, setPsvStatusFilter] = useState<string>('');
-  const [accreditationFilter, setAccreditationFilter] = useState<string>('');
-  const [facilityFilter, setFacilityFilter] = useState<string>('');
   const [docRiskFilter, setDocRiskFilter] = useState<string>('');
   const [syncStatusFilter, setSyncStatusFilter] = useState<string>('');
 
@@ -259,28 +285,6 @@ export function OrganizationDirectoryPage() {
         return false;
       }
 
-      if (
-        accreditationFilter &&
-        recordItem.accreditationBody !== accreditationFilter
-      ) {
-        return false;
-      }
-
-      if (facilityFilter) {
-        if (
-          facilityFilter === LICENSED_FILTER.LICENSED &&
-          !recordItem.isLicensedFacility
-        ) {
-          return false;
-        }
-        if (
-          facilityFilter === LICENSED_FILTER.UNLICENSED &&
-          recordItem.isLicensedFacility
-        ) {
-          return false;
-        }
-      }
-
       if (docRiskFilter) {
         const riskValue: ExpirationRisk = recordItem.expirationRisk;
         if (docRiskFilter === EXPIRATION_RISK.WITHIN_30D) {
@@ -318,8 +322,6 @@ export function OrganizationDirectoryPage() {
     searchQuery,
     profileStatusFilter,
     psvStatusFilter,
-    accreditationFilter,
-    facilityFilter,
     docRiskFilter,
     syncStatusFilter,
   ]);
@@ -346,23 +348,6 @@ export function OrganizationDirectoryPage() {
       onClear: () => setPsvStatusFilter(''),
     });
   }
-  if (accreditationFilter) {
-    activeFilterPills.push({
-      key: 'accreditation',
-      label: `Accreditation: ${accreditationFilter}`,
-      onClear: () => setAccreditationFilter(''),
-    });
-  }
-  if (facilityFilter) {
-    activeFilterPills.push({
-      key: 'facility',
-      label:
-        facilityFilter === LICENSED_FILTER.LICENSED
-          ? 'Facility: Licensed Only'
-          : 'Facility: Unlicensed',
-      onClear: () => setFacilityFilter(''),
-    });
-  }
   if (docRiskFilter) {
     activeFilterPills.push({
       key: 'docRisk',
@@ -382,8 +367,6 @@ export function OrganizationDirectoryPage() {
     setSearchQuery('');
     setProfileStatusFilter('');
     setPsvStatusFilter('');
-    setAccreditationFilter('');
-    setFacilityFilter('');
     setDocRiskFilter('');
     setSyncStatusFilter('');
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
@@ -394,16 +377,6 @@ export function OrganizationDirectoryPage() {
       ...previousMap,
       [organizationId]: !previousMap[organizationId],
     }));
-  }
-
-  function handleSyncServiceCatalog() {
-    profileStoreActions.syncOrganizationServiceCatalog(
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage(
-      'Refreshed MDHHS Service_Listing__c catalog (42 active services).',
-    );
   }
 
   const handlePushToSalesforce = useCallback(
@@ -556,105 +529,52 @@ export function OrganizationDirectoryPage() {
           );
         },
       }),
-      columnHelper.accessor('siteCount', {
-        header: 'Sites & Services',
+      columnHelper.accessor('completedSteps', {
+        header: 'Progress',
         cell: ({ row }) => {
           const record = row.original;
-          const siteLabel = record.siteCount === 1 ? '1 Site' : `${record.siteCount} Sites`;
-          return (
-            <div className="flex flex-col gap-xs">
-              <span
-                title={`Sites: ${record.siteNamesSummary}`}
-                className="inline-flex w-fit items-center px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md tabular-nums cursor-help"
-              >
-                {siteLabel} • {record.directServiceCount} Direct Services
-              </span>
-              {record.siteCount > 1 && (
-                <span className="font-body text-body-sm text-tertiary">
-                  Multi-Site Graph
-                </span>
-              )}
-            </div>
+          const percentage = Math.round(
+            (record.completedSteps / record.totalSteps) * 100,
           );
-        },
-      }),
-      columnHelper.accessor('accreditationBody', {
-        header: 'Accreditation',
-        cell: ({ row }) => {
-          const record = row.original;
-          const isNotAccredited =
-            record.accreditationBody === ACCREDITATION_BODY.NONE;
-          const isExpiring =
-            record.accreditationBadgeLabel.includes('Expiring');
-          const badgeVariant = isNotAccredited
-            ? BADGE_VARIANT.NEUTRAL
-            : isExpiring
-              ? BADGE_VARIANT.DRAFT
-              : BADGE_VARIANT.VERIFIED;
-
+          const barColor =
+            record.syncStatus === SYNC_STATUS.FAILED
+              ? 'bg-error'
+              : record.completedSteps === record.totalSteps
+                ? 'bg-success'
+                : 'bg-primary';
           return (
-            <div className="flex flex-col gap-xs">
-              <StatusBadge
-                variant={badgeVariant}
-                label={record.accreditationBadgeLabel}
-                isTabular
-              />
-              <span className="font-body text-body-sm text-on-surface-muted">
-                {record.isLicensedFacility
-                  ? 'Licensed Facility'
-                  : 'Unlicensed Provider'}
+            <div className="flex flex-col gap-xs w-[92px]">
+              <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+                {record.completedSteps}/{record.totalSteps}
+                {record.profileStatus === PROFILE_STATUS.DRAFT ? ' Draft' : ''}
               </span>
+              <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${barColor}`}
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
             </div>
-          );
-        },
-      }),
-      columnHelper.accessor('requiredDocsActiveCount', {
-        header: 'Required Docs',
-        cell: ({ row }) => {
-          const record = row.original;
-          const docsVariant =
-            record.expirationRisk === EXPIRATION_RISK.EXPIRED
-              ? BADGE_VARIANT.ERROR
-              : record.requiredDocsActiveCount < record.requiredDocsTotalCount ||
-                  record.expirationRisk === EXPIRATION_RISK.WITHIN_30D ||
-                  record.expirationRisk === EXPIRATION_RISK.WITHIN_60D
-                ? BADGE_VARIANT.DRAFT
-                : BADGE_VARIANT.VERIFIED;
-
-          return (
-            <StatusBadge
-              variant={docsVariant}
-              label={record.requiredDocsSummary}
-              isTabular
-            />
           );
         },
       }),
       columnHelper.accessor('profileStatus', {
-        header: 'Profile & PSV Status',
-        cell: ({ row }) => {
-          const record = row.original;
-          const draftLabel =
-            record.profileStatus === PROFILE_STATUS.DRAFT
-              ? `Draft (${record.completedSteps}/${record.totalSteps})`
-              : record.profileStatus;
-          return (
-            <div className="flex flex-wrap items-center gap-xs">
-              <StatusBadge
-                variant={PROFILE_STATUS_BADGE_MAP[record.profileStatus]}
-                label={draftLabel}
-              />
-              <StatusBadge
-                variant={PSV_STATUS_BADGE_MAP[record.psvStatus]}
-                label={
-                  record.psvStatus === PSV_STATUS.COMPLETE
-                    ? 'PSV Complete'
-                    : record.psvStatus
-                }
-              />
-            </div>
-          );
-        },
+        header: 'Profile Status',
+        cell: ({ row }) => (
+          <StatusBadge
+            variant={PROFILE_STATUS_BADGE_MAP[row.original.profileStatus]}
+            label={row.original.profileStatus}
+          />
+        ),
+      }),
+      columnHelper.accessor('psvStatus', {
+        header: 'PSV Status',
+        cell: ({ row }) => (
+          <StatusBadge
+            variant={PSV_STATUS_BADGE_MAP[row.original.psvStatus]}
+            label={row.original.psvStatus}
+          />
+        ),
       }),
       columnHelper.accessor('syncStatus', {
         header: 'Salesforce Sync',
@@ -730,11 +650,6 @@ export function OrganizationDirectoryPage() {
         header: () => <span className="block text-right">Actions</span>,
         cell: ({ row }) => {
           const record = row.original;
-          const isPushEligible =
-            canPushSalesforce &&
-            !record.editLocked &&
-            record.completedSteps === record.totalSteps &&
-            record.syncStatus !== SYNC_STATUS.SYNCED;
 
           return (
             <div className="flex items-center justify-end gap-xs">
@@ -749,31 +664,6 @@ export function OrganizationDirectoryPage() {
 
               <button
                 type="button"
-                disabled={!isPushEligible}
-                onClick={() => handlePushToSalesforce(record)}
-                aria-label={`Send ${record.organizationName} to Salesforce`}
-                title={
-                  isPushEligible
-                    ? 'Push to Salesforce'
-                    : record.syncStatus === SYNC_STATUS.SYNCED
-                      ? 'Already synced'
-                      : record.editLocked
-                        ? 'Edit locked during approval'
-                        : !canPushSalesforce
-                          ? 'Requires salesforce:push permission'
-                          : 'Complete all 6 steps first'
-                }
-                className={
-                  isPushEligible
-                    ? 'w-[32px] h-[32px] rounded-md border border-primary bg-primary-subtle text-on-primary-subtle hover:bg-primary hover:text-on-primary flex items-center justify-center transition-colors duration-150'
-                    : 'w-[32px] h-[32px] rounded-md border border-border-subtle bg-surface-subtle text-on-surface-muted flex items-center justify-center cursor-not-allowed'
-                }
-              >
-                <CloudUpload className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
                 aria-label={`More actions for ${record.organizationName}`}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -784,7 +674,7 @@ export function OrganizationDirectoryPage() {
                     leftPx: Math.max(16, rect.right - 290),
                   });
                 }}
-                className="w-[32px] h-[32px] rounded-md border border-border bg-surface hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
+                className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
               >
                 <MoreVertical className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -832,13 +722,6 @@ export function OrganizationDirectoryPage() {
               label={`${organizations.length} records`}
               isTabular
             />
-            {lastCatalogSyncLabel && (
-              <StatusBadge
-                variant={BADGE_VARIANT.VERIFIED}
-                label={lastCatalogSyncLabel}
-                isTabular
-              />
-            )}
           </div>
           <p className="font-body text-body-md text-on-surface-muted">
             Behavioral Health Organizations, Multi-Site Service Locations,
@@ -851,21 +734,6 @@ export function OrganizationDirectoryPage() {
             variant={BUTTON_VARIANT.SECONDARY}
             disabled={!canPullSalesforce}
             leftIcon={
-              <RefreshCw
-                className="h-[18px] w-[18px] text-on-surface-muted"
-                aria-hidden="true"
-              />
-            }
-            title="Refresh Salesforce Service_Listing__c"
-            onClick={handleSyncServiceCatalog}
-          >
-            Sync Service Catalog
-          </Button>
-
-          <Button
-            variant={BUTTON_VARIANT.SECONDARY}
-            disabled={!canPullSalesforce}
-            leftIcon={
               <CloudDownload
                 className="h-[18px] w-[18px] text-tertiary"
                 aria-hidden="true"
@@ -873,7 +741,7 @@ export function OrganizationDirectoryPage() {
             }
             onClick={() => setIsPullModalOpen(true)}
           >
-            Pull Org by SF ID
+            Pull from Salesforce
           </Button>
 
           <Button
@@ -906,11 +774,20 @@ export function OrganizationDirectoryPage() {
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
               placeholder="Search Organization name, Tax ID #, Org NPI #, Primary Contact, City/County, or SF Profile ID..."
-              className="w-full h-[40px] pl-9 pr-md rounded-md border border-border bg-surface text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-sm">
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              aria-expanded={showFiltersRow}
+              leftIcon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setShowFiltersRow((previous) => !previous)}
+            >
+              More Filters
+            </Button>
+
             <Button variant={BUTTON_VARIANT.GHOST} onClick={handleClearAllFilters}>
               Clear Filters
             </Button>
@@ -995,107 +872,54 @@ export function OrganizationDirectoryPage() {
           </div>
         </div>
 
-        {/* 6 Filter Dropdown Chips */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-sm pt-sm border-t border-border-subtle">
-          <select
-            aria-label="Filter by Profile Status"
-            value={profileStatusFilter}
-            onChange={(event) => {
-              setProfileStatusFilter(event.target.value);
-              setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-            }}
-            className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">Profile Status: All</option>
-            <option value={PROFILE_STATUS.DRAFT}>Draft</option>
-            <option value={PROFILE_STATUS.IN_REVIEW}>In Review</option>
-            <option value={PROFILE_STATUS.COMPLETED}>Completed</option>
-            <option value={PROFILE_STATUS.PUBLISHED}>Published</option>
-            <option value={PROFILE_STATUS.AMENDMENT_DRAFT}>
-              Amendment Draft
-            </option>
-          </select>
+        {/* Uniform 4 Filter Dropdowns */}
+        {showFiltersRow && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-sm pt-sm border-t border-border-subtle">
+            <CustomSelect
+              ariaLabel="Filter by Profile Status"
+              searchable={false}
+              options={PROFILE_STATUS_FILTER_OPTIONS}
+              value={profileStatusFilter}
+              onChange={(nextValue) => {
+                setProfileStatusFilter(nextValue);
+                setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+              }}
+            />
 
-          <select
-            aria-label="Filter by PSV Status"
-            value={psvStatusFilter}
-            onChange={(event) => {
-              setPsvStatusFilter(event.target.value);
-              setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-            }}
-            className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">PSV Status: All</option>
-            <option value={PSV_STATUS.NOT_STARTED}>Not Started</option>
-            <option value={PSV_STATUS.IN_PROGRESS}>In-Progress</option>
-            <option value={PSV_STATUS.COMPLETE}>Complete</option>
-            <option value={PSV_STATUS.EXPIRED}>Expired</option>
-          </select>
+            <CustomSelect
+              ariaLabel="Filter by PSV Status"
+              searchable={false}
+              options={PSV_STATUS_FILTER_OPTIONS}
+              value={psvStatusFilter}
+              onChange={(nextValue) => {
+                setPsvStatusFilter(nextValue);
+                setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+              }}
+            />
 
-          <select
-            aria-label="Filter by Accreditation"
-            value={accreditationFilter}
-            onChange={(event) => {
-              setAccreditationFilter(event.target.value);
-              setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-            }}
-            className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">Accreditation: All</option>
-            <option value={ACCREDITATION_BODY.CARF}>CARF</option>
-            <option value={ACCREDITATION_BODY.TJC}>TJC</option>
-            <option value={ACCREDITATION_BODY.NCQA}>NCQA</option>
-            <option value={ACCREDITATION_BODY.MDCH}>MDCH</option>
-            <option value={ACCREDITATION_BODY.COA}>COA</option>
-            <option value={ACCREDITATION_BODY.NONE}>Not Accredited</option>
-          </select>
+            <CustomSelect
+              ariaLabel="Filter by Document Expiry"
+              searchable={false}
+              options={EXPIRY_FILTER_OPTIONS}
+              value={docRiskFilter}
+              onChange={(nextValue) => {
+                setDocRiskFilter(nextValue);
+                setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+              }}
+            />
 
-          <select
-            aria-label="Filter by Licensed Facility"
-            value={facilityFilter}
-            onChange={(event) => {
-              setFacilityFilter(event.target.value);
-              setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-            }}
-            className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">Facility: All</option>
-            <option value={LICENSED_FILTER.LICENSED}>Licensed Only</option>
-            <option value={LICENSED_FILTER.UNLICENSED}>Unlicensed</option>
-          </select>
-
-          <select
-            aria-label="Filter by Doc Expiration Risk"
-            value={docRiskFilter}
-            onChange={(event) => {
-              setDocRiskFilter(event.target.value);
-              setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-            }}
-            className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">Doc Risk: All</option>
-            <option value={EXPIRATION_RISK.WITHIN_30D}>Expiring &lt;30d</option>
-            <option value={EXPIRATION_RISK.WITHIN_60D}>Expiring &lt;60d</option>
-            <option value={EXPIRATION_RISK.WITHIN_90D}>Expiring &lt;90d</option>
-            <option value={EXPIRATION_RISK.EXPIRED}>Expired</option>
-          </select>
-
-          <select
-            aria-label="Filter by Salesforce Sync"
-            value={syncStatusFilter}
-            onChange={(event) => {
-              setSyncStatusFilter(event.target.value);
-              setPagination((previous) => ({ ...previous, pageIndex: 0 }));
-            }}
-            className="h-[40px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">SF Sync: All</option>
-            <option value={SYNC_STATUS.NOT_SYNCED}>Not Synced</option>
-            <option value={SYNC_STATUS.SYNCED}>Synced</option>
-            <option value={SYNC_STATUS.FAILED}>Sync Failed</option>
-            <option value={SYNC_STATUS.EDIT_LOCKED}>Edit Locked</option>
-          </select>
-        </div>
+            <CustomSelect
+              ariaLabel="Filter by Salesforce Sync"
+              searchable={false}
+              options={SYNC_FILTER_OPTIONS}
+              value={syncStatusFilter}
+              onChange={(nextValue) => {
+                setSyncStatusFilter(nextValue);
+                setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+              }}
+            />
+          </div>
+        )}
 
         {/* Active Filter Summary Strip */}
         <div className="flex flex-wrap items-center justify-between gap-sm pt-sm border-t border-border-subtle">
@@ -1137,7 +961,7 @@ export function OrganizationDirectoryPage() {
       {/* Enterprise DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1380px] border-collapse text-left">
+          <table className="w-full min-w-[980px] border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="h-[44px]">

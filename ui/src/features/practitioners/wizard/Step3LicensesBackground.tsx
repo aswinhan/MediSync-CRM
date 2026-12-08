@@ -8,6 +8,7 @@ import {
 import { Check, Plus, Search, Trash2 } from 'lucide-react';
 import {
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   FormSelect,
   PdfDropzone,
@@ -110,7 +111,7 @@ function SearchableNursingCombobox({
             setQueryText(event.target.value);
             setIsDropdownOpen(true);
           }}
-          className="w-full h-[40px] pl-9 pr-md rounded-md border border-border bg-surface text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
@@ -242,10 +243,10 @@ export function Step3LicensesBackground() {
   }
 
   return (
-    <div className="flex flex-col gap-lg">
+    <div className="space-y-4">
       {/* Card 1: Practitioner Licenses & Certifications */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Practitioner Licenses &amp; Certifications
@@ -275,9 +276,9 @@ export function Step3LicensesBackground() {
             return (
               <div
                 key={licenseField.id}
-                className="rounded-lg border border-border-subtle bg-neutral p-md flex flex-col gap-md"
+                className="rounded-lg border border-border-subtle bg-surface-subtle p-4 space-y-3.5"
               >
-                <div className="flex items-center justify-between gap-sm pb-sm border-b border-border-subtle">
+                <div className="flex items-center justify-between gap-sm pb-2.5 border-b border-border-subtle">
                   <div className="flex items-center gap-sm">
                     <span className="font-headline text-headline-md text-on-surface">
                       License / Certification #{licenseIndex + 1}
@@ -485,12 +486,11 @@ export function Step3LicensesBackground() {
                 )}
 
                 {/* Expiration Date + Status + PDF Dropzone */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
-                  <FormInput
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                  <FormDatePicker
                     label="Expiration Date"
-                    type="date"
                     required
-                    isTabular
+                    placeholder="YYYY-MM-DD"
                     errorMessage={
                       errors.licenses?.[licenseIndex]?.expirationDate?.message
                     }
@@ -547,18 +547,18 @@ export function Step3LicensesBackground() {
       </section>
 
       {/* Card 2: Professional Background, Specialties & Languages */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
             Professional Background, Specialties &amp; Languages
           </h2>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Clinical focus areas, spoken languages, and cultural competency
-            training for MDHHS provider matching.
+            Behavioral health focus areas, spoken languages, and cultural
+            competency training for MDHHS provider matching.
           </p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <Controller
             control={control}
             name="specialties"
@@ -574,7 +574,7 @@ export function Step3LicensesBackground() {
                     setValue('otherSpecialty', '', { shouldDirty: true });
                   }
                 }}
-                placeholder="Search and add clinical specialties..."
+                placeholder="Search and add specialties..."
                 errorMessage={fieldState.error?.message}
               />
             )}
@@ -666,7 +666,7 @@ export function Step3LicensesBackground() {
                   id="cultural-competency-details"
                   rows={3}
                   placeholder="Describe completed cultural and linguistic competency CEUs or training..."
-                  className="p-md rounded-md border border-border bg-surface text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="p-md rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   {...register('culturalCompetencyDetails')}
                 />
                 {errors.culturalCompetencyDetails?.message && (
@@ -681,8 +681,8 @@ export function Step3LicensesBackground() {
       </section>
 
       {/* Card 3: Liability & Malpractice Insurance (Single Authoritative Section) */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-lg">
-        <header className="pb-md border-b border-border-subtle">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
             Liability &amp; Malpractice Insurance
           </h2>
@@ -849,7 +849,7 @@ export function Step3LicensesBackground() {
                 id="malpractice-no-explanation"
                 rows={3}
                 placeholder="Provide detailed explanation for lack of current malpractice coverage..."
-                className="p-md rounded-md border border-border bg-surface text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="p-md rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 {...register('malpracticeNoExplanation')}
               />
               {errors.malpracticeNoExplanation?.message && (

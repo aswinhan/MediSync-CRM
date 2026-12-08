@@ -1,22 +1,54 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  columnVisibilityFeature,
+  createColumnHelper,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  rowPaginationFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_basic,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+  type ColumnVisibilityState,
+  type PaginationState,
+  type SortingState,
+} from '@tanstack/react-table';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CheckCircle2,
+  Columns3,
+  Download,
   KeyRound,
   Lock,
   RotateCcw,
   Search,
   Shield,
-  ShieldCheck,
+  SlidersHorizontal,
+  UserCheck,
   UserPlus,
   Users,
+  UserX,
+  X,
 } from 'lucide-react';
+import { DataTablePagination } from '../../components/directory';
 import {
   Button,
+  CustomSelect,
   FormInput,
   FormSelect,
   SlideOverDrawer,
   StatusBadge,
 } from '../../components/ui';
+import type { StaffUserRecord } from '../../data/mockProfiles';
+import { profileStoreActions, useProfileStore } from '../../services/profileStore';
+import {
+  exportRecordsAsCsv,
+  exportRecordsAsJson,
+} from '../../utils/exportHelpers';
 import {
   ALL_USER_ROLES,
   PERMISSION_KEY,
@@ -153,105 +185,46 @@ const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
     'View-only directory and profile inspection without create, edit, push, or delete rights.',
 };
 
-interface RbacStaffUser {
-  id: string;
-  fullName: string;
-  initials: string;
-  email: string;
-  department: string;
-  role: UserRole;
-  authMethodLabel: string;
-  mfaEnforced: boolean;
-  lastActiveLabel: string;
-  isActive: boolean;
-}
+const rbacTableFeatures = tableFeatures({
+  columnVisibilityFeature,
+  rowSortingFeature,
+  rowPaginationFeature,
+  sortedRowModel: createSortedRowModel(),
+  paginatedRowModel: createPaginatedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    text: sortFn_text,
+    basic: sortFn_basic,
+  },
+});
 
-const INITIAL_RBAC_USERS: readonly RbacStaffUser[] = [
-  {
-    id: 'usr-01',
-    fullName: 'Aswin Admin',
-    initials: 'AA',
-    email: 'aswin.admin@medisync.org',
-    department: 'Platform Security & Architecture',
-    role: USER_ROLE.SUPER_ADMIN,
-    authMethodLabel: 'Passkey (FIDO2)',
-    mfaEnforced: true,
-    lastActiveLabel: 'Active now',
-    isActive: true,
-  },
-  {
-    id: 'usr-02',
-    fullName: 'Hannah Kowalski',
-    initials: 'HK',
-    email: 'hannah.kowalski@region4pihp.org',
-    department: 'Region 4 Credentialing Operations',
-    role: USER_ROLE.CREDENTIALING_ADMIN,
-    authMethodLabel: 'Enterprise SSO + MFA',
-    mfaEnforced: true,
-    lastActiveLabel: '14 mins ago',
-    isActive: true,
-  },
-  {
-    id: 'usr-03',
-    fullName: 'Marcus Vance',
-    initials: 'MV',
-    email: 'marcus.vance@region4pihp.org',
-    department: 'CVO Intake Team',
-    role: USER_ROLE.CVO_SPECIALIST,
-    authMethodLabel: 'Work Email + 6-Digit MFA',
-    mfaEnforced: true,
-    lastActiveLabel: '38 mins ago',
-    isActive: true,
-  },
-  {
-    id: 'usr-04',
-    fullName: 'Priya Patel',
-    initials: 'PP',
-    email: 'priya.patel@region4pihp.org',
-    department: 'Primary Source Verification Unit',
-    role: USER_ROLE.PSV_VERIFIER,
-    authMethodLabel: 'Enterprise SSO + MFA',
-    mfaEnforced: true,
-    lastActiveLabel: '1 hr ago',
-    isActive: true,
-  },
-  {
-    id: 'usr-05',
-    fullName: 'Elena Rostova',
-    initials: 'ER',
-    email: 'elena.rostova@mdhhs-audit.gov',
-    department: 'MDHHS Network Compliance',
-    role: USER_ROLE.COMPLIANCE_AUDITOR,
-    authMethodLabel: 'Passkey (FIDO2)',
-    mfaEnforced: true,
-    lastActiveLabel: 'Today, 09:15 AM',
-    isActive: true,
-  },
-  {
-    id: 'usr-06',
-    fullName: 'David Kim',
-    initials: 'DK',
-    email: 'david.kim@region4pihp.org',
-    department: 'Provider Network Relations',
-    role: USER_ROLE.CVO_SPECIALIST,
-    authMethodLabel: 'Work Email + 6-Digit MFA',
-    mfaEnforced: true,
-    lastActiveLabel: 'Yesterday',
-    isActive: true,
-  },
-  {
-    id: 'usr-07',
-    fullName: 'Samantha Reed',
-    initials: 'SR',
-    email: 'samantha.reed@region4pihp.org',
-    department: 'Quality Improvement Oversight',
-    role: USER_ROLE.READ_ONLY_VIEWER,
-    authMethodLabel: 'Enterprise SSO + MFA',
-    mfaEnforced: true,
-    lastActiveLabel: '2 days ago',
-    isActive: true,
-  },
+const columnHelper = createColumnHelper<
+  typeof rbacTableFeatures,
+  StaffUserRecord
+>();
+
+const ROLE_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'All RBAC Roles' },
+  ...ALL_USER_ROLES.map((roleItem) => ({ value: roleItem, label: roleItem })),
 ];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'All Account Statuses' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'SUSPENDED', label: 'Suspended' },
+];
+
+const ASSIGNABLE_ROLE_OPTIONS = ALL_USER_ROLES.map((roleItem) => ({
+  value: roleItem,
+  label: roleItem,
+}));
+
+const COLUMN_LABEL_MAP: Record<string, string> = {
+  fullName: 'User & Department',
+  role: 'Assigned Role',
+  lastActiveLabel: 'Last Active',
+  isActive: 'Account Status',
+};
 
 export function RbacPage() {
   const {
@@ -261,17 +234,31 @@ export function RbacPage() {
     resetRolePermissions,
     hasPermission,
   } = useAuth();
+  const { staffUsers } = useProfileStore();
 
   const canManageRbac = hasPermission(PERMISSION_KEY.RBAC_MANAGE);
+  const actorName = activeUser?.fullName ?? 'Aswin Admin';
+  const actorRole = activeUser?.role ?? USER_ROLE.SUPER_ADMIN;
 
   const [selectedRole, setSelectedRole] = useState<UserRole>(
     USER_ROLE.CVO_SPECIALIST,
   );
-  const [staffUsers, setStaffUsers] = useState<readonly RbacStaffUser[]>(
-    INITIAL_RBAC_USERS,
-  );
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const [accountStatusFilter, setAccountStatusFilter] = useState<string>('ALL');
+  const [showFiltersRow, setShowFiltersRow] = useState<boolean>(true);
+  const [isColumnsPopoverOpen, setIsColumnsPopoverOpen] =
+    useState<boolean>(false);
+  const [isExportPopoverOpen, setIsExportPopoverOpen] =
+    useState<boolean>(false);
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  });
+  const [columnVisibility, setColumnVisibility] =
+    useState<ColumnVisibilityState>({});
+
   const [statusNotice, setStatusNotice] = useState<string>('');
   const [isInviteDrawerOpen, setIsInviteDrawerOpen] = useState<boolean>(false);
   const [inviteFullName, setInviteFullName] = useState<string>('');
@@ -282,6 +269,29 @@ export function RbacPage() {
   const [inviteRole, setInviteRole] = useState<UserRole>(
     USER_ROLE.CVO_SPECIALIST,
   );
+
+  const columnsMenuRef = useRef<HTMLDivElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      const targetNode = event.target as Node;
+      if (
+        columnsMenuRef.current &&
+        !columnsMenuRef.current.contains(targetNode)
+      ) {
+        setIsColumnsPopoverOpen(false);
+      }
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(targetNode)
+      ) {
+        setIsExportPopoverOpen(false);
+      }
+    }
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, []);
 
   const totalPermissionCount = PERMISSION_GROUPS.reduce(
     (sum, groupItem) => sum + groupItem.items.length,
@@ -295,14 +305,23 @@ export function RbacPage() {
     return staffUsers.filter((staffItem) => {
       const matchesRole =
         roleFilter === 'ALL' || staffItem.role === roleFilter;
+      const matchesStatus =
+        accountStatusFilter === 'ALL' ||
+        (accountStatusFilter === 'ACTIVE' && staffItem.isActive) ||
+        (accountStatusFilter === 'SUSPENDED' && !staffItem.isActive);
       const matchesQuery =
         !normalizedQuery ||
         staffItem.fullName.toLowerCase().includes(normalizedQuery) ||
         staffItem.email.toLowerCase().includes(normalizedQuery) ||
-        staffItem.department.toLowerCase().includes(normalizedQuery);
-      return matchesRole && matchesQuery;
+        staffItem.department.toLowerCase().includes(normalizedQuery) ||
+        staffItem.role.toLowerCase().includes(normalizedQuery);
+      return matchesRole && matchesStatus && matchesQuery;
     });
-  }, [roleFilter, staffUsers, userSearchQuery]);
+  }, [accountStatusFilter, roleFilter, staffUsers, userSearchQuery]);
+
+  const activeAccountCount = staffUsers.filter(
+    (staffItem) => staffItem.isActive,
+  ).length;
 
   function handleTogglePermission(permissionKey: PermissionKey) {
     if (!canManageRbac) {
@@ -329,69 +348,257 @@ export function RbacPage() {
     );
   }
 
-  function handleStaffRoleChange(staffId: string, nextRole: UserRole) {
-    if (!canManageRbac) {
-      return;
-    }
-    setStaffUsers((previous) =>
-      previous.map((staffItem) =>
-        staffItem.id === staffId ? { ...staffItem, role: nextRole } : staffItem,
-      ),
+  function handleClearUserFilters() {
+    setUserSearchQuery('');
+    setRoleFilter('ALL');
+    setAccountStatusFilter('ALL');
+    setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+  }
+
+  function buildExportRows() {
+    return filteredStaffUsers.map((staffItem) => ({
+      id: staffItem.id,
+      fullName: staffItem.fullName,
+      email: staffItem.email,
+      department: staffItem.department,
+      role: staffItem.role,
+      lastActive: staffItem.lastActiveLabel,
+      status: staffItem.isActive ? 'Active' : 'Suspended',
+    }));
+  }
+
+  function handleExportCsv() {
+    exportRecordsAsCsv(
+      `medisync-users-rbac-${new Date().toISOString().slice(0, 10)}.csv`,
+      buildExportRows(),
+      [
+        { key: 'id', header: 'User ID' },
+        { key: 'fullName', header: 'Full Name' },
+        { key: 'email', header: 'Work Email' },
+        { key: 'department', header: 'Department' },
+        { key: 'role', header: 'Assigned RBAC Role' },
+        { key: 'lastActive', header: 'Last Active' },
+        { key: 'status', header: 'Status' },
+      ],
     );
-    setStatusNotice(`Updated staff user role assignment to ${nextRole}.`);
+    setIsExportPopoverOpen(false);
+  }
+
+  function handleExportJson() {
+    exportRecordsAsJson(
+      `medisync-users-rbac-${new Date().toISOString().slice(0, 10)}.json`,
+      buildExportRows(),
+    );
+    setIsExportPopoverOpen(false);
   }
 
   function handleInviteUser() {
     if (!inviteFullName.trim() || !inviteEmail.trim()) {
       return;
     }
-    const nameParts = inviteFullName.trim().split(/\s+/);
-    const initials = `${nameParts[0]?.charAt(0) ?? 'U'}${
-      nameParts[1]?.charAt(0) ?? ''
-    }`.toUpperCase();
-    const newStaffRecord: RbacStaffUser = {
-      id: `usr-${Date.now()}`,
-      fullName: inviteFullName.trim(),
-      initials,
-      email: inviteEmail.trim().toLowerCase(),
-      department: inviteDepartment.trim() || 'Region 4 Operations',
-      role: inviteRole,
-      authMethodLabel: 'Work Email + 6-Digit MFA',
-      mfaEnforced: true,
-      lastActiveLabel: 'Invited (Pending First Login)',
-      isActive: true,
-    };
-    setStaffUsers((previous) => [newStaffRecord, ...previous]);
+    const trimmedName = inviteFullName.trim();
+    profileStoreActions.inviteStaffUser(
+      trimmedName,
+      inviteEmail.trim().toLowerCase(),
+      inviteDepartment.trim() || 'Region 4 Operations',
+      inviteRole,
+      actorName,
+      actorRole,
+    );
     setInviteFullName('');
     setInviteEmail('');
     setIsInviteDrawerOpen(false);
     setStatusNotice(
-      `Invited ${newStaffRecord.fullName} with ${newStaffRecord.role} privileges.`,
+      `Provisioned ${trimmedName} with ${inviteRole} privileges in the credentialing directory.`,
     );
   }
 
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor('fullName', {
+          header: 'User & Department',
+          cell: ({ row }) => {
+            const staffItem = row.original;
+            return (
+              <div className="flex items-center gap-sm">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-label text-label-md font-bold text-on-primary-subtle">
+                  {staffItem.initials}
+                </span>
+                <div>
+                  <p className="font-body text-body-md font-semibold text-on-surface">
+                    {staffItem.fullName}
+                  </p>
+                  <p className="font-body text-body-sm text-on-surface-muted">
+                    {staffItem.email} &bull; {staffItem.department}
+                  </p>
+                </div>
+              </div>
+            );
+          },
+        }),
+        columnHelper.accessor('role', {
+          header: 'Assigned Role',
+          cell: ({ row }) => {
+            const staffItem = row.original;
+            return (
+              <div className="w-[220px]">
+                <CustomSelect
+                  compact
+                  searchable={false}
+                  ariaLabel={`Role for ${staffItem.fullName}`}
+                  disabled={!canManageRbac}
+                  options={ASSIGNABLE_ROLE_OPTIONS}
+                  value={staffItem.role}
+                  onChange={(nextValue) => {
+                    const nextRole = nextValue as UserRole;
+                    profileStoreActions.updateStaffUserRole(
+                      staffItem.id,
+                      nextRole,
+                      actorName,
+                      actorRole,
+                    );
+                    setStatusNotice(
+                      `Updated ${staffItem.fullName}'s RBAC role to ${nextRole}.`,
+                    );
+                  }}
+                />
+              </div>
+            );
+          },
+        }),
+        columnHelper.accessor('lastActiveLabel', {
+          header: 'Last Active',
+          cell: ({ row }) => (
+            <span className="mono-id text-label-md text-on-surface-muted tabular-nums">
+              {row.original.lastActiveLabel}
+            </span>
+          ),
+        }),
+        columnHelper.accessor('isActive', {
+          header: 'Account Status',
+          cell: ({ row }) => (
+            <StatusBadge
+              variant={
+                row.original.isActive
+                  ? BADGE_VARIANT.VERIFIED
+                  : BADGE_VARIANT.NEUTRAL
+              }
+              label={row.original.isActive ? 'Active' : 'Suspended'}
+              showDot
+            />
+          ),
+        }),
+        columnHelper.display({
+          id: 'actions',
+          enableHiding: false,
+          header: () => <span className="block text-right">Actions</span>,
+          cell: ({ row }) => {
+            const staffItem = row.original;
+            const isSelf =
+              activeUser?.email?.toLowerCase() ===
+              staffItem.email.toLowerCase();
+            return (
+              <div className="flex items-center justify-end">
+                <Button
+                  type="button"
+                  variant={BUTTON_VARIANT.SECONDARY}
+                  size={BUTTON_SIZE.SM}
+                  disabled={!canManageRbac || isSelf}
+                  leftIcon={
+                    staffItem.isActive ? (
+                      <UserX className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => {
+                    profileStoreActions.toggleStaffUserStatus(
+                      staffItem.id,
+                      actorName,
+                      actorRole,
+                    );
+                    setStatusNotice(
+                      `${staffItem.isActive ? 'Suspended' : 'Reactivated'} account for ${staffItem.fullName}.`,
+                    );
+                  }}
+                >
+                  {staffItem.isActive ? 'Suspend' : 'Activate'}
+                </Button>
+              </div>
+            );
+          },
+        }),
+      ]),
+    [activeUser?.email, actorName, actorRole, canManageRbac],
+  );
+
+  const table = useTable({
+    features: rbacTableFeatures,
+    columns,
+    data: filteredStaffUsers,
+    getRowId: (recordItem) => recordItem.id,
+    state: {
+      sorting,
+      pagination,
+      columnVisibility,
+    },
+    onSortingChange: setSorting,
+    onPaginationChange: setPagination,
+    onColumnVisibilityChange: setColumnVisibility,
+  });
+
+  const currentPageIndex = table.state.pagination.pageIndex;
+  const currentPageSize = table.state.pagination.pageSize;
+  const totalPageCount = table.getPageCount();
+  const paginatedRows = table.getRowModel().rows;
+
+  const activeFilterPills: { key: string; label: string; onClear: () => void }[] =
+    [];
+  if (userSearchQuery.trim()) {
+    activeFilterPills.push({
+      key: 'search',
+      label: `Search: "${userSearchQuery.trim()}"`,
+      onClear: () => setUserSearchQuery(''),
+    });
+  }
+  if (roleFilter !== 'ALL') {
+    activeFilterPills.push({
+      key: 'role',
+      label: `Role: ${roleFilter}`,
+      onClear: () => setRoleFilter('ALL'),
+    });
+  }
+  if (accountStatusFilter !== 'ALL') {
+    activeFilterPills.push({
+      key: 'status',
+      label: `Status: ${accountStatusFilter === 'ACTIVE' ? 'Active' : 'Suspended'}`,
+      onClear: () => setAccountStatusFilter('ALL'),
+    });
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[24px] font-bold tracking-tight text-[#0F172A]">
+    <div className="flex flex-col gap-lg">
+      {/* Page Header Bar */}
+      <div className="flex flex-wrap items-start justify-between gap-md">
+        <div className="flex flex-col gap-xs">
+          <div className="flex flex-wrap items-center gap-sm">
+            <h1 className="font-headline text-headline-display text-on-surface">
               Users &amp; Role-Based Access Control
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.VERIFIED}
-              label="MFA Enforced"
+              label="Database RBAC Active"
             />
           </div>
-          <p className="mt-1 text-[14px] text-[#64748B]">
-            Configure Region 4 MDHHS role permissions live and manage
-            credentialing team access across practitioner, organization, and
-            Salesforce workflows.
+          <p className="font-body text-body-md text-on-surface-muted">
+            Configure Region 4 MDHHS role permissions live, promote newly
+            registered accounts, and manage credentialing team access across all
+            workflows.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-sm">
           <Button
             type="button"
             variant={BUTTON_VARIANT.SECONDARY}
@@ -415,21 +622,21 @@ export function RbacPage() {
             leftIcon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setIsInviteDrawerOpen(true)}
           >
-            Invite Staff User
+            Add Staff User
           </Button>
         </div>
       </div>
 
       {statusNotice ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#BFDBFE] bg-[#EFF4FF] px-4 py-3 text-[13px] font-medium text-[#1E40AF]">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-md rounded-lg border border-primary/30 bg-primary-subtle px-md py-sm text-body-sm font-medium text-on-primary-subtle">
+          <div className="flex items-center gap-sm">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{statusNotice}</span>
           </div>
           <button
             type="button"
             onClick={() => setStatusNotice('')}
-            className="text-[12px] font-semibold underline"
+            className="text-label-md font-semibold underline"
           >
             Dismiss
           </button>
@@ -437,65 +644,88 @@ export function RbacPage() {
       ) : null}
 
       {/* Policy KPI Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
-          <p className="text-[12px] font-medium text-[#64748B]">
-            Active Staff Accounts
-          </p>
-          <p className="mt-1 text-[24px] font-bold tabular-nums text-[#0F172A]">
+      <section
+        aria-label="RBAC policy telemetry"
+        className="grid grid-cols-1 gap-md sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
+          <div className="flex items-start justify-between gap-sm">
+            <span className="font-body text-body-sm text-on-surface-muted font-medium">
+              Staff User Accounts
+            </span>
+            <span className="h-8 w-8 rounded-md bg-primary-subtle text-on-primary-subtle flex items-center justify-center shrink-0">
+              <Users className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
             {staffUsers.length}
+          </div>
+          <p className="font-body text-body-sm text-on-success-subtle">
+            {activeAccountCount} active database accounts
           </p>
-          <p className="mt-0.5 text-[12px] text-[#059669]">
-            100% FIDO2 / 6-digit MFA enrolled
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
-          <p className="text-[12px] font-medium text-[#64748B]">
-            Defined RBAC Roles
-          </p>
-          <p className="mt-1 text-[24px] font-bold tabular-nums text-[#0F172A]">
+        </article>
+
+        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
+          <div className="flex items-start justify-between gap-sm">
+            <span className="font-body text-body-sm text-on-surface-muted font-medium">
+              Defined RBAC Roles
+            </span>
+            <span className="h-8 w-8 rounded-md bg-psv-subtle text-on-psv-subtle flex items-center justify-center shrink-0">
+              <Shield className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
             {ALL_USER_ROLES.length}
-          </p>
-          <p className="mt-0.5 text-[12px] text-[#64748B]">
+          </div>
+          <p className="font-body text-body-sm text-on-surface-muted">
             Granular CVO / PSV separation
           </p>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
-          <p className="text-[12px] font-medium text-[#64748B]">
-            Permission Keys
-          </p>
-          <p className="mt-1 text-[24px] font-bold tabular-nums text-[#0F172A]">
+        </article>
+
+        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
+          <div className="flex items-start justify-between gap-sm">
+            <span className="font-body text-body-sm text-on-surface-muted font-medium">
+              Permission Keys
+            </span>
+            <span className="h-8 w-8 rounded-md bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
             {totalPermissionCount}
-          </p>
-          <p className="mt-0.5 text-[12px] text-[#155EEF]">
+          </div>
+          <p className="font-body text-body-sm text-on-surface-muted">
             Live-bound to UI &amp; routes
           </p>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
-          <p className="text-[12px] font-medium text-[#64748B]">
-            Your Active Session Role
-          </p>
-          <p className="mt-1 truncate text-[16px] font-bold text-[#0F172A]">
+        </article>
+
+        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
+          <div className="flex items-start justify-between gap-sm">
+            <span className="font-body text-body-sm text-on-surface-muted font-medium">
+              Your Active Session Role
+            </span>
+          </div>
+          <div className="font-headline text-[20px] leading-tight font-bold text-on-surface truncate">
             {activeUser?.role ?? USER_ROLE.SUPER_ADMIN}
-          </p>
-          <p className="mt-1 text-[12px] text-[#64748B]">
+          </div>
+          <p className="font-body text-body-sm text-on-surface-muted truncate">
             {activeUser?.email ?? 'aswin.admin@medisync.org'}
           </p>
-        </div>
-      </div>
+        </article>
+      </section>
 
       {/* Role Directory + Live Permission Toggle Matrix */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-lg lg:grid-cols-12">
         {/* Left: Role Directory */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs lg:col-span-4">
-          <div className="mb-4 flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
-            <Shield className="h-5 w-5 text-[#155EEF]" aria-hidden="true" />
-            <h2 className="text-[16px] font-semibold text-[#0F172A]">
+        <section className="rounded-lg border border-border-subtle bg-surface p-lg lg:col-span-4">
+          <div className="mb-md flex items-center gap-sm border-b border-border-subtle pb-sm">
+            <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
+            <h2 className="font-headline text-headline-sm text-on-surface">
               Role Directory
             </h2>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="flex flex-col gap-sm">
             {ALL_USER_ROLES.map((roleItem) => {
               const isSelected = selectedRole === roleItem;
               const grantCount = (rolePermissionsMap[roleItem] ?? []).length;
@@ -508,14 +738,14 @@ export function RbacPage() {
                   key={roleItem}
                   type="button"
                   onClick={() => setSelectedRole(roleItem)}
-                  className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                  className={`w-full rounded-lg border p-md text-left transition-colors ${
                     isSelected
-                      ? 'border-[#155EEF] bg-[#EFF4FF]'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#CBD5E1] hover:bg-[#FFFFFF]'
+                      ? 'border-primary bg-primary-subtle'
+                      : 'border-border-subtle bg-surface-subtle hover:border-border hover:bg-surface'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14px] font-semibold text-[#0F172A]">
+                  <div className="flex items-center justify-between gap-sm">
+                    <span className="font-body text-body-md font-semibold text-on-surface">
                       {roleItem}
                     </span>
                     <StatusBadge
@@ -526,28 +756,31 @@ export function RbacPage() {
                       isTabular
                     />
                   </div>
-                  <p className="mt-1 text-[12px] leading-snug text-[#475569]">
+                  <p className="mt-1 font-body text-body-sm leading-snug text-on-surface-muted">
                     {ROLE_DESCRIPTIONS[roleItem]}
                   </p>
-                  <p className="mt-2 text-[11px] font-semibold text-[#64748B]">
+                  <p className="mt-2 font-label text-label-sm font-semibold text-on-surface-muted">
                     {memberCount} assigned user{memberCount === 1 ? '' : 's'}
                   </p>
                 </button>
               );
             })}
           </div>
-        </div>
+        </section>
 
         {/* Right: Permission Toggle Matrix */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs lg:col-span-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-[#0E7490]" aria-hidden="true" />
+        <section className="rounded-lg border border-border-subtle bg-surface p-lg lg:col-span-8">
+          <div className="mb-md flex flex-wrap items-center justify-between gap-sm border-b border-border-subtle pb-sm">
+            <div className="flex items-center gap-sm">
+              <KeyRound
+                className="h-5 w-5 text-tertiary shrink-0"
+                aria-hidden="true"
+              />
               <div>
-                <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                <h2 className="font-headline text-headline-sm text-on-surface">
                   Live Permission Matrix &mdash; {selectedRole}
                 </h2>
-                <p className="text-[12px] text-[#64748B]">
+                <p className="font-body text-body-sm text-on-surface-muted">
                   Changes apply immediately across route guards, sidebar menus,
                   and Admin actions.
                 </p>
@@ -560,13 +793,13 @@ export function RbacPage() {
             />
           </div>
 
-          <div className="space-y-5">
+          <div className="flex flex-col gap-md">
             {PERMISSION_GROUPS.map((groupSpec) => (
               <div key={groupSpec.groupTitle}>
-                <h3 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#475569]">
+                <h3 className="mb-2 font-label text-label-md uppercase tracking-wide text-on-surface-muted">
                   {groupSpec.groupTitle}
                 </h3>
-                <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]">
+                <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface-subtle">
                   {groupSpec.items.map((permissionItem) => {
                     const isGranted = selectedRolePermissions.includes(
                       permissionItem.key,
@@ -578,18 +811,18 @@ export function RbacPage() {
                     return (
                       <div
                         key={permissionItem.key}
-                        className="flex items-center justify-between gap-4 px-4 py-3"
+                        className="flex items-center justify-between gap-md px-md py-sm"
                       >
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-semibold text-[#0F172A]">
+                          <div className="flex flex-wrap items-center gap-sm">
+                            <span className="font-body text-body-sm font-semibold text-on-surface">
                               {permissionItem.label}
                             </span>
-                            <span className="rounded bg-[#E2E8F0]/70 px-1.5 py-0.5 font-mono text-[11px] text-[#475569]">
+                            <span className="rounded bg-surface px-1.5 py-0.5 mono-id text-label-sm text-on-surface-muted border border-border-subtle">
                               {permissionItem.key}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[12px] text-[#64748B]">
+                          <p className="mt-0.5 font-body text-body-sm text-on-surface-muted">
                             {permissionItem.description}
                           </p>
                         </div>
@@ -603,8 +836,8 @@ export function RbacPage() {
                           onClick={() =>
                             handleTogglePermission(permissionItem.key)
                           }
-                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:ring-2 focus:ring-[#155EEF]/30 focus:outline-none ${
-                            isGranted ? 'bg-[#155EEF]' : 'bg-[#CBD5E1]'
+                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:ring-2 focus:ring-primary/30 focus:outline-none ${
+                            isGranted ? 'bg-primary' : 'bg-border'
                           } ${
                             !canManageRbac || isProtectedLock
                               ? 'cursor-not-allowed opacity-70'
@@ -612,13 +845,13 @@ export function RbacPage() {
                           }`}
                         >
                           <span
-                            className={`inline-flex h-4 w-4 transform items-center justify-center rounded-full bg-[#FFFFFF] shadow-xs transition-transform ${
+                            className={`inline-flex h-4 w-4 transform items-center justify-center rounded-full bg-surface shadow-xs transition-transform ${
                               isGranted ? 'translate-x-6' : 'translate-x-1'
                             }`}
                           >
                             {isProtectedLock ? (
                               <Lock
-                                className="h-2.5 w-2.5 text-[#155EEF]"
+                                className="h-2.5 w-2.5 text-primary"
                                 aria-hidden="true"
                               />
                             ) : null}
@@ -631,146 +864,322 @@ export function RbacPage() {
               </div>
             ))}
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Searchable Users Directory Table */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#155EEF]" aria-hidden="true" />
-            <div>
-              <h2 className="text-[16px] font-semibold text-[#0F172A]">
-                Enterprise Credentialing Users Directory
-              </h2>
-              <p className="text-[12px] text-[#64748B]">
-                Search users, verify hardware MFA enrollment, or reassign RBAC
-                roles.
-              </p>
+      {/* Uniform Enterprise Credentialing Users Directory Section */}
+      <section
+        aria-label="Enterprise Credentialing Users Directory"
+        className="flex flex-col gap-md"
+      >
+        <div className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md">
+          <div className="flex flex-wrap items-center justify-between gap-sm">
+            <div className="flex items-center gap-sm">
+              <Users className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+              <div>
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Enterprise Credentialing Users Directory
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-muted">
+                  Promote newly registered Read-Only Viewer accounts or reassign
+                  department roles live.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-64">
+          <div className="flex flex-wrap items-center justify-between gap-sm">
+            <div className="relative flex-1 min-w-[260px]">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 type="search"
+                aria-label="Search credentialing users"
                 value={userSearchQuery}
-                onChange={(event) => setUserSearchQuery(event.target.value)}
-                placeholder="Search name, email, department..."
-                className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] pr-3 pl-9 text-[13px] text-[#0F172A] focus:border-[#155EEF] focus:outline-none"
+                onChange={(event) => {
+                  setUserSearchQuery(event.target.value);
+                  setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+                }}
+                placeholder="Search full name, email, department, or assigned role..."
+                className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
-            <select
-              aria-label="Filter users by role"
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-              className="h-9 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[13px] text-[#0F172A] focus:border-[#155EEF] focus:outline-none"
-            >
-              <option value="ALL">All Roles</option>
-              {ALL_USER_ROLES.map((roleItem) => (
-                <option key={roleItem} value={roleItem}>
-                  {roleItem}
-                </option>
+            <div className="flex flex-wrap items-center gap-sm">
+              <Button
+                variant={BUTTON_VARIANT.SECONDARY}
+                aria-expanded={showFiltersRow}
+                leftIcon={
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                }
+                onClick={() => setShowFiltersRow((previous) => !previous)}
+              >
+                More Filters
+              </Button>
+
+              <Button
+                variant={BUTTON_VARIANT.GHOST}
+                onClick={handleClearUserFilters}
+              >
+                Clear Filters
+              </Button>
+
+              {/* Column Visibility Popover */}
+              <div ref={columnsMenuRef} className="relative">
+                <Button
+                  variant={BUTTON_VARIANT.SECONDARY}
+                  aria-expanded={isColumnsPopoverOpen}
+                  leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setIsExportPopoverOpen(false);
+                    setIsColumnsPopoverOpen((previous) => !previous);
+                  }}
+                >
+                  Columns
+                </Button>
+
+                {isColumnsPopoverOpen && (
+                  <div className="absolute right-0 mt-1 z-30 w-[220px] rounded-lg border border-border-subtle bg-surface p-sm shadow-[0_12px_32px_rgba(15,23,42,0.16)] flex flex-col gap-xs">
+                    <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
+                      Visible Columns
+                    </span>
+                    {table
+                      .getAllLeafColumns()
+                      .filter((columnItem) => columnItem.getCanHide())
+                      .map((columnItem) => (
+                        <label
+                          key={columnItem.id}
+                          className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={columnItem.getIsVisible()}
+                            onChange={columnItem.getToggleVisibilityHandler()}
+                            className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
+                          />
+                          <span>
+                            {COLUMN_LABEL_MAP[columnItem.id] ?? columnItem.id}
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Export CSV/JSON Popover */}
+              <div ref={exportMenuRef} className="relative">
+                <Button
+                  variant={BUTTON_VARIANT.SECONDARY}
+                  aria-expanded={isExportPopoverOpen}
+                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setIsColumnsPopoverOpen(false);
+                    setIsExportPopoverOpen((previous) => !previous);
+                  }}
+                >
+                  Export CSV/JSON
+                </Button>
+
+                {isExportPopoverOpen && (
+                  <div className="absolute right-0 mt-1 z-30 w-[180px] rounded-lg border border-border-subtle bg-surface py-xs shadow-[0_12px_32px_rgba(15,23,42,0.16)] flex flex-col">
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                    >
+                      Export Filtered CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportJson}
+                      className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                    >
+                      Export Filtered JSON
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {showFiltersRow && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-sm pt-sm border-t border-border-subtle">
+              <CustomSelect
+                ariaLabel="Filter users by role"
+                searchable={false}
+                options={ROLE_FILTER_OPTIONS}
+                value={roleFilter}
+                onChange={(nextValue) => {
+                  setRoleFilter(nextValue);
+                  setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+                }}
+              />
+
+              <CustomSelect
+                ariaLabel="Filter users by account status"
+                searchable={false}
+                options={STATUS_FILTER_OPTIONS}
+                value={accountStatusFilter}
+                onChange={(nextValue) => {
+                  setAccountStatusFilter(nextValue);
+                  setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+                }}
+              />
+            </div>
+          )}
+
+          {/* Active Filter Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-sm pt-sm border-t border-border-subtle">
+            <div className="flex flex-wrap items-center gap-sm">
+              <span className="font-body text-body-sm text-on-surface-muted">
+                Active filters:
+              </span>
+              <StatusBadge
+                variant={BADGE_VARIANT.PSV}
+                label="Database User Store"
+              />
+              {activeFilterPills.map((pillItem) => (
+                <span
+                  key={pillItem.key}
+                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
+                >
+                  <span>{pillItem.label}</span>
+                  <button
+                    type="button"
+                    onClick={pillItem.onClear}
+                    aria-label={`Remove filter ${pillItem.label}`}
+                    className="hover:text-on-surface flex items-center"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </span>
               ))}
-            </select>
+            </div>
+
+            <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+              Showing {filteredStaffUsers.length} of {staffUsers.length} users
+            </span>
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-          <table className="w-full min-w-[780px] text-left text-[13px]">
-            <thead className="bg-[#F8FAFC] text-[12px] font-semibold text-[#475569]">
-              <tr>
-                <th className="px-4 py-3">User &amp; Department</th>
-                <th className="px-4 py-3">Assigned Role</th>
-                <th className="px-4 py-3">Auth &amp; MFA</th>
-                <th className="px-4 py-3">Last Active</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] bg-[#FFFFFF]">
-              {filteredStaffUsers.map((staffItem) => (
-                <tr key={staffItem.id} className="hover:bg-[#F8FAFC]">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EFF4FF] text-[12px] font-bold text-[#155EEF]">
-                        {staffItem.initials}
-                      </span>
-                      <div>
-                        <p className="font-semibold text-[#0F172A]">
-                          {staffItem.fullName}
-                        </p>
-                        <p className="text-[12px] text-[#64748B]">
-                          {staffItem.email} &bull; {staffItem.department}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
+        {/* Users DataTable Card */}
+        <div className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left">
+              <thead className="bg-surface-subtle border-b border-border-subtle">
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <tr key={headerGroup.id} className="h-[44px]">
+                    {headerGroup.headers.map((header) => {
+                      const canSort = header.column.getCanSort();
+                      const sortDirection = header.column.getIsSorted();
+                      return (
+                        <th
+                          key={header.id}
+                          scope="col"
+                          aria-sort={
+                            sortDirection === 'asc'
+                              ? 'ascending'
+                              : sortDirection === 'desc'
+                                ? 'descending'
+                                : 'none'
+                          }
+                          className={
+                            header.id === 'actions'
+                              ? 'px-md font-label text-label-md uppercase text-on-surface-muted text-right'
+                              : 'px-md font-label text-label-md uppercase text-on-surface-muted'
+                          }
+                        >
+                          {header.isPlaceholder ? null : canSort ? (
+                            <button
+                              type="button"
+                              onClick={header.column.getToggleSortingHandler()}
+                              className="inline-flex items-center gap-xs hover:text-on-surface transition-colors uppercase"
+                            >
+                              <table.FlexRender header={header} />
+                              {sortDirection === 'asc' ? (
+                                <ArrowUp
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : sortDirection === 'desc' ? (
+                                <ArrowDown
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <ArrowUpDown
+                                  className="h-3.5 w-3.5 opacity-60"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          ) : (
+                            <table.FlexRender header={header} />
+                          )}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </thead>
 
-                  <td className="px-4 py-3">
-                    <select
-                      aria-label={`Role for ${staffItem.fullName}`}
-                      value={staffItem.role}
-                      disabled={!canManageRbac}
-                      onChange={(event) =>
-                        handleStaffRoleChange(
-                          staffItem.id,
-                          event.target.value as UserRole,
-                        )
-                      }
-                      className="h-8 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 text-[12px] font-medium text-[#0F172A] focus:border-[#155EEF] focus:outline-none disabled:opacity-60"
+              <tbody className="divide-y divide-border-subtle">
+                {paginatedRows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={table.getVisibleLeafColumns().length}
+                      className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted"
                     >
-                      {ALL_USER_ROLES.map((roleItem) => (
-                        <option key={roleItem} value={roleItem}>
-                          {roleItem}
-                        </option>
+                      No credentialing staff accounts match your active filters.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="hover:bg-surface-subtle/60 transition-colors"
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <td key={cell.id} className="px-md py-md align-middle">
+                          <table.FlexRender cell={cell} />
+                        </td>
                       ))}
-                    </select>
-                  </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5 text-[12px] text-[#334155]">
-                      <ShieldCheck
-                        className="h-4 w-4 text-[#059669]"
-                        aria-hidden="true"
-                      />
-                      <span>{staffItem.authMethodLabel}</span>
-                    </div>
-                  </td>
-
-                  <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-[#64748B]">
-                    {staffItem.lastActiveLabel}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      variant={
-                        staffItem.isActive
-                          ? BADGE_VARIANT.VERIFIED
-                          : BADGE_VARIANT.NEUTRAL
-                      }
-                      label={staffItem.isActive ? 'Active' : 'Suspended'}
-                      showDot
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTablePagination
+            pageIndex={currentPageIndex}
+            pageSize={currentPageSize}
+            totalFilteredCount={filteredStaffUsers.length}
+            pageCount={totalPageCount}
+            onPageIndexChange={(nextPageIndex) =>
+              setPagination((previous) => ({
+                ...previous,
+                pageIndex: nextPageIndex,
+              }))
+            }
+            onPageSizeChange={(nextPageSize) =>
+              setPagination({ pageIndex: 0, pageSize: nextPageSize })
+            }
+          />
         </div>
-      </div>
+      </section>
 
-      {/* Invite Staff User Slide-Over Drawer */}
+      {/* Add Staff User Slide-Over Drawer */}
       <SlideOverDrawer
         isOpen={isInviteDrawerOpen}
         onClose={() => setIsInviteDrawerOpen(false)}
-        title="Invite Credentialing Team Member"
+        title="Add Credentialing Team Member"
         footer={
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex items-center justify-end gap-sm">
             <Button
               type="button"
               variant={BUTTON_VARIANT.SECONDARY}
@@ -783,12 +1192,12 @@ export function RbacPage() {
               variant={BUTTON_VARIANT.PRIMARY}
               onClick={handleInviteUser}
             >
-              Send MFA Invite
+              Create User Account
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-md">
           <FormInput
             label="Full Name"
             required
@@ -813,10 +1222,7 @@ export function RbacPage() {
           <FormSelect
             label="Assigned RBAC Role"
             required
-            options={ALL_USER_ROLES.map((roleItem) => ({
-              value: roleItem,
-              label: roleItem,
-            }))}
+            options={ASSIGNABLE_ROLE_OPTIONS}
             value={inviteRole}
             onChange={(event) => setInviteRole(event.target.value as UserRole)}
           />

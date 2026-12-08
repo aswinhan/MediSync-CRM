@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Modules.Documents.Domain\Modules.Documents.Domain.csproj" />
+    <ProjectReference Include="..\Modules.Documents.PublicApi\Modules.Documents.PublicApi.csproj" />
+    <ProjectReference Include="..\..\IdentityAccess\Modules.IdentityAccess.PublicApi\Modules.IdentityAccess.PublicApi.csproj" />
+    <ProjectReference Include="..\..\ActivityAudit\Modules.ActivityAudit.PublicApi\Modules.ActivityAudit.PublicApi.csproj" />
+    <ProjectReference Include="..\..\..\Common\Modules.Common.Application\Modules.Common.Application.csproj" />
+    <ProjectReference Include="..\..\..\Common\Modules.Common.API\Modules.Common.API.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+</Project>

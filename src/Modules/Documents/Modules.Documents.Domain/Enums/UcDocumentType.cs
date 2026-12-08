@@ -1,0 +1,90 @@
+using System.Reflection;
+
+namespace Modules.Documents.Domain.Enums;
+
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class UcDocumentTypeMappingAttribute(
+    string salesforceApiName,
+    string displayLabel) : Attribute
+{
+    public string SalesforceApiName { get; } = salesforceApiName;
+
+    public string DisplayLabel { get; } = displayLabel;
+}
+
+public enum UcDocumentType
+{
+    [UcDocumentTypeMapping("Certificate of Liability", "Certificate of Liability")]
+    CertificateOfLiability = 0,
+
+    [UcDocumentTypeMapping("Current Malpractice Insurance Coverage", "Current Malpractice Insurance Coverage")]
+    CurrentMalpracticeInsuranceCoverage = 1,
+
+    [UcDocumentTypeMapping("5-Year Work History", "5-Year Work History")]
+    FiveYearWorkHistory = 2,
+
+    [UcDocumentTypeMapping("ICHAT Background Check", "ICHAT Background Check")]
+    IchatBackgroundCheck = 3,
+
+    [UcDocumentTypeMapping("Workforce Background Check", "Workforce Background Check")]
+    WorkforceBackgroundCheck = 4,
+
+    [UcDocumentTypeMapping("Medicare Opt-Out", "Medicare Opt-Out Verification")]
+    MedicareOptOut = 5,
+
+    [UcDocumentTypeMapping("LARA License", "LARA License / Certification")]
+    LaraLicense = 6,
+
+    [UcDocumentTypeMapping("Official Transcript from Accredited School", "Official Transcript from Accredited School")]
+    OfficialTranscriptFromAccreditedSchool = 7,
+
+    [UcDocumentTypeMapping("MDHHS Sanctioned Provider Check", "MDHHS Sanctioned Provider Check")]
+    MdhhsSanctionedProviderCheck = 8,
+
+    [UcDocumentTypeMapping("Office of Inspector General Check", "Office of Inspector General (OIG) Check")]
+    OfficeOfInspectorGeneralCheck = 9,
+
+    [UcDocumentTypeMapping("SAM.gov Check", "SAM.gov Debarment Check")]
+    SamGovCheck = 10,
+
+    [UcDocumentTypeMapping("MI Public Sex Offender Registry Check", "Michigan Public Sex Offender Registry Check")]
+    MiPublicSexOffenderRegistryCheck = 11,
+
+    [UcDocumentTypeMapping("National Sex Offender Registry Check", "National Sex Offender Registry Check")]
+    NationalSexOffenderRegistryCheck = 12,
+
+    [UcDocumentTypeMapping("W-9", "IRS Form W-9")]
+    W9 = 13,
+
+    [UcDocumentTypeMapping("Disclosure Form", "Ownership & Control Disclosure Form")]
+    DisclosureForm = 14,
+
+    [UcDocumentTypeMapping("Professional Liability", "Professional Liability Insurance COI")]
+    ProfessionalLiability = 15,
+
+    [UcDocumentTypeMapping("Commercial Liability", "Commercial General Liability COI")]
+    CommercialLiability = 16,
+
+    [UcDocumentTypeMapping("Workers' Compensation", "Workers' Compensation Insurance COI")]
+    WorkersCompensation = 17,
+
+    [UcDocumentTypeMapping("Cyber Liability (If Applicable)", "Cyber Liability Insurance (If Applicable)")]
+    CyberLiabilityIfApplicable = 18,
+}
+
+public static class UcDocumentTypeExtensions
+{
+    public static string ToSalesforceApiName(this UcDocumentType documentType)
+    {
+        var fieldInfo = typeof(UcDocumentType).GetField(documentType.ToString());
+        var mappingAttribute = fieldInfo?.GetCustomAttribute<UcDocumentTypeMappingAttribute>();
+        return mappingAttribute?.SalesforceApiName ?? documentType.ToString();
+    }
+
+    public static string ToDisplayLabel(this UcDocumentType documentType)
+    {
+        var fieldInfo = typeof(UcDocumentType).GetField(documentType.ToString());
+        var mappingAttribute = fieldInfo?.GetCustomAttribute<UcDocumentTypeMappingAttribute>();
+        return mappingAttribute?.DisplayLabel ?? documentType.ToString();
+    }
+}

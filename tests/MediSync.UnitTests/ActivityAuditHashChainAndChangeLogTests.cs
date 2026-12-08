@@ -1,0 +1,209 @@
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using Modules.ActivityAudit.Infrastructure.Diffing;
+using Modules.ActivityAudit.Infrastructure.Persistence;
+using Modules.ActivityAudit.Infrastructure.Services;
+using Modules.Common.Infrastructure.Time;
+using Modules.ActivityAudit.PublicApi.Contracts;
+using Xunit;
+
+namespace MediSync.UnitTests;
+
+public sealed class ActivityAuditHashChainAndChangeLogTests
+{
+    [Fact]
+    public async Task HashChain_Should_Verify_Intact_Chain_And_Detect_Tampering_At_Exact_Sequence()
+    {
+        var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"audit-chain-{Guid.NewGuid():N}")
+            .Options;
+
+        await using var dbContext = new ActivityAuditDbContext(dbOptions);
+        var memoryCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var auditService = new AuditModuleApi(
+            dbContext,
+            memoryCache,
+            new JsonDiffEngine(),
+            new SystemDateTimeProvider());
+
+        var targetId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId,
+                "aswin@medisync.local",
+                "SuperAdmin",
+                "10.0.0.10",
+                "corr-01",
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Created,
+                "Practitioner",
+                targetId,
+                "Ebony Reynolds",
+                null,
+                null,
+                """{"fullName":"Ebony Reynolds","taxId":"38-4922043"}"""),
+            CancellationToken.None);
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId,
+                "aswin@medisync.local",
+                "SuperAdmin",
+                "10.0.0.10",
+                "corr-02",
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Updated,
+                "Practitioner",
+                targetId,
+                "Ebony Reynolds",
+                null,
+                """{"specialty":"MSW"}""",
+                """{"specialty":"LMSW"}"""),
+            CancellationToken.None);
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId,
+                "aswin@medisync.local",
+                "SuperAdmin",
+                "10.0.0.10",
+                "corr-03",
+                AuditCategoryCode.SalesforceIntegration,
+                AuditActionCode.PushSucceeded,
+                "Practitioner",
+                targetId,
+                "Ebony Reynolds",
+                "Pushed Composite v59.0 payload"),
+            CancellationToken.None);
+
+        var intactResult = await auditService.VerifyHashChainAsync(CancellationToken.None);
+        intactResult.IsSuccess.Should().BeTrue();
+        intactResult.Value.IsValid.Should().BeTrue();
+        intactResult.Value.VerifiedCount.Should().Be(3);
+        intactResult.Value.BrokenAtSequenceNumber.Should().BeNull();
+
+        // Simulate out-of-band tampering on sequence #2
+        var secondRow = await dbContext.ActivityEvents
+            .OrderBy(item => item.SequenceNumber)
+            .Skip(1)
+            .FirstAsync();
+
+        dbContext.Entry(secondRow).Property(item => item.CurrentRowHash).CurrentValue = new string('f', 64);
+        await dbContext.SaveChangesAsync();
+
+        var tamperedResult = await auditService.VerifyHashChainAsync(CancellationToken.None);
+        tamperedResult.IsSuccess.Should().BeTrue();
+        tamperedResult.Value.IsValid.Should().BeFalse();
+        tamperedResult.Value.VerifiedCount.Should().Be(1);
+        tamperedResult.Value.BrokenAtSequenceNumber.Should().Be(secondRow.SequenceNumber);
+    }
+
+    [Fact]
+    public async Task CoalescedDraftCheckpoint_Should_Suppress_Rapid_Autosaves_And_Flush_On_WizardExit()
+    {
+        var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"audit-coalesce-{Guid.NewGuid():N}")
+            .Options;
+
+        await using var dbContext = new ActivityAuditDbContext(dbOptions);
+        var memoryCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var auditService = new AuditModuleApi(
+            dbContext,
+            memoryCache,
+            new JsonDiffEngine(),
+            new SystemDateTimeProvider());
+
+        var actorId = Guid.NewGuid();
+        var entityId = Guid.NewGuid();
+
+        var firstAutosave = await auditService.RecordCoalescedDraftCheckpointAsync(
+            new RecordDraftCheckpointRequest(
+                actorId,
+                "specialist@medisync.local",
+                "CvoSpecialist",
+                "10.0.0.12",
+                "corr-auto-1",
+                "Organization",
+                entityId,
+                "Great Lakes BH",
+                1,
+                IsWizardExit: false),
+            CancellationToken.None);
+
+        var secondAutosave = await auditService.RecordCoalescedDraftCheckpointAsync(
+            new RecordDraftCheckpointRequest(
+                actorId,
+                "specialist@medisync.local",
+                "CvoSpecialist",
+                "10.0.0.12",
+                "corr-auto-2",
+                "Organization",
+                entityId,
+                "Great Lakes BH",
+                2,
+                IsWizardExit: false),
+            CancellationToken.None);
+
+        secondAutosave.Value.Should().Be(firstAutosave.Value);
+        (await dbContext.ActivityEvents.CountAsync()).Should().Be(1);
+
+        var wizardExitSave = await auditService.RecordCoalescedDraftCheckpointAsync(
+            new RecordDraftCheckpointRequest(
+                actorId,
+                "specialist@medisync.local",
+                "CvoSpecialist",
+                "10.0.0.12",
+                "corr-exit",
+                "Organization",
+                entityId,
+                "Great Lakes BH",
+                3,
+                IsWizardExit: true),
+            CancellationToken.None);
+
+        wizardExitSave.Value.Should().NotBe(firstAutosave.Value);
+        (await dbContext.ActivityEvents.CountAsync()).Should().Be(2);
+    }
+
+    [Fact]
+    public void GenerateMdHhsChangeLogSummary_Should_Redact_Sensitive_Fields_And_Enforce_32000_Char_Cap()
+    {
+        var diffEngine = new JsonDiffEngine();
+
+        var smallBefore = """{"legalName":"Old Org","taxId":"38-1111111","clientSecret":"abc","office":{"city":"Flint"}}""";
+        var smallAfter = """{"legalName":"New Org","taxId":"38-2222222","clientSecret":"xyz","office":{"city":"Detroit"}}""";
+
+        var summary = diffEngine.GenerateMdHhsChangeLogSummary(
+            smallBefore,
+            smallAfter,
+            ["W-9", "Professional Liability COI"]);
+
+        summary.Should().Contain("MDHHS Credentialing Change Summary:");
+        summary.Should().Contain("Legal Name: \"Old Org\" -> \"New Org\"");
+        summary.Should().Contain("Office → City: \"Flint\" -> \"Detroit\"");
+        summary.Should().Contain("Document Attached/Updated: W-9");
+        summary.Should().NotContain("38-1111111");
+        summary.Should().NotContain("38-2222222");
+        summary.Should().NotContain("abc");
+        summary.Should().NotContain("xyz");
+
+        // Verify strict 32,000-char cap on massive diffs
+        var massiveBeforeEntries = Enumerable.Range(1, 700)
+            .Select(index => $"\"field{index}\":\"{new string('a', 30)}\"");
+        var massiveAfterEntries = Enumerable.Range(1, 700)
+            .Select(index => $"\"field{index}\":\"{new string('b', 30)}\"");
+
+        var massiveSummary = diffEngine.GenerateMdHhsChangeLogSummary(
+            "{" + string.Join(',', massiveBeforeEntries) + "}",
+            "{" + string.Join(',', massiveAfterEntries) + "}",
+            ["Accreditation PDF"]);
+
+        massiveSummary.Length.Should().BeLessThanOrEqualTo(JsonDiffEngine.SalesforceChangeLogMaxLength);
+        massiveSummary.Should().Contain("truncated to comply with 32,000-char");
+    }
+}

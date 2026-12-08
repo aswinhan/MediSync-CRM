@@ -17,6 +17,7 @@ import {
 import {
   Button,
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   FormSelect,
   StatusBadge,
@@ -67,15 +68,15 @@ function DirectServicesNestedList({
   const locationErrors = errors.serviceLocations?.[locationIndex];
 
   return (
-    <div className="mt-5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+    <div className="mt-4 rounded-lg border border-border-subtle bg-surface p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="flex items-center gap-2 text-[14px] font-semibold text-[#0F172A]">
-            <Layers className="h-4 w-4 text-[#0E7490]" aria-hidden="true" />
+          <h4 className="flex items-center gap-2 font-body text-body-md font-semibold text-on-surface">
+            <Layers className="h-4 w-4 text-tertiary" aria-hidden="true" />
             Direct Services &amp; Service Location Licenses
           </h4>
-          <p className="text-[12px] text-[#64748B]">
-            Backed by active Salesforce <span className="font-mono">Service_Listing__c</span> catalog records.
+          <p className="font-body text-body-sm text-on-surface-muted">
+            Backed by active Salesforce <span className="mono-id">Service_Listing__c</span> catalog records.
           </p>
         </div>
 
@@ -92,12 +93,12 @@ function DirectServicesNestedList({
       </div>
 
       {!hasSelectedSite ? (
-        <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-[13px] text-[#64748B]">
+        <div className="rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-4 font-body text-body-sm text-on-surface-muted">
           Select an <strong>Account Site</strong> above to unlock Direct
           Service &amp; Service Location License entries for this site.
         </div>
       ) : serviceFields.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-[13px] text-[#64748B]">
+        <div className="rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-4 font-body text-body-sm text-on-surface-muted">
           No direct services added yet for this site. Click{' '}
           <strong>+ Add Direct Service</strong> to attach a service line.
         </div>
@@ -108,10 +109,10 @@ function DirectServicesNestedList({
             return (
               <div
                 key={serviceField.id}
-                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5"
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[12px] font-semibold uppercase tracking-wide text-[#475569]">
+                  <span className="font-label text-label-md uppercase tracking-wide text-on-surface-muted">
                     Service Line #{serviceIndex + 1}
                   </span>
                   {serviceFields.length > 1 ? (
@@ -120,7 +121,7 @@ function DirectServicesNestedList({
                       variant={BUTTON_VARIANT.GHOST}
                       size={BUTTON_SIZE.SM}
                       leftIcon={
-                        <Trash2 className="h-3.5 w-3.5 text-[#DC2626]" aria-hidden="true" />
+                        <Trash2 className="h-3.5 w-3.5 text-error" aria-hidden="true" />
                       }
                       onClick={() => removeService(serviceIndex)}
                     >
@@ -129,7 +130,7 @@ function DirectServicesNestedList({
                   ) : null}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4">
                   <FormSelect
                     label="Direct Service (Service_Listing__c)"
                     required
@@ -152,10 +153,10 @@ function DirectServicesNestedList({
                     )}
                   />
 
-                  <FormInput
+                  <FormDatePicker
                     label="Expiration Date"
-                    type="date"
                     required
+                    placeholder="YYYY-MM-DD"
                     errorMessage={serviceError?.expirationDate?.message}
                     {...register(
                       `serviceLocations.${locationIndex}.directServices.${serviceIndex}.expirationDate`,
@@ -181,10 +182,10 @@ function DirectServicesNestedList({
                   />
                 </div>
 
-                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[#334155]">
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 font-body text-body-sm font-medium text-on-surface">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                     {...register(
                       `serviceLocations.${locationIndex}.directServices.${serviceIndex}.isCertification`,
                     )}
@@ -231,13 +232,13 @@ export function Step2ServiceLocations() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <ConditionalPanel
         isVisible
         tone={CONDITIONAL_PANEL_TONE.INFO}
         title="Region 4 New Service Location Guidance"
       >
-        <p className="text-[13px] text-[#334155]">
+        <p className="font-body text-body-sm text-on-surface">
           Adding a new physical service location requires selecting a verified
           Salesforce Account Site, documenting ADA accommodations, confirming
           state facility licensure (if applicable), and attaching at least one
@@ -245,19 +246,19 @@ export function Step2ServiceLocations() {
         </p>
       </ConditionalPanel>
 
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#ECFEFF] text-[#0E7490]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
               <Building className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 Service Locations &amp; Direct Service Catalog
               </h2>
-              <p className="text-[13px] text-[#64748B]">
-                Configure all clinic sites and nested service lines synchronized
-                to Salesforce <span className="font-mono">Service_Location__c</span>.
+              <p className="font-body text-body-sm text-on-surface-muted">
+                Configure all service sites and nested service lines synchronized
+                to Salesforce <span className="mono-id">Service_Location__c</span>.
               </p>
             </div>
           </div>
@@ -273,7 +274,7 @@ export function Step2ServiceLocations() {
           </Button>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {locationFields.map((locationField, locationIndex) => {
             const currentLocation = watchedLocations?.[locationIndex];
             const isCollapsed = Boolean(collapsedMap[locationField.id]);
@@ -299,27 +300,27 @@ export function Step2ServiceLocations() {
             return (
               <div
                 key={locationField.id}
-                className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]"
+                className="overflow-hidden rounded-lg border border-border-subtle bg-surface-subtle"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface px-4 py-3">
                   <button
                     type="button"
                     onClick={() => toggleCollapsed(locationField.id)}
                     className="flex flex-1 items-center gap-2.5 text-left"
                   >
                     {isCollapsed ? (
-                      <ChevronDown className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+                      <ChevronDown className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
                     ) : (
-                      <ChevronUp className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+                      <ChevronUp className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
                     )}
                     <div>
-                      <p className="text-[14px] font-semibold text-[#0F172A]">
+                      <p className="font-body text-body-md font-semibold text-on-surface">
                         Site #{locationIndex + 1}:{' '}
                         {selectedSiteOption
                           ? selectedSiteOption.label
                           : 'Unassigned Account Site'}
                       </p>
-                      <p className="text-[12px] text-[#64748B]">
+                      <p className="font-body text-body-sm text-on-surface-muted">
                         {currentLocation?.hoursOfOperation ||
                           'Hours not entered'}
                       </p>
@@ -342,7 +343,7 @@ export function Step2ServiceLocations() {
                         variant={BUTTON_VARIANT.GHOST}
                         size={BUTTON_SIZE.SM}
                         leftIcon={
-                          <Trash2 className="h-4 w-4 text-[#DC2626]" aria-hidden="true" />
+                          <Trash2 className="h-4 w-4 text-error" aria-hidden="true" />
                         }
                         onClick={() => removeLocation(locationIndex)}
                       >
@@ -353,13 +354,14 @@ export function Step2ServiceLocations() {
                 </div>
 
                 {!isCollapsed ? (
-                  <div className="p-5">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="p-4 space-y-4">
+                    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
                       <FormSelect
                         label="Account Site (Salesforce Lookup)"
                         required
                         options={ACCOUNT_SITE_OPTIONS}
-                        placeholder="Select physical clinic Account Site..."
+                        placeholder="Select physical site Account Site..."
+                        containerClassName="lg:col-span-2"
                         errorMessage={locationErrors?.accountSiteId?.message}
                         {...register(
                           `serviceLocations.${locationIndex}.accountSiteId`,
@@ -416,17 +418,17 @@ export function Step2ServiceLocations() {
                     </div>
 
                     {/* Two-stage conditional Facility Licensing */}
-                    <div className="mt-5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-[#0F172A]">
+                    <div className="rounded-lg border border-border-subtle bg-surface p-4">
+                      <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface">
                         <input
                           type="checkbox"
-                          className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+                          className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                           {...register(
                             `serviceLocations.${locationIndex}.isLicensedFacility`,
                           )}
                         />
                         <ShieldCheck
-                          className="h-4 w-4 text-[#155EEF]"
+                          className="h-4 w-4 text-primary"
                           aria-hidden="true"
                         />
                         Licensed Facility? (e.g., LARA SUD, Psychiatric, or
@@ -440,10 +442,10 @@ export function Step2ServiceLocations() {
                         className="mt-3"
                       >
                         <div className="space-y-4">
-                          <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#0F172A]">
+                          <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-medium text-on-surface">
                             <input
                               type="checkbox"
-                              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+                              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                               {...register(
                                 `serviceLocations.${locationIndex}.facilityLicenseConfirmed`,
                               )}
@@ -457,7 +459,7 @@ export function Step2ServiceLocations() {
                             tone={CONDITIONAL_PANEL_TONE.INFO}
                             title="Confirmed Facility License Details"
                           >
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
                               <FormInput
                                 label="Facility License Number"
                                 required
@@ -471,10 +473,10 @@ export function Step2ServiceLocations() {
                                 )}
                               />
 
-                              <FormInput
+                              <FormDatePicker
                                 label="Facility License Expiration"
-                                type="date"
                                 required
+                                placeholder="YYYY-MM-DD"
                                 errorMessage={
                                   locationErrors
                                     ?.facilityLicenseExpirationDate?.message

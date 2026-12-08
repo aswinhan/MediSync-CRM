@@ -2,6 +2,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { AlertTriangle, FileSignature, Scale } from 'lucide-react';
 import {
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   StatusBadge,
 } from '../../../components/ui';
@@ -145,18 +146,18 @@ export function Step4OrgDisclosures() {
   const watchedValues = useWatch({ control });
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
               <Scale className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 Organizational Disclosures &amp; Legal Attestation
               </h2>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="font-body text-body-sm text-on-surface-muted">
                 9 mandatory MDHHS organizational history questions. Conditional
                 explanations enforce Region 4 audit completeness.
               </p>
@@ -166,18 +167,18 @@ export function Step4OrgDisclosures() {
         </div>
 
         {/* 30-day Appeal Acknowledgement */}
-        <div className="mb-6 rounded-xl border border-[#BFDBFE] bg-[#EFF4FF] p-4">
+        <div className="rounded-lg border border-primary/30 bg-primary-subtle p-4">
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-[#93C5FD] text-[#155EEF] focus:ring-[#155EEF]"
+              className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('appealNoticeAcknowledged')}
             />
             <div>
-              <p className="text-[13px] font-semibold text-[#0F172A]">
+              <p className="font-body text-body-sm font-semibold text-on-surface">
                 30-Day Credentialing Appeal Rights Acknowledgement *
               </p>
-              <p className="mt-0.5 text-[12px] text-[#334155]">
+              <p className="mt-0.5 font-body text-label-sm text-on-primary-subtle">
                 I acknowledge that the organization has reviewed MDHHS Region 4
                 PIHP appeal procedures and retains the right to appeal any
                 adverse credentialing decision within 30 calendar days.
@@ -185,14 +186,14 @@ export function Step4OrgDisclosures() {
             </div>
           </label>
           {errors.appealNoticeAcknowledged?.message ? (
-            <p className="mt-2 text-[12px] font-medium text-[#DC2626]">
+            <p className="mt-2 font-body text-label-sm font-medium text-error">
               {errors.appealNoticeAcknowledged.message}
             </p>
           ) : null}
         </div>
 
         {/* Q1 - Q3: Three-option (Yes / No / N/A) where Yes OR N/A reveals explanation */}
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {THREE_OPTION_DISCLOSURES.map((questionSpec) => {
             const currentAnswer =
               watchedValues[questionSpec.answerField] ?? THREE_OPTION_CHOICE.NO;
@@ -204,19 +205,19 @@ export function Step4OrgDisclosures() {
             return (
               <div
                 key={questionSpec.id}
-                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                className="rounded-lg border border-border-subtle bg-surface-subtle p-4"
               >
                 <div className="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                   <div className="space-y-1">
-                    <p className="text-[13px] font-semibold text-[#0F172A]">
+                    <p className="font-body text-body-sm font-semibold text-on-surface">
                       {questionSpec.questionNumber}. {questionSpec.prompt}
                     </p>
-                    <p className="text-[12px] text-[#64748B]">
+                    <p className="font-body text-label-sm text-on-surface-muted">
                       {questionSpec.helperNote}
                     </p>
                   </div>
 
-                  <div className="inline-flex shrink-0 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] p-1">
+                  <div className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-1">
                     {[
                       { value: THREE_OPTION_CHOICE.YES, label: 'Yes' },
                       { value: THREE_OPTION_CHOICE.NO, label: 'No' },
@@ -234,12 +235,12 @@ export function Step4OrgDisclosures() {
                               { shouldDirty: true, shouldValidate: true },
                             )
                           }
-                          className={`rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                          className={`rounded-md px-3 py-1.5 font-label text-label-md transition-colors ${
                             isSelected
                               ? choiceItem.value === THREE_OPTION_CHOICE.NO
-                                ? 'bg-[#0F172A] text-[#FFFFFF]'
-                                : 'bg-[#D97706] text-[#FFFFFF]'
-                              : 'text-[#475569] hover:text-[#0F172A]'
+                                ? 'bg-primary text-on-primary'
+                                : 'bg-warning text-on-primary'
+                              : 'text-on-surface-muted hover:text-on-surface'
                           }`}
                         >
                           {choiceItem.label}
@@ -261,11 +262,11 @@ export function Step4OrgDisclosures() {
                     <textarea
                       rows={3}
                       placeholder="Provide complete dates, docket or claim resolution details, or reason why N/A applies..."
-                      className="w-full rounded-lg border border-[#F59E0B] bg-[#FFFFFF] p-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#D97706] focus:ring-2 focus:ring-[#D97706]/20 focus:outline-none"
+                      className="w-full rounded-lg border border-warning bg-surface-input p-3 font-body text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-warning focus:ring-2 focus:ring-warning/20 focus:outline-none"
                       {...register(questionSpec.explanationField)}
                     />
                     {explanationError ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[#DC2626]">
+                      <p className="mt-1.5 flex items-center gap-1.5 font-body text-label-sm font-medium text-error">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                         {explanationError}
                       </p>
@@ -286,14 +287,14 @@ export function Step4OrgDisclosures() {
             return (
               <div
                 key={questionSpec.id}
-                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                className="rounded-lg border border-border-subtle bg-surface-subtle p-4"
               >
                 <div className="flex flex-col justify-between gap-3 md:flex-row md:items-start">
-                  <p className="text-[13px] font-semibold text-[#0F172A]">
+                  <p className="font-body text-body-sm font-semibold text-on-surface">
                     {questionSpec.questionNumber}. {questionSpec.prompt}
                   </p>
 
-                  <div className="inline-flex shrink-0 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] p-1">
+                  <div className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-1">
                     {[
                       { value: YES_NO_CHOICE.YES, label: 'Yes' },
                       { value: YES_NO_CHOICE.NO, label: 'No' },
@@ -310,12 +311,12 @@ export function Step4OrgDisclosures() {
                               { shouldDirty: true, shouldValidate: true },
                             )
                           }
-                          className={`rounded-md px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                          className={`rounded-md px-3.5 py-1.5 font-label text-label-md transition-colors ${
                             isSelected
                               ? choiceItem.value === YES_NO_CHOICE.YES
-                                ? 'bg-[#D97706] text-[#FFFFFF]'
-                                : 'bg-[#0F172A] text-[#FFFFFF]'
-                              : 'text-[#475569] hover:text-[#0F172A]'
+                                ? 'bg-warning text-on-primary'
+                                : 'bg-primary text-on-primary'
+                              : 'text-on-surface-muted hover:text-on-surface'
                           }`}
                         >
                           {choiceItem.label}
@@ -335,11 +336,11 @@ export function Step4OrgDisclosures() {
                     <textarea
                       rows={3}
                       placeholder="Provide complete corrective action plan, dates, and regulatory disposition..."
-                      className="w-full rounded-lg border border-[#F59E0B] bg-[#FFFFFF] p-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#D97706] focus:ring-2 focus:ring-[#D97706]/20 focus:outline-none"
+                      className="w-full rounded-lg border border-warning bg-surface-input p-3 font-body text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-warning focus:ring-2 focus:ring-warning/20 focus:outline-none"
                       {...register(questionSpec.explanationField)}
                     />
                     {explanationError ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[#DC2626]">
+                      <p className="mt-1.5 flex items-center gap-1.5 font-body text-label-sm font-medium text-error">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                         {explanationError}
                       </p>
@@ -353,23 +354,23 @@ export function Step4OrgDisclosures() {
       </div>
 
       {/* Authorized e-Signature */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-4 flex items-start gap-3 border-b border-[#E2E8F0] pb-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex items-start gap-3 border-b border-border-subtle pb-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
             <FileSignature className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-[16px] font-semibold text-[#0F172A]">
+            <h3 className="font-headline text-headline-md text-on-surface">
               Authorized Signatory e-Signature
             </h3>
-            <p className="text-[13px] text-[#64748B]">
+            <p className="font-body text-body-sm text-on-surface-muted">
               By signing below, the authorized representative attests that all
               organizational details and disclosures are true and complete.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
           <div className="md:col-span-2">
             <FormInput
               label="Authorized Representative Typed e-Signature"
@@ -379,10 +380,10 @@ export function Step4OrgDisclosures() {
               {...register('authorizedESignature')}
             />
           </div>
-          <FormInput
+          <FormDatePicker
             label="Attestation Date"
-            type="date"
             required
+            placeholder="YYYY-MM-DD"
             errorMessage={errors.eSignatureDateIso?.message}
             {...register('eSignatureDateIso')}
           />

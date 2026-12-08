@@ -101,18 +101,18 @@ export function Step1OrgIdentityContacts() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
               <Building2 className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 Organization Identity &amp; Enrollment Attributes
               </h2>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="font-body text-body-sm text-on-surface-muted">
                 Legal entity identifiers, federal/state program participation,
                 cultural competency, and specialty capabilities.
               </p>
@@ -124,24 +124,25 @@ export function Step1OrgIdentityContacts() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <FormInput
             label="Legal Organization Name"
             required
             placeholder="e.g., Great Lakes Behavioral Health Network, Inc."
+            containerClassName="lg:col-span-2"
             errorMessage={errors.legalOrganizationName?.message}
             {...register('legalOrganizationName')}
           />
 
-          <div>
-            <label className="mb-1.5 block text-[12px] font-semibold text-[#475569]">
+          <div className="lg:col-span-2">
+            <label className="mb-1.5 block font-label text-label-lg text-on-surface">
               Salesforce Account / Profile ID
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 placeholder="001t000000..."
-                className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3 font-mono text-[13px] text-[#0F172A] transition-colors focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/15 focus:outline-none"
+                className="h-[38px] w-full rounded-[8px] border border-border bg-surface-input px-3 mono-id text-body-md text-on-surface transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                 {...register('salesforceProfileId')}
               />
               <Button
@@ -155,10 +156,10 @@ export function Step1OrgIdentityContacts() {
               </Button>
             </div>
             {pullNotice ? (
-              <p className="mt-1 text-[12px] text-[#155EEF]">{pullNotice}</p>
+              <p className="mt-1 text-body-sm text-primary">{pullNotice}</p>
             ) : salesforceProfileId ? (
-              <p className="mt-1 text-[12px] text-[#64748B]">
-                Linked to Salesforce ID <span className="font-mono">{salesforceProfileId}</span>
+              <p className="mt-1 text-body-sm text-on-surface-muted">
+                Linked to Salesforce ID <span className="mono-id">{salesforceProfileId}</span>
               </p>
             ) : null}
           </div>
@@ -209,10 +210,10 @@ export function Step1OrgIdentityContacts() {
           />
 
           <div>
-            <label className="mb-1.5 block text-[12px] font-semibold text-[#475569]">
+            <label className="mb-1.5 block font-label text-label-lg text-on-surface">
               Cultural Competency Training Completed?
             </label>
-            <div className="inline-flex rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-1">
+            <div className="inline-flex rounded-[8px] border border-border bg-surface-subtle p-1">
               {[
                 { value: YES_NO_CHOICE.YES, label: 'Yes' },
                 { value: YES_NO_CHOICE.NO, label: 'No' },
@@ -228,10 +229,10 @@ export function Step1OrgIdentityContacts() {
                         shouldValidate: true,
                       })
                     }
-                    className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
+                    className={`rounded-md px-4 py-1.5 font-label text-label-md transition-colors ${
                       isSelected
-                        ? 'bg-[#155EEF] text-[#FFFFFF] shadow-xs'
-                        : 'text-[#475569] hover:text-[#0F172A]'
+                        ? 'bg-primary text-on-primary shadow-xs'
+                        : 'text-on-surface-muted hover:text-on-surface'
                     }`}
                   >
                     {optionItem.label}
@@ -242,7 +243,7 @@ export function Step1OrgIdentityContacts() {
           </div>
         </div>
 
-        <div className="mt-5">
+        <div>
           <Controller
             control={control}
             name="languagesSpoken"
@@ -260,77 +261,77 @@ export function Step1OrgIdentityContacts() {
           />
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 hover:border-[#CBD5E1]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
             <div>
-              <p className="text-[13px] font-semibold text-[#0F172A]">
+              <p className="font-body text-body-sm font-semibold text-on-surface">
                 Medicaid Enrolled
               </p>
-              <p className="text-[12px] text-[#64748B]">
-                Active CHAMPS / Michigan Medicaid enrollment
+              <p className="font-body text-label-sm text-on-surface-muted">
+                Active CHAMPS enrollment
               </p>
             </div>
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('medicaidEnrolled')}
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 hover:border-[#CBD5E1]">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
             <div>
-              <p className="text-[13px] font-semibold text-[#0F172A]">
+              <p className="font-body text-body-sm font-semibold text-on-surface">
                 Medicare Enrolled
               </p>
-              <p className="text-[12px] text-[#64748B]">
-                Institutional Medicare Part A/B certification
+              <p className="font-body text-label-sm text-on-surface-muted">
+                Medicare Part A/B certified
               </p>
             </div>
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('medicareEnrolled')}
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 hover:border-[#CBD5E1]">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
             <div>
-              <p className="text-[13px] font-semibold text-[#0F172A]">
-                Interpretation Services Offered
+              <p className="font-body text-body-sm font-semibold text-on-surface">
+                Interpretation Services
               </p>
-              <p className="text-[12px] text-[#64748B]">
-                ASL and multi-lingual medical interpretation
+              <p className="font-body text-label-sm text-on-surface-muted">
+                ASL &amp; multi-lingual support
               </p>
             </div>
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('interpretationServicesOffered')}
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 hover:border-[#CBD5E1]">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
             <div>
-              <p className="text-[13px] font-semibold text-[#0F172A]">
-                Is the organization accredited?
+              <p className="font-body text-body-sm font-semibold text-on-surface">
+                Organization Accredited
               </p>
-              <p className="text-[12px] text-[#64748B]">
-                Synchronized with Step 3 Accreditation section
+              <p className="font-body text-label-sm text-on-surface-muted">
+                Synced with Step 3
               </p>
             </div>
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('isAccredited')}
             />
           </label>
         </div>
 
-        <div className="mt-5 space-y-3 border-t border-[#E2E8F0] pt-4">
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-[#0F172A]">
+        <div className="space-y-3 border-t border-border-subtle pt-4">
+          <label className="inline-flex cursor-pointer items-center gap-2.5 font-label text-label-lg text-on-surface">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('hasSpecialtyKnownFor')}
             />
             Please indicate if you have a specialty known for
@@ -339,7 +340,7 @@ export function Step1OrgIdentityContacts() {
           <ConditionalPanel
             isVisible={Boolean(hasSpecialtyKnownFor)}
             tone={CONDITIONAL_PANEL_TONE.INFO}
-            title="Clinical Specialties"
+            title="Behavioral Health Specialties"
           >
             <div className="space-y-4">
               <Controller
@@ -366,7 +367,7 @@ export function Step1OrgIdentityContacts() {
                 <FormInput
                   label="Other (Specify)"
                   required
-                  placeholder="Describe specialized clinical focus..."
+                  placeholder="Describe specialized service focus..."
                   errorMessage={errors.otherSpecialty?.message}
                   {...register('otherSpecialty')}
                 />
@@ -377,27 +378,28 @@ export function Step1OrgIdentityContacts() {
       </div>
 
       {/* Primary Office Address & Phones */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex items-start gap-3 border-b border-[#E2E8F0] pb-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#ECFEFF] text-[#0E7490]">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex items-start gap-3 border-b border-border-subtle pb-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
             <MapPin className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-[18px] font-semibold text-[#0F172A]">
+            <h2 className="font-headline text-headline-lg text-on-surface">
               Primary Office Address &amp; Telecommunications
             </h2>
-            <p className="text-[13px] text-[#64748B]">
+            <p className="font-body text-body-sm text-on-surface-muted">
               Corporate headquarters and administrative mailing address for
               MDHHS notices.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <FormInput
             label="Street Address Line 1"
             required
             placeholder="707 W. Milwaukee Ave"
+            containerClassName="lg:col-span-2"
             errorMessage={errors.officeAddress?.street1?.message}
             {...register('officeAddress.street1')}
           />
@@ -405,6 +407,7 @@ export function Step1OrgIdentityContacts() {
           <FormInput
             label="Street Address Line 2"
             placeholder="Suite 400"
+            containerClassName="lg:col-span-2"
             errorMessage={errors.officeAddress?.street2?.message}
             {...register('officeAddress.street2')}
           />
@@ -469,17 +472,17 @@ export function Step1OrgIdentityContacts() {
       </div>
 
       {/* Credentialing Contacts */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
               <Users className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 Organization Contacts &amp; Key Personnel
               </h2>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="font-body text-body-sm text-on-surface-muted">
                 Add Primary Contact, Compliance Officer, Recipient Rights
                 Officer, or Credentialing contacts.
               </p>
@@ -497,17 +500,17 @@ export function Step1OrgIdentityContacts() {
           </Button>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {contactFields.map((contactField, contactIndex) => {
             const contactErrors = errors.contacts?.[contactIndex];
             return (
               <div
                 key={contactField.id}
-                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                className="rounded-lg border border-border-subtle bg-surface-subtle p-4"
               >
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[#0F172A]">
+                    <span className="font-label text-label-lg text-on-surface">
                       Contact #{contactIndex + 1}
                     </span>
                     <Controller
@@ -543,7 +546,7 @@ export function Step1OrgIdentityContacts() {
                       variant={BUTTON_VARIANT.GHOST}
                       size={BUTTON_SIZE.SM}
                       leftIcon={
-                        <Trash2 className="h-4 w-4 text-[#DC2626]" aria-hidden="true" />
+                        <Trash2 className="h-4 w-4 text-error" aria-hidden="true" />
                       }
                       onClick={() => removeContact(contactIndex)}
                     >
@@ -552,7 +555,7 @@ export function Step1OrgIdentityContacts() {
                   ) : null}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3 lg:grid-cols-5">
                   <FormInput
                     label="First Name"
                     required

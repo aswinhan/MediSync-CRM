@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\MediSync.ServiceDefaults\MediSync.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Common\Modules.Common.Infrastructure\Modules.Common.Infrastructure.csproj" />
+    <ProjectReference Include="..\Common\Modules.Common.API\Modules.Common.API.csproj" />
+
+    <ProjectReference Include="..\Modules\IdentityAccess\Modules.IdentityAccess.Features\Modules.IdentityAccess.Features.csproj" />
+    <ProjectReference Include="..\Modules\IdentityAccess\Modules.IdentityAccess.Infrastructure\Modules.IdentityAccess.Infrastructure.csproj" />
+
+    <ProjectReference Include="..\Modules\Practitioner\Modules.Practitioner.Features\Modules.Practitioner.Features.csproj" />
+    <ProjectReference Include="..\Modules\Practitioner\Modules.Practitioner.Infrastructure\Modules.Practitioner.Infrastructure.csproj" />
+
+    <ProjectReference Include="..\Modules\Organization\Modules.Organization.Features\Modules.Organization.Features.csproj" />
+    <ProjectReference Include="..\Modules\Organization\Modules.Organization.Infrastructure\Modules.Organization.Infrastructure.csproj" />
+
+    <ProjectReference Include="..\Modules\Documents\Modules.Documents.Features\Modules.Documents.Features.csproj" />
+    <ProjectReference Include="..\Modules\Documents\Modules.Documents.Infrastructure\Modules.Documents.Infrastructure.csproj" />
+
+    <ProjectReference Include="..\Modules\Submissions\Modules.Submissions.Features\Modules.Submissions.Features.csproj" />
+    <ProjectReference Include="..\Modules\Submissions\Modules.Submissions.Infrastructure\Modules.Submissions.Infrastructure.csproj" />
+
+    <ProjectReference Include="..\Modules\SalesforceIntegration\Modules.SalesforceIntegration.Features\Modules.SalesforceIntegration.Features.csproj" />
+    <ProjectReference Include="..\Modules\SalesforceIntegration\Modules.SalesforceIntegration.Infrastructure\Modules.SalesforceIntegration.Infrastructure.csproj" />
+
+    <ProjectReference Include="..\Modules\ActivityAudit\Modules.ActivityAudit.Features\Modules.ActivityAudit.Features.csproj" />
+    <ProjectReference Include="..\Modules\ActivityAudit\Modules.ActivityAudit.Infrastructure\Modules.ActivityAudit.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Storage.Blobs" />
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+</Project>

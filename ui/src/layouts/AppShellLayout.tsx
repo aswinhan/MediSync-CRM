@@ -1,21 +1,23 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   Building2,
+  FolderClosed,
   HelpCircle,
   History,
   LayoutDashboard,
   LogOut,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   Stethoscope,
   Users,
 } from 'lucide-react';
+import { MdHhsGuidelinesDrawer } from '../components/layout/MdHhsGuidelinesDrawer';
+import { ThemeToggleButton } from '../components/theme/ThemeProvider';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
-  ALL_USER_ROLES,
   PERMISSION_KEY,
   useAuth,
   type PermissionKey,
@@ -25,19 +27,17 @@ import {
   APP_NAV_KEY,
   BADGE_VARIANT,
   ROUTE_PATH,
-  SALESFORCE_ENVIRONMENT,
-  SALESFORCE_ENVIRONMENT_LABELS,
   SYNC_STATUS,
   USER_ROLE,
   type AppNavKey,
   type BadgeVariant,
-  type SalesforceEnvironment,
   type UserRole,
 } from '../types/constants';
 
 export interface AppShellCounts {
   practitioners?: number;
   organizations?: number;
+  documents?: number;
   syncQueue?: number;
 }
 
@@ -48,13 +48,9 @@ export interface AppShellUserProfile {
 }
 
 export interface AppShellLayoutProps {
-  environment?: SalesforceEnvironment;
-  onEnvironmentChange?: (nextEnvironment: SalesforceEnvironment) => void;
   counts?: AppShellCounts;
   searchQuery?: string;
   onSearchChange?: (nextQuery: string) => void;
-  unreadNotificationsCount?: number;
-  onNotificationsClick?: () => void;
   onHelpClick?: () => void;
   headerActions?: ReactNode;
   children?: ReactNode;
@@ -71,31 +67,19 @@ interface SidebarNavItem {
   requiredAnyPermissions?: readonly PermissionKey[];
 }
 
-const ENVIRONMENT_PILL_CLASSES: Record<SalesforceEnvironment, string> = {
-  [SALESFORCE_ENVIRONMENT.SIT]:
-    'bg-warning-subtle text-on-warning-subtle border-border-subtle',
-  [SALESFORCE_ENVIRONMENT.UAT]:
-    'bg-primary-subtle text-on-primary-subtle border-border-subtle',
-  [SALESFORCE_ENVIRONMENT.PROD]:
-    'bg-error-subtle text-on-error-subtle border-border-subtle',
-};
-
 export function AppShellLayout({
-  environment: controlledEnvironment,
-  onEnvironmentChange,
   counts: controlledCounts,
   searchQuery: controlledSearchQuery,
   onSearchChange,
-  unreadNotificationsCount = 7,
-  onNotificationsClick,
   onHelpClick,
   headerActions,
   children,
 }: AppShellLayoutProps) {
   const navigate = useNavigate();
-  const { user, hasPermission, hasAnyPermission, switchRole, signOut } =
-    useAuth();
-  const { practitioners, organizations } = useProfileStore();
+  const { user, hasPermission, hasAnyPermission, signOut } = useAuth();
+  const { practitioners, organizations, documents } = useProfileStore();
+
+  const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
 
   const pendingSyncCount =
     practitioners.filter(
@@ -114,14 +98,11 @@ export function AppShellLayout({
   const counts: AppShellCounts = controlledCounts ?? {
     practitioners: practitioners.length,
     organizations: organizations.length,
+    documents: documents.length,
     syncQueue: pendingSyncCount,
   };
 
-  const [localEnvironment, setLocalEnvironment] =
-    useState<SalesforceEnvironment>(SALESFORCE_ENVIRONMENT.SIT);
   const [localSearchQuery, setLocalSearchQuery] = useState<string>('');
-
-  const activeEnvironment = controlledEnvironment ?? localEnvironment;
   const activeSearchQuery = controlledSearchQuery ?? localSearchQuery;
 
   const activeUser: AppShellUserProfile = user ?? {
@@ -129,19 +110,6 @@ export function AppShellLayout({
     initials: 'AS',
     role: USER_ROLE.SUPER_ADMIN,
   };
-
-  const canSwitchEnvironment = hasAnyPermission([
-    PERMISSION_KEY.RBAC_MANAGE,
-    PERMISSION_KEY.SALESFORCE_PUSH,
-  ]);
-
-  function handleEnvironmentSelect(nextEnvironment: SalesforceEnvironment) {
-    if (onEnvironmentChange) {
-      onEnvironmentChange(nextEnvironment);
-      return;
-    }
-    setLocalEnvironment(nextEnvironment);
-  }
 
   function handleSearchInput(nextQuery: string) {
     if (onSearchChange) {
@@ -156,18 +124,26 @@ export function AppShellLayout({
     navigate(ROUTE_PATH.LOGIN, { replace: true });
   }
 
+  function handleHelpTrigger() {
+    if (onHelpClick) {
+      onHelpClick();
+      return;
+    }
+    setIsGuidelinesOpen(true);
+  }
+
   const primaryNavItems: SidebarNavItem[] = [
     {
       key: APP_NAV_KEY.DASHBOARD,
       label: 'Dashboard',
       to: ROUTE_PATH.DASHBOARD,
-      icon: <LayoutDashboard className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      icon: <LayoutDashboard className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
     },
     {
       key: APP_NAV_KEY.PRACTITIONERS,
       label: 'Practitioners',
       to: ROUTE_PATH.PRACTITIONERS,
-      icon: <Stethoscope className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      icon: <Stethoscope className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
       badgeCount: counts.practitioners,
       badgeVariant: BADGE_VARIANT.NEUTRAL,
       requiredPermission: PERMISSION_KEY.PRACTITIONER_READ,
@@ -176,16 +152,28 @@ export function AppShellLayout({
       key: APP_NAV_KEY.ORGANIZATIONS,
       label: 'Organizations',
       to: ROUTE_PATH.ORGANIZATIONS,
-      icon: <Building2 className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      icon: <Building2 className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
       badgeCount: counts.organizations,
       badgeVariant: BADGE_VARIANT.NEUTRAL,
       requiredPermission: PERMISSION_KEY.ORGANIZATION_READ,
     },
     {
+      key: APP_NAV_KEY.DOCUMENTS,
+      label: 'Document Vault',
+      to: ROUTE_PATH.DOCUMENTS,
+      icon: <FolderClosed className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
+      badgeCount: counts.documents,
+      badgeVariant: BADGE_VARIANT.NEUTRAL,
+      requiredAnyPermissions: [
+        PERMISSION_KEY.PRACTITIONER_READ,
+        PERMISSION_KEY.ORGANIZATION_READ,
+      ],
+    },
+    {
       key: APP_NAV_KEY.SYNC_QUEUE,
       label: 'Salesforce Sync Queue',
       to: ROUTE_PATH.SYNC_QUEUE,
-      icon: <RefreshCw className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      icon: <RefreshCw className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
       badgeCount: counts.syncQueue,
       badgeVariant: BADGE_VARIANT.INFO,
       requiredAnyPermissions: [
@@ -197,7 +185,7 @@ export function AppShellLayout({
       key: APP_NAV_KEY.ACTIVITY_AUDIT,
       label: 'Activity Audit',
       to: ROUTE_PATH.AUDIT,
-      icon: <History className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      icon: <History className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
       requiredPermission: PERMISSION_KEY.AUDIT_VIEW,
     },
   ];
@@ -207,7 +195,14 @@ export function AppShellLayout({
       key: APP_NAV_KEY.USERS_RBAC,
       label: 'Users & RBAC',
       to: ROUTE_PATH.ADMIN_RBAC,
-      icon: <Users className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      icon: <Users className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
+      requiredPermission: PERMISSION_KEY.RBAC_MANAGE,
+    },
+    {
+      key: APP_NAV_KEY.SALESFORCE_SETTINGS,
+      label: 'Salesforce Settings',
+      to: ROUTE_PATH.SALESFORCE_SETTINGS,
+      icon: <Settings className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />,
       requiredPermission: PERMISSION_KEY.RBAC_MANAGE,
     },
   ];
@@ -238,24 +233,32 @@ export function AppShellLayout({
         to={navItem.to}
         className={({ isActive }) =>
           [
-            'h-[40px] px-sm rounded-md flex items-center justify-between gap-sm font-label text-label-lg transition-colors duration-150',
+            'h-[38px] px-3 rounded-md flex items-center justify-between gap-2 font-label text-label-lg transition-colors duration-150',
             isActive
-              ? 'bg-primary-subtle text-on-primary-subtle'
-              : 'text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface',
+              ? 'bg-primary text-on-primary shadow-sm'
+              : 'text-on-secondary/75 hover:bg-secondary-hover hover:text-on-secondary',
           ].join(' ')
         }
       >
-        <span className="flex items-center gap-sm min-w-0">
-          {navItem.icon}
-          <span className="truncate">{navItem.label}</span>
-        </span>
-        {navItem.badgeCount !== undefined && (
-          <StatusBadge
-            variant={navItem.badgeVariant ?? BADGE_VARIANT.NEUTRAL}
-            label={String(navItem.badgeCount)}
-            isTabular
-            className="min-w-[26px] justify-center"
-          />
+        {({ isActive }) => (
+          <>
+            <span className="flex items-center gap-2.5 min-w-0">
+              {navItem.icon}
+              <span className="truncate">{navItem.label}</span>
+            </span>
+            {navItem.badgeCount !== undefined && (
+              <span
+                className={[
+                  'px-2 py-0.5 rounded-full text-[11px] font-label tabular-nums shrink-0',
+                  isActive
+                    ? 'bg-white/20 text-white'
+                    : 'bg-secondary-hover text-on-secondary/90',
+                ].join(' ')}
+              >
+                {navItem.badgeCount}
+              </span>
+            )}
+          </>
         )}
       </NavLink>
     );
@@ -263,56 +266,33 @@ export function AppShellLayout({
 
   return (
     <div className="min-h-screen flex bg-neutral text-on-surface">
-      {/* Fixed 240px Left Sidebar */}
-      <aside className="w-[240px] shrink-0 min-h-screen bg-surface border-r border-border-subtle flex flex-col justify-between sticky top-0 h-screen">
+      {/* Fixed 240px Left Sidebar (30% Deep Midnight Indigo-Slate #181D31) */}
+      <aside className="w-[240px] shrink-0 min-h-screen bg-secondary text-on-secondary border-r border-secondary-hover flex flex-col justify-between sticky top-0 h-screen">
         <div className="flex flex-col overflow-y-auto">
-          {/* Brand Header + Environment Pill */}
-          <div className="p-md border-b border-border-subtle flex flex-col gap-sm">
-            <div className="flex items-center gap-sm">
-              <div className="w-[32px] h-[32px] rounded-md bg-primary flex items-center justify-center text-on-primary shrink-0">
-                <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-              </div>
-              <span className="font-headline text-headline-md text-on-surface leading-none">
+          {/* Brand Header */}
+          <div className="h-[60px] px-4 border-b border-secondary-hover flex items-center gap-2.5">
+            <div className="w-[32px] h-[32px] rounded-md bg-primary flex items-center justify-center text-on-primary shrink-0">
+              <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-headline-md text-on-secondary leading-none">
                 MediSync
               </span>
+              <span className="font-label text-[10px] uppercase tracking-wider text-on-secondary/60 mt-0.5">
+                CVO &amp; PSV CRM
+              </span>
             </div>
-
-            {canSwitchEnvironment ? (
-              <select
-                aria-label="Salesforce environment"
-                value={activeEnvironment}
-                onChange={(event) =>
-                  handleEnvironmentSelect(
-                    event.target.value as SalesforceEnvironment,
-                  )
-                }
-                className={`w-full h-[32px] px-sm rounded-md border font-label text-label-md focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer ${ENVIRONMENT_PILL_CLASSES[activeEnvironment]}`}
-              >
-                {Object.values(SALESFORCE_ENVIRONMENT).map((environmentKey) => (
-                  <option key={environmentKey} value={environmentKey}>
-                    {SALESFORCE_ENVIRONMENT_LABELS[environmentKey]}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div
-                aria-label="Salesforce environment"
-                className={`h-[32px] px-sm rounded-md border flex items-center font-label text-label-md ${ENVIRONMENT_PILL_CLASSES[activeEnvironment]}`}
-              >
-                {SALESFORCE_ENVIRONMENT_LABELS[activeEnvironment]}
-              </div>
-            )}
           </div>
 
           {/* Primary Navigation */}
-          <nav aria-label="Main navigation" className="p-md flex flex-col gap-xs">
+          <nav aria-label="Main navigation" className="p-3 flex flex-col gap-1">
             {visiblePrimaryItems.map(renderNavLink)}
           </nav>
 
           {/* Administration Navigation (RBAC-Gated) */}
           {visibleAdminItems.length > 0 && (
-            <div className="px-md pt-sm pb-md border-t border-border-subtle flex flex-col gap-xs">
-              <span className="px-sm py-xs font-label text-label-md uppercase text-on-surface-muted">
+            <div className="px-3 pt-3 pb-4 border-t border-secondary-hover flex flex-col gap-1">
+              <span className="px-3 py-1 font-label text-label-md uppercase text-on-secondary/50">
                 Administration
               </span>
               {visibleAdminItems.map(renderNavLink)}
@@ -320,15 +300,15 @@ export function AppShellLayout({
           )}
         </div>
 
-        {/* Bottom User Card + Discreet Prototype Role Switcher */}
-        <div className="p-md border-t border-border-subtle flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-sm">
-            <div className="flex items-center gap-sm min-w-0">
-              <div className="w-[36px] h-[36px] rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md flex items-center justify-center shrink-0">
+        {/* Clean Bottom User Card (No prototype role switcher) */}
+        <div className="p-3 border-t border-secondary-hover">
+          <div className="flex items-center justify-between gap-2 rounded-md bg-secondary-hover/50 p-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-[34px] h-[34px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">
                 {activeUser.initials}
               </div>
-              <div className="min-w-0 flex flex-col gap-1">
-                <p className="font-label text-label-lg text-on-surface leading-tight truncate">
+              <div className="min-w-0 flex flex-col gap-0.5">
+                <p className="font-label text-label-lg text-on-secondary leading-tight truncate">
                   {activeUser.fullName}
                 </p>
                 <StatusBadge
@@ -350,44 +330,21 @@ export function AppShellLayout({
               onClick={handleSignOutClick}
               aria-label="Sign out"
               title="Sign Out"
-              className="w-[32px] h-[32px] rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle flex items-center justify-center shrink-0 transition-colors duration-150"
+              className="w-[32px] h-[32px] rounded-md text-on-secondary/70 hover:text-on-secondary hover:bg-secondary-hover flex items-center justify-center shrink-0 transition-colors duration-150"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
-          </div>
-
-          {/* Discreet RBAC Role Switcher for Prototype Testing */}
-          <div className="pt-xs border-t border-border-subtle flex flex-col gap-xs">
-            <label
-              htmlFor="sidebar-role-switcher"
-              className="font-label text-label-sm text-on-surface-muted flex items-center justify-between"
-            >
-              <span>Test Role (RBAC)</span>
-            </label>
-            <select
-              id="sidebar-role-switcher"
-              aria-label="Switch testing role"
-              value={activeUser.role}
-              onChange={(event) => switchRole(event.target.value as UserRole)}
-              className="w-full h-[30px] px-xs rounded-sm border border-border-subtle bg-neutral text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-            >
-              {ALL_USER_ROLES.map((roleOption) => (
-                <option key={roleOption} value={roleOption}>
-                  {roleOption}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
       </aside>
 
       {/* Main Workspace Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Sticky 64px Top Header */}
-        <header className="h-[64px] bg-surface border-b border-border-subtle sticky top-0 z-20 px-xl flex items-center justify-between gap-md shrink-0">
-          <div className="relative w-full max-w-[512px]">
+        {/* Sticky 60px Top Header (Soft Alabaster Pearl / Dark Pearl, NO ⌘K badge, NO notification bell) */}
+        <header className="h-[60px] bg-surface border-b border-border sticky top-0 z-20 px-6 flex items-center justify-between gap-md shrink-0">
+          <div className="relative w-full max-w-[480px]">
             <Search
-              className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="h-[17px] w-[17px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -395,50 +352,38 @@ export function AppShellLayout({
               aria-label="Global quick search"
               value={activeSearchQuery}
               onChange={(event) => handleSearchInput(event.target.value)}
-              placeholder="Search by Provider Name, NPI, Tax ID, or Salesforce ID..."
-              className="w-full h-[40px] pl-9 pr-14 rounded-md border border-border bg-neutral text-body-md text-on-surface placeholder:text-on-surface-muted focus:bg-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="Search Providers, Organizations, NPI, Tax ID, or Salesforce ID..."
+              className="w-full h-[38px] pl-9 pr-3 rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
-            <span className="mono-id text-label-sm text-on-surface-muted bg-surface border border-border-subtle px-xs rounded-sm absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-              ⌘K
-            </span>
           </div>
 
-          <div className="flex items-center gap-sm shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {headerActions}
 
-            <button
-              type="button"
-              onClick={onNotificationsClick}
-              aria-label={`Notifications (${unreadNotificationsCount} unread)`}
-              title="Expiration & PSV notifications"
-              className="relative w-[40px] h-[40px] rounded-md border border-border-subtle bg-surface hover:bg-surface-subtle text-on-surface-muted flex items-center justify-center transition-colors duration-150"
-            >
-              <Bell className="h-5 w-5" aria-hidden="true" />
-              {unreadNotificationsCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="w-[8px] h-[8px] rounded-full bg-error absolute top-2 right-2"
-                />
-              )}
-            </button>
+            <ThemeToggleButton />
 
             <button
               type="button"
-              onClick={onHelpClick}
+              onClick={handleHelpTrigger}
               aria-label="MDHHS compliance help"
-              title="MDHHS compliance guidance"
-              className="w-[40px] h-[40px] rounded-md border border-border-subtle bg-surface hover:bg-surface-subtle text-on-surface-muted flex items-center justify-center transition-colors duration-150"
+              title="MDHHS Compliance Guidelines"
+              className="w-[36px] h-[36px] rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface-muted hover:text-on-surface flex items-center justify-center transition-colors duration-150"
             >
-              <HelpCircle className="h-5 w-5" aria-hidden="true" />
+              <HelpCircle className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        {/* Fluid Main Workspace Canvas (#F8FAFC, 32px padding) */}
-        <main className="flex-1 p-xl flex flex-col gap-lg">
+        {/* Fluid Main Workspace Canvas (#E8ECF1 Light / #0C101D Dark, 24px padding) */}
+        <main className="flex-1 p-6 flex flex-col gap-5">
           {children ?? <Outlet />}
         </main>
       </div>
+
+      <MdHhsGuidelinesDrawer
+        isOpen={isGuidelinesOpen}
+        onClose={() => setIsGuidelinesOpen(false)}
+      />
     </div>
   );
 }

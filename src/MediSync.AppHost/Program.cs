@@ -1,0 +1,32 @@
+var builder = DistributedApplication.CreateBuilder(args);
+
+var sqlServer = builder.AddSqlServer("medisync-sql")
+    .WithImageTag("2025-latest")
+    .WithDataVolume("medisync-sql-data")
+    .WithLifetime(ContainerLifetime.Persistent);
+
+var mediSyncDatabase = sqlServer.AddDatabase("MediSyncDb");
+
+var redisCache = builder.AddRedis("medisync-redis");
+
+var storageAccount = builder.AddAzureStorage("medisync-storage")
+    .RunAsEmulator();
+
+var documentsContainer = storageAccount.AddBlobContainer("credentialing-documents");
+
+var apiService = builder.AddProject<Projects.MediSync_Host>("medisync-api")
+    .WithReference(mediSyncDatabase)
+    .WithReference(redisCache)
+    .WithReference(documentsContainer)
+    .WaitFor(mediSyncDatabase)
+    .WaitFor(redisCache)
+    .WaitFor(documentsContainer);
+
+// Path is relative to src/MediSync.AppHost -> repository root ui/ Vite frontend.
+builder.AddViteApp("medisync-ui", "../../ui")
+    .WithReference(apiService)
+    .WithHttpEndpoint(env: "PORT", port: 5173)
+    .WithExternalHttpEndpoints()
+    .WaitFor(apiService);
+
+builder.Build().Run();

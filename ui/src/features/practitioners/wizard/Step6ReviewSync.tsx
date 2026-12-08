@@ -96,7 +96,7 @@ export function Step6ReviewSync({
       .join(' ') || 'Draft Practitioner';
 
   return (
-    <div className="flex flex-col gap-lg">
+    <div className="space-y-4">
       {/* Readiness Banner */}
       {publishValidation.success ? (
         <div className="rounded-lg bg-success-subtle border border-border-subtle border-l-[3px] border-l-success p-md flex items-center gap-sm">
@@ -132,8 +132,8 @@ export function Step6ReviewSync({
       )}
 
       {/* Region 4 Quality & Timeliness Check */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Region 4 Quality &amp; Timeliness Check
@@ -182,7 +182,7 @@ export function Step6ReviewSync({
       </section>
 
       {/* Click-to-Edit Section Summaries */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-sm">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-3">
         <h2 className="font-headline text-headline-md text-on-surface mb-xs">
           Application Section Summary
         </h2>
@@ -235,8 +235,8 @@ export function Step6ReviewSync({
               : 'No Post-Grad Training'}{' '}
             •{' '}
             {currentValues.hasHospitalAffiliations
-              ? `${currentValues.hospitalAffiliations.length} Hospital Affiliation(s)`
-              : 'No Hospital Affiliations'}
+              ? `${currentValues.hospitalAffiliations.length} Facility Affiliation(s)`
+              : 'No Facility Affiliations'}
           </p>
         </details>
 

@@ -2,6 +2,7 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { CheckCircle2 } from 'lucide-react';
 import {
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   PdfDropzone,
 } from '../../../components/ui';
@@ -129,10 +130,10 @@ export function Step4WorkHistoryAttestations() {
   }
 
   return (
-    <div className="flex flex-col gap-lg">
+    <div className="space-y-4">
       {/* Card 1: Work History & Employment Gaps */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-lg">
-        <header className="pb-md border-b border-border-subtle">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
             Work History &amp; Employment Gaps
           </h2>
@@ -224,21 +225,19 @@ export function Step4WorkHistoryAttestations() {
             isVisible={hasSixMonthGap === YES_NO_CHOICE.YES}
             tone={CONDITIONAL_PANEL_TONE.INFO}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
-              <FormInput
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+              <FormDatePicker
                 label="6+ Month Gap Start Date"
-                type="date"
                 required
-                isTabular
+                placeholder="YYYY-MM-DD"
                 errorMessage={errors.gapStartDate?.message}
                 {...register('gapStartDate')}
               />
 
-              <FormInput
+              <FormDatePicker
                 label="6+ Month Gap End Date"
-                type="date"
                 required
-                isTabular
+                placeholder="YYYY-MM-DD"
                 errorMessage={errors.gapEndDate?.message}
                 {...register('gapEndDate')}
               />
@@ -247,12 +246,12 @@ export function Step4WorkHistoryAttestations() {
                 label="Activity During Gap"
                 required
                 placeholder="e.g., Sabbatical & Continuing Education"
-                containerClassName="md:col-span-2"
+                containerClassName="lg:col-span-2"
                 errorMessage={errors.gapActivity?.message}
                 {...register('gapActivity')}
               />
 
-              <div className="md:col-span-2 flex flex-col gap-xs">
+              <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 flex flex-col gap-xs">
                 <label
                   htmlFor="gap-reason-textarea"
                   className="font-label text-label-lg text-on-surface"
@@ -263,7 +262,7 @@ export function Step4WorkHistoryAttestations() {
                   id="gap-reason-textarea"
                   rows={3}
                   placeholder="Provide detailed explanation for the 6+ month employment gap..."
-                  className="p-md rounded-md border border-border bg-surface text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="p-md rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   {...register('gapReason')}
                 />
                 {errors.gapReason?.message && (
@@ -277,11 +276,11 @@ export function Step4WorkHistoryAttestations() {
         </div>
       </section>
 
-      {/* Card 2: Professional & Clinical Disclosures */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle">
+      {/* Card 2: Professional & Practice Disclosures */}
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
-            Professional &amp; Clinical Disclosures
+            Professional &amp; Practice Disclosures
           </h2>
           <p className="font-body text-body-sm text-on-surface-muted">
             Answer all five MDHHS compliance disclosure questions accurately.
@@ -356,7 +355,7 @@ export function Step4WorkHistoryAttestations() {
                       id={`disclosure-${questionItem.explanationField}`}
                       rows={2}
                       placeholder="Provide detailed explanation..."
-                      className="p-md rounded-md border border-border bg-surface text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      className="p-md rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                       {...register(questionItem.explanationField)}
                     />
                     {fieldError && (
@@ -373,8 +372,8 @@ export function Step4WorkHistoryAttestations() {
       </section>
 
       {/* Card 3: Acknowledgements & Applicant Attestation */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
             Acknowledgements &amp; Applicant Attestation
           </h2>

@@ -1,278 +1,182 @@
+---
 version: alpha
-name: MediSync
-description: Calm, high-trust enterprise healthcare credentialing and Primary Source Verification (PSV) CRM for Michigan MDHHS CVO workflows.
+name: MediSync Enterprise CVO CRM
+description: Modern, inviting SaaS Credentialing Verification Organization (CVO) and Primary Source Verification (PSV) CRM following a strict 70/30/10 color architecture with Light and Dark theme parity.
 colors:
-primary: "#155EEF"
-primary-hover: "#004EEB"
-primary-subtle: "#EFF4FF"
-on-primary: "#FFFFFF"
-on-primary-subtle: "#1045B8"
-secondary: "#334155"
-on-secondary: "#FFFFFF"
-tertiary: "#0E7490"
-tertiary-subtle: "#ECFEFF"
-on-tertiary: "#FFFFFF"
-on-tertiary-subtle: "#155E75"
-neutral: "#F8FAFC"
-surface: "#FFFFFF"
-surface-subtle: "#F1F5F9"
-surface-dark: "#0F172A"
-on-surface: "#0F172A"
-on-surface-muted: "#475569"
-border: "#CBD5E1"
-border-subtle: "#E2E8F0"
-success: "#047857"
-success-subtle: "#ECFDF5"
-on-success: "#FFFFFF"
-on-success-subtle: "#065F46"
-warning: "#B45309"
-warning-subtle: "#FFFBEB"
-on-warning: "#FFFFFF"
-on-warning-subtle: "#92400E"
-error: "#B91C1C"
-error-subtle: "#FEF2F2"
-on-error: "#FFFFFF"
-on-error-subtle: "#991B1B"
+  # 10% Accent Palette (Electric Royal Indigo & Semantic Statuses)
+  primary: "#4F46E5"
+  primary-hover: "#4338CA"
+  primary-subtle: "#E0E7FF"
+  on-primary: "#FFFFFF"
+  on-primary-subtle: "#3730A3"
+  tertiary: "#0284C7"
+  tertiary-subtle: "#E0F2FE"
+  on-tertiary: "#FFFFFF"
+  on-tertiary-subtle: "#075985"
+  # 30% Structural Palette (Deep Midnight Indigo-Slate Sidebar & Structural Framing)
+  secondary: "#181D31"
+  secondary-hover: "#252C48"
+  on-secondary: "#F8FAFC"
+  # 70% Dominant Base Palette (Warm Stone Mist Canvas & Soft Alabaster Pearl Surfaces — Zero Stark White Glare)
+  neutral: "#E8ECF1"
+  neutral-dark: "#0C101D"
+  surface: "#F6F7F9"
+  surface-subtle: "#DCE2EA"
+  surface-input: "#EFF2F6"
+  surface-dark: "#151B2E"
+  surface-dark-subtle: "#1E2640"
+  on-surface: "#141824"
+  on-surface-muted: "#475569"
+  border: "#CBD5E1"
+  border-subtle: "#D5DCE6"
+  # Semantic Statuses
+  success: "#059669"
+  success-subtle: "#D1FAE5"
+  on-success: "#FFFFFF"
+  on-success-subtle: "#065F46"
+  warning: "#D97706"
+  warning-subtle: "#FEF3C7"
+  on-warning: "#FFFFFF"
+  on-warning-subtle: "#92400E"
+  error: "#E11D48"
+  error-subtle: "#FFE4E6"
+  on-error: "#FFFFFF"
+  on-error-subtle: "#9F1239"
 typography:
-headline-display:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "28px"
-fontWeight: "700"
-lineHeight: "1.25"
-letterSpacing: "-0.02em"
-headline-lg:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "22px"
-fontWeight: "600"
-lineHeight: "1.3"
-letterSpacing: "-0.015em"
-headline-md:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "16px"
-fontWeight: "600"
-lineHeight: "1.4"
-letterSpacing: "-0.01em"
-body-lg:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "15px"
-fontWeight: "400"
-lineHeight: "1.55"
-letterSpacing: "0em"
-body-md:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "14px"
-fontWeight: "400"
-lineHeight: "1.5"
-letterSpacing: "0em"
-body-sm:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "13px"
-fontWeight: "400"
-lineHeight: "1.45"
-letterSpacing: "0em"
-label-lg:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "14px"
-fontWeight: "500"
-lineHeight: "1.35"
-letterSpacing: "0em"
-label-md:
-fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-fontSize: "12px"
-fontWeight: "600"
-lineHeight: "1.3"
-letterSpacing: "0.02em"
-label-sm:
-fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, monospace"
-fontSize: "12px"
-fontWeight: "500"
-lineHeight: "1.3"
-letterSpacing: "0.01em"
+  headline-display:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "26px"
+    fontWeight: "700"
+    lineHeight: "1.25"
+    letterSpacing: "-0.02em"
+  headline-lg:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "20px"
+    fontWeight: "600"
+    lineHeight: "1.3"
+    letterSpacing: "-0.015em"
+  headline-md:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "15px"
+    fontWeight: "600"
+    lineHeight: "1.4"
+    letterSpacing: "-0.01em"
+  body-lg:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "14px"
+    fontWeight: "400"
+    lineHeight: "1.5"
+    letterSpacing: "0em"
+  body-md:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "13px"
+    fontWeight: "400"
+    lineHeight: "1.45"
+    letterSpacing: "0em"
+  body-sm:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "12px"
+    fontWeight: "400"
+    lineHeight: "1.4"
+    letterSpacing: "0em"
+  label-lg:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "13px"
+    fontWeight: "500"
+    lineHeight: "1.35"
+    letterSpacing: "0em"
+  label-md:
+    fontFamily: "Segoe UI, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+    fontSize: "11px"
+    fontWeight: "600"
+    lineHeight: "1.3"
+    letterSpacing: "0.03em"
+  label-sm:
+    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, monospace"
+    fontSize: "12px"
+    fontWeight: "500"
+    lineHeight: "1.3"
+    letterSpacing: "0.01em"
 rounded:
-none: "0px"
-sm: "4px"
-md: "8px"
-lg: "12px"
-xl: "16px"
-full: "9999px"
+  none: "0px"
+  sm: "4px"
+  md: "8px"
+  lg: "12px"
+  xl: "16px"
+  full: "9999px"
 spacing:
-xs: "4px"
-sm: "8px"
-md: "16px"
-lg: "24px"
-xl: "32px"
-2xl: "48px"
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
+  2xl: "32px"
 components:
-button-primary:
-backgroundColor: "{colors.primary}"
-textColor: "{colors.on-primary}"
-typography: "{typography.label-lg}"
-rounded: "{rounded.md}"
-padding: "10px 16px"
-height: "40px"
-button-primary-hover:
-backgroundColor: "{colors.primary-hover}"
-textColor: "{colors.on-primary}"
-typography: "{typography.label-lg}"
-rounded: "{rounded.md}"
-padding: "10px 16px"
-height: "40px"
-button-secondary:
-backgroundColor: "{colors.surface}"
-textColor: "{colors.on-surface}"
-typography: "{typography.label-lg}"
-rounded: "{rounded.md}"
-padding: "10px 16px"
-height: "40px"
-button-secondary-hover:
-backgroundColor: "{colors.surface-subtle}"
-textColor: "{colors.on-surface}"
-typography: "{typography.label-lg}"
-rounded: "{rounded.md}"
-padding: "10px 16px"
-height: "40px"
-button-destructive:
-backgroundColor: "{colors.error}"
-textColor: "{colors.on-error}"
-typography: "{typography.label-lg}"
-rounded: "{rounded.md}"
-padding: "10px 16px"
-height: "40px"
-input:
-backgroundColor: "{colors.surface}"
-textColor: "{colors.on-surface}"
-typography: "{typography.body-md}"
-rounded: "{rounded.md}"
-padding: "10px 12px"
-height: "40px"
-input-disabled:
-backgroundColor: "{colors.surface-subtle}"
-textColor: "{colors.on-surface-muted}"
-typography: "{typography.body-md}"
-rounded: "{rounded.md}"
-padding: "10px 12px"
-height: "40px"
-card:
-backgroundColor: "{colors.surface}"
-textColor: "{colors.on-surface}"
-typography: "{typography.body-md}"
-rounded: "{rounded.lg}"
-padding: "24px"
-sidebar-item-active:
-backgroundColor: "{colors.primary-subtle}"
-textColor: "{colors.on-primary-subtle}"
-typography: "{typography.label-lg}"
-rounded: "{rounded.md}"
-padding: "10px 12px"
-height: "40px"
-table-header:
-backgroundColor: "{colors.surface-subtle}"
-textColor: "{colors.on-surface-muted}"
-typography: "{typography.label-md}"
-rounded: "{rounded.none}"
-padding: "12px 16px"
-height: "44px"
-badge-verified:
-backgroundColor: "{colors.success-subtle}"
-textColor: "{colors.on-success-subtle}"
-typography: "{typography.label-md}"
-rounded: "{rounded.full}"
-padding: "4px 10px"
-badge-draft:
-backgroundColor: "{colors.warning-subtle}"
-textColor: "{colors.on-warning-subtle}"
-typography: "{typography.label-md}"
-rounded: "{rounded.full}"
-padding: "4px 10px"
-badge-error:
-backgroundColor: "{colors.error-subtle}"
-textColor: "{colors.on-error-subtle}"
-typography: "{typography.label-md}"
-rounded: "{rounded.full}"
-padding: "4px 10px"
-badge-info:
-backgroundColor: "{colors.primary-subtle}"
-textColor: "{colors.on-primary-subtle}"
-typography: "{typography.label-md}"
-rounded: "{rounded.full}"
-padding: "4px 10px"
-badge-psv:
-backgroundColor: "{colors.tertiary-subtle}"
-textColor: "{colors.on-tertiary-subtle}"
-typography: "{typography.label-md}"
-rounded: "{rounded.full}"
-padding: "4px 10px"
-toast:
-backgroundColor: "{colors.surface-dark}"
-textColor: "{colors.on-primary}"
-typography: "{typography.body-sm}"
-rounded: "{rounded.md}"
-padding: "12px 16px"
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+    height: "38px"
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+    height: "38px"
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.md}"
+    padding: "8px 14px"
+    height: "38px"
+  button-destructive:
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.on-error}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.md}"
+    padding: "8px 14px"
+    height: "38px"
+  input:
+    backgroundColor: "{colors.surface-input}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
+    height: "38px"
+  card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.lg}"
+    padding: "20px"
+  sidebar-item-active:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.md}"
+    padding: "9px 12px"
+    height: "38px"
+---
 
-Overview
-MediSync is an enterprise healthcare Credentialing Verification Organization (CVO) and Primary Source Verification (PSV) CRM built for Michigan MDHHS Behavioral Health workflows. The interface prioritizes clinical calm, low cognitive load, and error-free regulatory data entry. High-density medical forms are tamed through generous whitespace, crisp white cards over a soft slate canvas, progressive disclosure, and unambiguous status indicators.
+## Overview
+MediSync is an enterprise Provider Credentialing and Primary Source Verification (CVO / PSV) CRM built for Michigan MDHHS Behavioral Health integration. Inspired by modern, uncluttered enterprise content platforms, the interface replaces stark white backgrounds with layered warm stone and alabaster surfaces, deep midnight indigo-slate framing, and vibrant royal indigo interactive cues so specialists enjoy a calm, inviting workspace with high ergonomic density.
 
-Colors
-The palette uses calm slate neutrals with one authoritative clinical blue for primary actions, clinical teal for PSV verification accents, and strictly semantic status tints:
+## Colors (70 / 30 / 10 Modern Enterprise Architecture)
+- **70% Dominant Base (Warm Tonal Layering — Zero Stark White Glare):** Warm Stone Mist (`#E8ECF1` in Light Mode / `#0C101D` in Dark Mode) forms the primary workspace background, paired with **Soft Alabaster Pearl (`#F6F7F9` Light / `#151B2E` Dark)** elevated cards and **Cool Pebble (`#EFF2F6` Light / `#1E2640` Dark)** input wells and table headers (`#DCE2EA`). Every surface layer has distinct tonal contrast without harsh pure-white glare.
+- **30% Structural Surfaces:** Deep Midnight Indigo-Slate (`#181D31`) anchors the fixed left navigation sidebar, authentication brand panel, and wizard progress rail, paired with crisp `#F8FAFC` typography and subtle `#252C48` hover states.
+- **10% Loveable Interactive Accent:** Electric Royal Indigo (`#4F46E5`, hover `#4338CA`, subtle tint `#E0E7FF`) highlights primary CTAs, active navigation pills, focus rings, custom dropdown selections, and calendar active dates. Semantic statuses use Mint Emerald (`#059669`), Warm Amber (`#D97706`), Sky Cobalt (`#0284C7`), and Rose Crimson (`#E11D48`).
 
-Primary (#155EEF / Hover #004EEB): Reserved exclusively for primary CTAs (Continue, Save & Publish, Push to Salesforce, + Add Practitioner, + Add Organization), active wizard step rings, and focused input borders.
+## Typography & Ergonomic Density
+Uses **Segoe UI / Inter** (`tabular-nums` on NPIs, Tax IDs, dates, and KPI counters) and **JetBrains Mono** (`12px`) for Salesforce Credentialing Profile IDs and JSON previews. Form inputs are `38px` high (`13px` body text) with `16px–20px` card padding so 3-column and 4-column desktop form grids stay compact, scannable, and free of excessive scrolling.
 
-Tertiary / PSV Accent (#0E7490 / Subtle #ECFEFF): Distinguishes Primary Source Verification badges, formula read-only chips, and CVO verification checklists from standard application fields.
+## Layout
+- **App Shell:** Fixed `240px` Deep Midnight Indigo-Slate (`#181D31`) left sidebar + sticky `60px` Soft Alabaster Pearl (`#F6F7F9`) top header (Search bar without shortcut badge, Light/Dark theme toggle button, MDHHS Compliance Guidelines `?` drawer trigger) + fluid `#E8ECF1` (Light) / `#0C101D` (Dark) workspace canvas (`24px` outer padding).
+- **Wizard Shell (Practitioner & Organization Create/Edit):** Compact `220px` Deep Midnight Indigo-Slate left vertical 6-step rail + full-width fluid content area (`max-w-[1440px] w-full`, eliminating empty left/right side margins) using 3-column and 4-column responsive form grids (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`).
 
-Neutral Canvas (#F8FAFC) & Card Surface (#FFFFFF): Creates crisp hierarchy without heavy shadows. Use #F1F5F9 (surface-subtle) for table headers, read-only/formula inputs, and hover states.
-
-Typography Ink (#0F172A / Muted #475569): High-contrast dark slate for primary headings/inputs and balanced slate for helper text, labels, and table column headers.
-
-Semantic Statuses: Verified/Completed/Synced (#047857 on #ECFDF5), Draft/Expiring Soon (#B45309 on #FFFBEB), Error/Expired/Admin Delete (#B91C1C on #FEF2F2).
-
-Typography
-All UI prose, forms, and tables use Inter with tabular numerals (font-variant-numeric: tabular-nums) enabled on KPIs, NPI numbers, Tax IDs, dates, and expiration counters. JetBrains Mono (label-sm) is used strictly for machine identifiers: Salesforce Credentialing Profile IDs (e.g., a20BZ000001sVvXYAU), NPI/Tax ID codes, SHA-256 checksums, and JSON payload previews.
-
-Field labels sit directly above inputs in label-lg (14px medium), never inside disappearing placeholders.
-
-Helper text and regulatory hints sit directly beneath inputs in body-sm (13px, on-surface-muted).
-
-Layout
-App Shell (Desktop 1440px): Fixed slim left navigation sidebar (240px wide, collapsible to 72px) + sticky top header (64px high) + fluid main workspace canvas (#F8FAFC, 32px outer padding).
-
-Wizard Shell (Practitioner & Organization Create/Edit): Replaces the main sidebar with a focused sticky top action bar (64px), a narrow left vertical 6-step progress rail (264px wide), and a centered single-focus content column (max-width: 920px) containing clean 2-column form cards (24px card padding, 16px grid gutters).
-
-Contextual Slide-Over Drawer: 480px wide right-hand overlay for MDHHS Pre-Flight Validation, Salesforce Sync Preview, and Activity Audit Diffs so users inspect details without losing form scroll context.
-
-Elevation & Depth
-Rely on 1px solid #E2E8F0 (border-subtle) hairline borders and surface contrast (#FFFFFF on #F8FAFC) rather than heavy drop shadows. Reserve subtle elevation (0 1px 2px rgba(15, 23, 42, 0.05)) for interactive cards, and medium elevation (0 12px 32px rgba(15, 23, 42, 0.12)) exclusively for modal dialogs, dropdown menus, and the 480px right slide-over drawer.
-
-Shapes
-Cards, Modals & Repeating Item Containers: 12px (rounded.lg).
-
-Buttons, Text Inputs, Selects & Sidebar Active Items: 8px (rounded.md).
-
-Status Badges & Filter Chips: 9999px (rounded.full) pill shapes.
-
-Conditional Reveal Panels: Nested tinted container (#F8FAFC or #FFFBEB for disclosure warnings) with a 3px left accent bar (#155EEF or #B45309) and 8px radius so users immediately see which parent answer triggered the conditional fields.
-
-Components
-Buttons: Maximum one button-primary per screen/sticky header. Secondary actions use button-secondary with 1px solid #CBD5E1 border. Destructive Admin Delete actions use button-destructive and always require a confirmation modal with a mandatory deletion reason.
-
-Form Inputs & Pickers: 40px fixed height (input), 1px solid #CBD5E1 border, 2px solid #155EEF focus ring. Formula/Salesforce-computed fields use input-disabled (#F1F5F9 fill, lock icon, truly disabled). Multi-select picklists render as clean searchable tag-chip comboboxes rather than raw HTML multi-select boxes.
-
-PDF Upload Slots: Dashed 1px dropzone (#CBD5E1) showing exact MDHHS document type label, accepted .pdf hint, upload progress, and—once attached—a compact file pill with PDF icon, filename, size, expiration date picker, Active/Expired badge, preview eye icon, and replace/remove actions.
-
-Repeating Collections (Education, Training, Affiliations, Licenses, Contacts, Service Locations): Rendered as clean stacked cards with a card header (#1, summary title, remove icon) and a dashed full-width + Add Another [Item] button beneath the list.
-
-DataTables: Full-width white card (1px solid #E2E8F0), single-row search + compact filter chips toolbar above, 44px uppercase surface-subtle sticky header, 56px comfortable row height, horizontal hairline dividers, and a server-side pagination footer.
-
-Do's and Don'ts
-Do keep one primary call-to-action per screen and group forms into balanced 6-step wizards with sticky autosave feedback (Draft, Auto-saved just now).
-
-Do hide conditional inputs completely until their parent checkbox, toggle, or picklist triggers them, then reveal them smoothly inside a left-accented nested box.
-
-Do enforce RBAC visually: hide or lock Admin-only Delete actions for non-admin roles and display clear role/permission badges.
-
-Do display clean human-readable labels in dropdowns (e.g., Yes, No, NCQA, Co-occurring (MH & SUD)) rather than duplicated raw Salesforce picklist syntax like Yes (Yes) or COA (COA).
-
-Don't stack more than two columns of form inputs inside a wizard card, and never dump all 100+ credentialing fields onto a single scrolling page.
-
-Don't use gradients, glassmorphism, neon colors, decorative illustrations inside forms, or #N/A placeholders.
-
-Don't put readonly on interactive checkboxes—use true disabled badges for Salesforce formula outputs.
+## Custom Form Controls
+- **Custom Styled Dropdowns & Comboboxes:** Never use unstyled native browser `<select>` elements. All dropdowns use custom rounded (`8px`) popovers with search input, custom chevron icon, `#E0E7FF` hover/active tint, and checkmarks blending seamlessly with Light and Dark themes.
+- **Custom Styled Calendar Date Pickers:** Never rely on basic unstyled native date popups. All date fields use a custom Electric Royal Indigo calendar popover with Month/Year quick-select dropdowns, `Today` and `Clear` footer actions, and `YYYY-MM-DD` display.

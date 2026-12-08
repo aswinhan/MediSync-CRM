@@ -2,24 +2,35 @@ import { useSyncExternalStore } from 'react';
 import {
   ACCREDITATION_BODY,
   AUDIT_ACTION_TYPE,
+  DEFAULT_SALESFORCE_SETTINGS,
   EXPIRATION_RISK,
   SEED_AUDIT_EVENTS,
   SEED_ORGANIZATIONS,
   SEED_PRACTITIONERS,
+  SEED_STAFF_USERS,
+  SEED_SYNC_HISTORY,
+  SEED_VAULT_DOCUMENTS,
+  VAULT_SF_SYNC_STATE,
   type AuditTrailEventRecord,
   type OrganizationProfileRecord,
   type PractitionerProfileRecord,
+  type SalesforceSettingsRecord,
+  type StaffUserRecord,
+  type SyncDispatchHistoryItem,
+  type VaultDocCategory,
+  type VaultDocumentRecord,
 } from '../data/mockProfiles';
 import {
   ENTITY_TYPE,
   PROFILE_STATUS,
   PSV_STATUS,
   SYNC_STATUS,
+  USER_ROLE,
   type EntityType,
   type UserRole,
 } from '../types/constants';
 
-const PROFILE_STORE_STORAGE_KEY = 'medisync.crm.profiles.v1';
+const PROFILE_STORE_STORAGE_KEY = 'medisync.crm.profiles.v2';
 const PRACTITIONER_DRAFTS_STORAGE_KEY = 'medisync.crm.practitioner.drafts.v1';
 const ORGANIZATION_DRAFTS_STORAGE_KEY = 'medisync.crm.organization.drafts.v1';
 
@@ -27,6 +38,10 @@ export interface ProfileStoreSnapshot {
   practitioners: PractitionerProfileRecord[];
   organizations: OrganizationProfileRecord[];
   auditEvents: AuditTrailEventRecord[];
+  documents: VaultDocumentRecord[];
+  staffUsers: StaffUserRecord[];
+  salesforceSettings: SalesforceSettingsRecord;
+  syncHistory: SyncDispatchHistoryItem[];
   lastCatalogSyncLabel: string | null;
 }
 
@@ -39,6 +54,10 @@ function createInitialSnapshot(): ProfileStoreSnapshot {
     practitioners: [...SEED_PRACTITIONERS],
     organizations: [...SEED_ORGANIZATIONS],
     auditEvents: [...SEED_AUDIT_EVENTS],
+    documents: [...SEED_VAULT_DOCUMENTS],
+    staffUsers: [...SEED_STAFF_USERS],
+    salesforceSettings: { ...DEFAULT_SALESFORCE_SETTINGS },
+    syncHistory: [...SEED_SYNC_HISTORY],
     lastCatalogSyncLabel: null,
   };
 }
@@ -59,6 +78,18 @@ function readSnapshotFromStorage(): ProfileStoreSnapshot {
         practitioners: parsed.practitioners,
         organizations: parsed.organizations,
         auditEvents: parsed.auditEvents,
+        documents: Array.isArray(parsed.documents)
+          ? parsed.documents
+          : [...SEED_VAULT_DOCUMENTS],
+        staffUsers: Array.isArray(parsed.staffUsers)
+          ? parsed.staffUsers
+          : [...SEED_STAFF_USERS],
+        salesforceSettings: parsed.salesforceSettings
+          ? { ...DEFAULT_SALESFORCE_SETTINGS, ...parsed.salesforceSettings }
+          : { ...DEFAULT_SALESFORCE_SETTINGS },
+        syncHistory: Array.isArray(parsed.syncHistory)
+          ? parsed.syncHistory
+          : [...SEED_SYNC_HISTORY],
         lastCatalogSyncLabel:
           typeof parsed.lastCatalogSyncLabel === 'string'
             ? parsed.lastCatalogSyncLabel
@@ -563,6 +594,475 @@ export const profileStoreActions = {
     commitSnapshot({
       ...currentSnapshot,
       lastCatalogSyncLabel: syncLabel,
+      salesforceSettings: {
+        ...currentSnapshot.salesforceSettings,
+        lastServiceCatalogSyncLabel: `Today, ${new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`,
+      },
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  registerStaffUser(
+    fullName: string,
+    email: string,
+    password: string,
+  ): StaffUserRecord {
+    const trimmedName = fullName.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = currentSnapshot.staffUsers.find(
+      (userItem) => userItem.email.toLowerCase() === normalizedEmail,
+    );
+    if (existing) {
+      return existing;
+    }
+
+    const nameParts = trimmedName.split(/\s+/).filter(Boolean);
+    const initials =
+      nameParts.length >= 2
+        ? `${nameParts[0]?.charAt(0) ?? 'U'}${nameParts[1]?.charAt(0) ?? 'S'}`.toUpperCase()
+        : trimmedName.slice(0, 2).toUpperCase() || 'US';
+
+    const newUser: StaffUserRecord = {
+      id: `usr-${Date.now()}`,
+      fullName: trimmedName,
+      initials,
+      email: normalizedEmail,
+      password,
+      department: 'Self-Registered User',
+      role: USER_ROLE.READ_ONLY_VIEWER,
+      lastActiveLabel: 'Active now',
+      isActive: true,
+    };
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName: trimmedName,
+        actorRole: USER_ROLE.READ_ONLY_VIEWER,
+        actionType: AUDIT_ACTION_TYPE.CREATE,
+        entityType: 'System',
+        entityId: newUser.id,
+        entityLabel: trimmedName,
+        summary: `New user ${trimmedName} (${normalizedEmail}) registered with Read-Only Viewer role`,
+        dotTone: 'tertiary',
+      },
+      'Account Registration',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      staffUsers: [newUser, ...currentSnapshot.staffUsers],
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+
+    return newUser;
+  },
+
+  findStaffUserByEmail(email: string): StaffUserRecord | undefined {
+    const normalizedEmail = email.trim().toLowerCase();
+    return currentSnapshot.staffUsers.find(
+      (userItem) => userItem.email.toLowerCase() === normalizedEmail,
+    );
+  },
+
+  updateStaffUserRole(
+    userId: string,
+    nextRole: UserRole,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const target = currentSnapshot.staffUsers.find((u) => u.id === userId);
+    if (!target) {
+      return;
+    }
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.UPDATE,
+        entityType: 'System',
+        entityId: userId,
+        entityLabel: target.fullName,
+        summary: `${actorName} changed role for ${target.fullName} from ${target.role} to ${nextRole}`,
+        dotTone: 'primary',
+      },
+      'RBAC Update',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      staffUsers: currentSnapshot.staffUsers.map((u) =>
+        u.id === userId ? { ...u, role: nextRole } : u,
+      ),
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  toggleStaffUserStatus(
+    userId: string,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const target = currentSnapshot.staffUsers.find((u) => u.id === userId);
+    if (!target) {
+      return;
+    }
+
+    const nextActive = !target.isActive;
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.UPDATE,
+        entityType: 'System',
+        entityId: userId,
+        entityLabel: target.fullName,
+        summary: `${actorName} ${nextActive ? 'reactivated' : 'suspended'} account for ${target.fullName}`,
+        dotTone: nextActive ? 'success' : 'warning',
+      },
+      'User Status',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      staffUsers: currentSnapshot.staffUsers.map((u) =>
+        u.id === userId ? { ...u, isActive: nextActive } : u,
+      ),
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  inviteStaffUser(
+    fullName: string,
+    email: string,
+    department: string,
+    role: UserRole,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const trimmedName = fullName.trim();
+    const parts = trimmedName.split(/\s+/).filter(Boolean);
+    const initials =
+      parts.length >= 2
+        ? `${parts[0]?.charAt(0) ?? 'U'}${parts[1]?.charAt(0) ?? 'S'}`.toUpperCase()
+        : trimmedName.slice(0, 2).toUpperCase() || 'US';
+
+    const invited: StaffUserRecord = {
+      id: `usr-${Date.now()}`,
+      fullName: trimmedName,
+      initials,
+      email: email.trim().toLowerCase(),
+      department: department.trim() || 'Credentialing Operations',
+      role,
+      lastActiveLabel: 'Invited just now',
+      isActive: true,
+    };
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.CREATE,
+        entityType: 'System',
+        entityId: invited.id,
+        entityLabel: invited.fullName,
+        summary: `${actorName} invited ${invited.fullName} as ${role}`,
+        dotTone: 'tertiary',
+      },
+      'User Invite',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      staffUsers: [invited, ...currentSnapshot.staffUsers],
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  uploadOrReplaceVaultDocument(
+    payload: {
+      replaceDocumentId?: string;
+      fileName: string;
+      sizeBytes: number;
+      ucDocumentType: string;
+      category: VaultDocCategory;
+      ownerEntityType: EntityType;
+      ownerEntityId: string;
+      ownerEntityName: string;
+      expirationDate: string;
+    },
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const newId = `doc-vault-${Date.now()}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const exp = payload.expirationDate;
+
+    let risk: VaultDocumentRecord['expirationRisk'] = EXPIRATION_RISK.NONE;
+    let statusLabel = 'Active';
+    if (exp) {
+      const diffDays = Math.ceil(
+        (new Date(exp).getTime() - new Date(today).getTime()) / 86_400_000,
+      );
+      if (diffDays <= 0) {
+        risk = EXPIRATION_RISK.EXPIRED;
+        statusLabel = 'Expired';
+      } else if (diffDays <= 30) {
+        risk = EXPIRATION_RISK.WITHIN_30D;
+        statusLabel = `Expiring in ${diffDays}d`;
+      } else if (diffDays <= 60) {
+        risk = EXPIRATION_RISK.WITHIN_60D;
+        statusLabel = `Expiring in ${diffDays}d`;
+      } else if (diffDays <= 90) {
+        risk = EXPIRATION_RISK.WITHIN_90D;
+        statusLabel = `Expiring in ${diffDays}d`;
+      }
+    }
+
+    const newDoc: VaultDocumentRecord = {
+      id: newId,
+      fileName: payload.fileName,
+      sizeBytes: payload.sizeBytes,
+      sha256Short: `${Math.random().toString(16).slice(2, 6)}...${Math.random().toString(16).slice(2, 6)}`,
+      ucDocumentType: payload.ucDocumentType,
+      category: payload.category,
+      ownerEntityType: payload.ownerEntityType,
+      ownerEntityId: payload.ownerEntityId,
+      ownerEntityName: payload.ownerEntityName,
+      expirationDate: exp,
+      expirationRisk: risk,
+      statusLabel,
+      sfSyncState: VAULT_SF_SYNC_STATE.PENDING,
+      isSuperseded: false,
+      base64Hydrated: true,
+      uploadedAtIso: new Date().toISOString(),
+    };
+
+    const nextDocs = currentSnapshot.documents.map((doc) =>
+      payload.replaceDocumentId && doc.id === payload.replaceDocumentId
+        ? {
+            ...doc,
+            isSuperseded: true,
+            supersededById: newId,
+            sfSyncState: VAULT_SF_SYNC_STATE.SUPERSEDED,
+          }
+        : doc,
+    );
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.UPDATE,
+        entityType: payload.ownerEntityType,
+        entityId: payload.ownerEntityId,
+        entityLabel: payload.ownerEntityName,
+        summary: `${actorName} ${payload.replaceDocumentId ? 'replaced' : 'uploaded'} ${payload.ucDocumentType} (${payload.fileName})`,
+        dotTone: 'primary',
+      },
+      'Document Vault',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      documents: [newDoc, ...nextDocs],
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  updateVaultDocumentMetadata(
+    docId: string,
+    expirationDate: string,
+    statusLabel: string,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const target = currentSnapshot.documents.find((doc) => doc.id === docId);
+    if (!target) {
+      return;
+    }
+
+    const nextDocs = currentSnapshot.documents.map((doc) =>
+      doc.id === docId
+        ? {
+            ...doc,
+            expirationDate,
+            statusLabel,
+            expirationRisk:
+              statusLabel === 'Expired'
+                ? EXPIRATION_RISK.EXPIRED
+                : EXPIRATION_RISK.NONE,
+          }
+        : doc,
+    );
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.UPDATE,
+        entityType: target.ownerEntityType,
+        entityId: target.ownerEntityId,
+        entityLabel: target.ownerEntityName,
+        summary: `${actorName} updated expiration metadata on ${target.fileName} (${expirationDate || 'No Expiration'})`,
+        dotTone: 'primary',
+      },
+      'Document Metadata',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      documents: nextDocs,
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  dispatchProfileToSalesforce(
+    entityType: EntityType,
+    entityId: string,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const sfId =
+      entityType === ENTITY_TYPE.PRACTITIONER
+        ? `a20BZ000001sPr${Math.floor(10 + Math.random() * 89)}AU`
+        : `a20BZ000001sOg${Math.floor(10 + Math.random() * 89)}AU`;
+
+    const dispatchTierLabel =
+      entityType === ENTITY_TYPE.ORGANIZATION
+        ? 'Tier 3 Composite Graph'
+        : 'Tier 1 Composite';
+
+    let entityName = entityId;
+    let nextPractitioners = currentSnapshot.practitioners;
+    let nextOrganizations = currentSnapshot.organizations;
+
+    if (entityType === ENTITY_TYPE.PRACTITIONER) {
+      const target = currentSnapshot.practitioners.find((p) => p.id === entityId);
+      if (target) {
+        entityName = target.fullName;
+        nextPractitioners = currentSnapshot.practitioners.map((p) =>
+          p.id === entityId
+            ? {
+                ...p,
+                profileStatus: PROFILE_STATUS.PUBLISHED,
+                syncStatus: SYNC_STATUS.SYNCED,
+                salesforceProfileId: p.salesforceProfileId || sfId,
+                lastSyncedLabel: 'Synced • Just now',
+                updatedAgoLabel: 'Just now',
+              }
+            : p,
+        );
+      }
+    } else {
+      const target = currentSnapshot.organizations.find((o) => o.id === entityId);
+      if (target) {
+        entityName = target.organizationName;
+        nextOrganizations = currentSnapshot.organizations.map((o) =>
+          o.id === entityId
+            ? {
+                ...o,
+                profileStatus: PROFILE_STATUS.PUBLISHED,
+                syncStatus: SYNC_STATUS.SYNCED,
+                salesforceProfileId: o.salesforceProfileId || sfId,
+                lastSyncedLabel: 'Synced • Just now',
+                updatedAgoLabel: 'Just now',
+              }
+            : o,
+        );
+      }
+    }
+
+    const historyItem: SyncDispatchHistoryItem = {
+      id: `sync-hist-${Date.now()}`,
+      entityType,
+      entityId,
+      entityName,
+      salesforceProfileId: sfId,
+      dispatchTierLabel,
+      outcomeLabel: `200 OK • ${dispatchTierLabel}`,
+      isSuccess: true,
+      dispatchedAtLabel: 'Just now',
+    };
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.SALESFORCE_PUSH,
+        entityType,
+        entityId,
+        entityLabel: entityName,
+        summary: `${actorName} dispatched ${entityName} to MDHHS Salesforce (${dispatchTierLabel})`,
+        dotTone: 'success',
+      },
+      'Composite 200 OK',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      practitioners: nextPractitioners,
+      organizations: nextOrganizations,
+      syncHistory: [historyItem, ...currentSnapshot.syncHistory],
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  saveSalesforceSettings(
+    nextSettings: SalesforceSettingsRecord,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.UPDATE,
+        entityType: 'System',
+        entityId: 'SalesforceConfig',
+        entityLabel: 'Salesforce Integration Settings',
+        summary: `${actorName} saved Salesforce environment configuration (${nextSettings.activeEnvironment.toUpperCase()})`,
+        dotTone: 'primary',
+      },
+      'SF Settings',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      salesforceSettings: nextSettings,
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+  },
+
+  syncAccountSitesCatalog(actorName: string, actorRole: UserRole): void {
+    const syncTime = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.CATALOG_SYNC,
+        entityType: 'System',
+        entityId: 'Account_Site__c',
+        entityLabel: 'RecordTypes & Account Sites',
+        summary: `${actorName} synchronized Salesforce RecordTypes & 128 Account_Site__c records`,
+        dotTone: 'tertiary',
+      },
+      'RecordType Sync',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      salesforceSettings: {
+        ...currentSnapshot.salesforceSettings,
+        lastAccountSitesSyncLabel: `Today, ${syncTime}`,
+      },
       auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
     });
   },

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   FormSelect,
   StatusBadge,
@@ -272,7 +273,7 @@ export function Step5PractitionerPsv() {
   }
 
   return (
-    <div className="flex flex-col gap-lg">
+    <div className="space-y-4">
       {!isBannerDismissed && (
         <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-[3px] border-l-warning p-md flex items-center justify-between gap-md">
           <div className="flex items-center gap-sm">
@@ -298,8 +299,8 @@ export function Step5PractitionerPsv() {
       )}
 
       {/* Card 1: PSV Details & Salesforce Computed Telemetry */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-lg">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               PSV Details &amp; Salesforce Computed Telemetry
@@ -312,7 +313,7 @@ export function Step5PractitionerPsv() {
         </header>
 
         {/* Disabled Formula Telemetry Strip */}
-        <div className="rounded-md bg-surface-subtle border border-border-subtle p-md grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-md">
+        <div className="rounded-md bg-surface-subtle border border-border-subtle p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
           <FormInput
             label="PSV ID"
             value={psvId}
@@ -328,13 +329,11 @@ export function Step5PractitionerPsv() {
             readOnly
           />
 
-          <FormInput
+          <FormDatePicker
             label="Expiration Date (2 yrs)"
-            type="date"
             value={psvExpirationDate}
             isFormulaReadOnly
-            isTabular
-            readOnly
+            disabled
           />
 
           <div className="flex flex-col gap-xs">
@@ -345,25 +344,23 @@ export function Step5PractitionerPsv() {
               />
               <span>180 Days Passed</span>
             </span>
-            <div className="h-[40px] px-sm rounded-md border border-border-subtle bg-surface-subtle flex items-center cursor-not-allowed">
+            <div className="h-[38px] px-sm rounded-md border border-border-subtle bg-surface-subtle flex items-center cursor-not-allowed">
               <StatusBadge
                 variant={
                   psv180DaysPassed ? BADGE_VARIANT.ERROR : BADGE_VARIANT.VERIFIED
                 }
                 label={
-                  psv180DaysPassed ? 'Yes • Expired Window' : 'No • Within Window'
+                  psv180DaysPassed ? 'Yes • Expired' : 'No • Within Window'
                 }
               />
             </div>
           </div>
 
-          <FormInput
+          <FormDatePicker
             label="Subscription Deadline"
-            type="date"
             value={psvSubscriptionDeadline}
             isFormulaReadOnly
-            isTabular
-            readOnly
+            disabled
           />
 
           <div
@@ -371,8 +368,8 @@ export function Step5PractitionerPsv() {
             title="The number of days left until this Primary Source Verification can no longer accept new subscriptions"
           >
             <FormInput
-              label="Days Until Subscription Deadline"
-              value={`${psvDaysUntilDeadline} days left`}
+              label="Days Left"
+              value={`${psvDaysUntilDeadline} days`}
               isFormulaReadOnly
               isTabular
               readOnly
@@ -387,7 +384,7 @@ export function Step5PractitionerPsv() {
         </div>
 
         {/* Editable PSV Metadata */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           <FormSelect
             label="PSV Status"
             required
@@ -404,19 +401,17 @@ export function Step5PractitionerPsv() {
             {...register('salesforceProfileId')}
           />
 
-          <FormInput
+          <FormDatePicker
             label="Creation Date"
-            type="date"
             required
-            isTabular
+            placeholder="YYYY-MM-DD"
             errorMessage={errors.psvCreationDate?.message}
             {...register('psvCreationDate')}
           />
 
-          <FormInput
+          <FormDatePicker
             label="Completion Date"
-            type="date"
-            isTabular
+            placeholder="YYYY-MM-DD"
             errorMessage={errors.psvCompletionDate?.message}
             {...register('psvCompletionDate')}
           />
@@ -478,7 +473,7 @@ export function Step5PractitionerPsv() {
                 id="other-accrediting-org-textarea"
                 rows={2}
                 placeholder="Specify the accrediting or CVO audit organization..."
-                className="p-md rounded-md border border-border bg-surface text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="p-md rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 {...register('otherAccreditingOrgDetails')}
               />
               {errors.otherAccreditingOrgDetails?.message && (
@@ -492,8 +487,8 @@ export function Step5PractitionerPsv() {
       </section>
 
       {/* Card 2: Criminal Background & Medicare Checks (1-of-2 OR-Rule) */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Criminal Background &amp; Medicare Checks
@@ -646,8 +641,8 @@ export function Step5PractitionerPsv() {
       </section>
 
       {/* Card 3: Education & LARA Licensure Primary Verification (1-of-6 OR-Rule) */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Education &amp; LARA Licensure Primary Verification
@@ -851,8 +846,8 @@ export function Step5PractitionerPsv() {
       </section>
 
       {/* Card 4: Mandatory Compliance & Registry Checks (5/5 Mandatory) */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Mandatory Compliance &amp; Registry Checks

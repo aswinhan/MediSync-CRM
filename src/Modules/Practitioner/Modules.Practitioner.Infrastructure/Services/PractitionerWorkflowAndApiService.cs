@@ -1,0 +1,633 @@
+using System.Text.Json;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Modules.ActivityAudit.PublicApi.Abstractions;
+using Modules.ActivityAudit.PublicApi.Contracts;
+using Modules.Common.Application.Abstractions.Time;
+using Modules.Common.Domain.Primitives;
+using Modules.Documents.PublicApi.Abstractions;
+using Modules.Documents.PublicApi.Contracts;
+using Modules.Practitioner.Domain.Entities;
+using Modules.Practitioner.Domain.Enums;
+using Modules.Practitioner.Domain.ValueObjects;
+using Modules.Practitioner.Features.Abstractions;
+using Modules.Practitioner.Infrastructure.Persistence;
+using Modules.Practitioner.Infrastructure.Security;
+using Modules.Practitioner.PublicApi.Abstractions;
+using Modules.Practitioner.PublicApi.Contracts;
+
+namespace Modules.Practitioner.Infrastructure.Services;
+
+public sealed class PractitionerWorkflowAndApiService(
+    PractitionerDbContext dbContext,
+    TaxIdProtector taxIdProtector,
+    IAuditModuleApi auditModuleApi,
+    IDocumentsModuleApi documentsModuleApi,
+    IDateTimeProvider dateTimeProvider,
+    IValidator<PatchPractitionerDraftRequest> draftValidator,
+    IValidator<PractitionerDocumentDto> completeValidator)
+    : IPractitionerModuleApi, IPractitionerWorkflowService, IPractitionerReadService
+{
+    public Task<Result<PractitionerModuleStatusResponse>> ReadModuleStatusAsync(
+        CancellationToken cancellationToken)
+    {
+        var response = new PractitionerModuleStatusResponse(
+            "Practitioner",
+            PractitionerDbContext.SchemaName,
+            true,
+            dateTimeProvider.UtcNow);
+
+        return Task.FromResult(Result.Success(response));
+    }
+
+    public async Task<Result<PagedPractitionersResponse>> QueryPagedAsync(
+        PractitionerQueryParameters query,
+        CancellationToken cancellationToken)
+    {
+        var normalizedPage = Math.Max(1, query.Page);
+        var normalizedPageSize = Math.Clamp(query.PageSize, 1, 200);
+
+        IQueryable<PractitionerProfileEntity> queryable = dbContext.PractitionerProfiles.AsNoTracking();
+
+        if (query.ProfileStatus.HasValue)
+        {
+            var status = (PractitionerProfileStatus)query.ProfileStatus.Value;
+            queryable = queryable.Where(profile => profile.ProfileStatus == status);
+        }
+
+        if (query.PsvStatus.HasValue)
+        {
+            var psvStatus = (PractitionerPsvStatus)query.PsvStatus.Value;
+            queryable = queryable.Where(profile => profile.PsvStatus == psvStatus);
+        }
+
+        if (query.SyncStatus.HasValue)
+        {
+            var syncStatus = (PractitionerSyncStatus)query.SyncStatus.Value;
+            queryable = queryable.Where(profile => profile.SyncStatus == syncStatus);
+        }
+
+        if (query.ExpiryWindowDays.HasValue)
+        {
+            var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
+            var threshold = today.AddDays(Math.Clamp(query.ExpiryWindowDays.Value, 1, 365));
+            queryable = queryable.Where(profile =>
+                profile.NearestDocumentExpiryUtc != null &&
+                profile.NearestDocumentExpiryUtc <= threshold);
+        }
+
+        var candidateEntities = await queryable.ToListAsync(cancellationToken);
+
+        IEnumerable<PractitionerProfileEntity> filtered = candidateEntities;
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var rawSearch = query.Search.Trim();
+            var normalizedDigits = TaxIdProtector.ExtractDigits(rawSearch);
+            var candidateTaxHash = normalizedDigits.Length == 9
+                ? taxIdProtector.ComputeDeterministicHash(normalizedDigits)
+                : string.Empty;
+
+            filtered = filtered.Where(profile =>
+                profile.DisplayName.Contains(rawSearch, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(profile.NpiNumber) &&
+                    profile.NpiNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(profile.SalesforceProfileId) &&
+                    profile.SalesforceProfileId.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(candidateTaxHash) &&
+                    string.Equals(profile.TaxIdHash, candidateTaxHash, StringComparison.OrdinalIgnoreCase)) ||
+                profile.ProfileDocument.LicensesAndCertifications.Any(license =>
+                    !string.IsNullOrWhiteSpace(license.LicenseNumber) &&
+                    license.LicenseNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Specialty))
+        {
+            var specialtyFilter = query.Specialty.Trim();
+            filtered = filtered.Where(profile =>
+                profile.ProfileDocument.ProfessionalBackground.Specialties.Any(specialty =>
+                    string.Equals(specialty, specialtyFilter, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var isDescending = string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        filtered = (query.SortBy?.ToLowerInvariant()) switch
+        {
+            "displayname" => isDescending
+                ? filtered.OrderByDescending(profile => profile.DisplayName)
+                : filtered.OrderBy(profile => profile.DisplayName),
+            "completionpercentage" => isDescending
+                ? filtered.OrderByDescending(profile => profile.CompletionPercentage)
+                : filtered.OrderBy(profile => profile.CompletionPercentage),
+            "nearestdocumentexpiryutc" => isDescending
+                ? filtered.OrderByDescending(profile => profile.NearestDocumentExpiryUtc)
+                : filtered.OrderBy(profile => profile.NearestDocumentExpiryUtc),
+            _ => isDescending
+                ? filtered.OrderByDescending(profile => profile.UpdatedAtUtc ?? profile.CreatedAtUtc)
+                : filtered.OrderBy(profile => profile.UpdatedAtUtc ?? profile.CreatedAtUtc),
+        };
+
+        var materialised = filtered.ToList();
+        var totalCount = materialised.Count;
+        var pageItems = materialised
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(profile => profile.ToSummaryDto())
+            .ToArray();
+
+        return Result.Success(new PagedPractitionersResponse(
+            pageItems,
+            normalizedPage,
+            normalizedPageSize,
+            totalCount));
+    }
+
+    public async Task<Result<PractitionerDetailDto>> GetByIdAsync(
+        Guid practitionerId,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found.");
+        }
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<PractitionerDetailDto>> CreateDraftAsync(
+        CreatePractitionerDraftRequest request,
+        PractitionerActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var domainDocument = request.ProfileDocument.ToDomainDocument();
+        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
+            request.ProfileDocument.PractitionerIdentity.TaxIdRaw);
+
+        var entity = PractitionerProfileEntity.CreateDraft(
+            Guid.NewGuid(),
+            domainDocument,
+            encryptedTaxId,
+            last4,
+            taxIdHash);
+
+        dbContext.PractitionerProfiles.Add(entity);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Created,
+                "Practitioner",
+                entity.Id,
+                entity.DisplayName,
+                "Created Practitioner CVO draft",
+                CurrentSnapshotJson: JsonSerializer.Serialize(entity.ProfileDocument)),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<PractitionerDetailDto>> PatchDraftAsync(
+        Guid practitionerId,
+        PatchPractitionerDraftRequest request,
+        string? ifMatchRowVersion,
+        int activeStepNumber,
+        bool isWizardExit,
+        PractitionerActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await draftValidator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            var validationErrors = validationResult.Errors
+                .Select(failure => Error.Validation(failure.PropertyName, failure.ErrorMessage))
+                .ToArray();
+
+            return Error.Validation(
+                "Practitioner.DraftValidationFailed",
+                "Draft payload violated schema or length constraints.",
+                validationErrors);
+        }
+
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found.");
+        }
+
+        if (HasConcurrencyConflict(entity.RowVersion, ifMatchRowVersion))
+        {
+            return Error.Conflict(
+                "Practitioner.ConcurrencyConflict",
+                "The practitioner profile was modified by another user. Refresh before saving.");
+        }
+
+        var previousJson = JsonSerializer.Serialize(entity.ProfileDocument);
+        var updatedDomainDocument = request.ProfileDocument.ToDomainDocument();
+
+        string? encryptedTaxId = null;
+        string? last4 = null;
+        string? taxIdHash = null;
+        if (!string.IsNullOrWhiteSpace(request.ProfileDocument.PractitionerIdentity.TaxIdRaw) &&
+            !request.ProfileDocument.PractitionerIdentity.TaxIdRaw.Contains('*', StringComparison.Ordinal))
+        {
+            (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
+                request.ProfileDocument.PractitionerIdentity.TaxIdRaw);
+        }
+
+        entity.ApplyDraftPatch(updatedDomainDocument, encryptedTaxId, last4, taxIdHash);
+
+        var nearestDocumentExpiry = await documentsModuleApi.GetNearestExpirationDateAsync(
+            CredentialingEntityType.Practitioner,
+            entity.Id,
+            cancellationToken);
+
+        if (nearestDocumentExpiry.IsSuccess && nearestDocumentExpiry.Value.HasValue)
+        {
+            var currentNearest = entity.NearestDocumentExpiryUtc;
+            var mergedNearest = !currentNearest.HasValue || nearestDocumentExpiry.Value.Value < currentNearest.Value
+                ? nearestDocumentExpiry.Value
+                : currentNearest;
+            entity.SetNearestDocumentExpiry(mergedNearest);
+        }
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Error.Conflict(
+                "Practitioner.ConcurrencyConflict",
+                "The practitioner profile was updated concurrently.");
+        }
+
+        var currentJson = JsonSerializer.Serialize(entity.ProfileDocument);
+
+        await auditModuleApi.RecordCoalescedDraftCheckpointAsync(
+            new RecordDraftCheckpointRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                "Practitioner",
+                entity.Id,
+                entity.DisplayName,
+                activeStepNumber,
+                isWizardExit,
+                previousJson,
+                currentJson),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<PractitionerDetailDto>> PatchPsvAsync(
+        Guid practitionerId,
+        PatchPractitionerPsvRequest request,
+        string? ifMatchRowVersion,
+        PractitionerActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found.");
+        }
+
+        if (entity.SyncStatus == PractitionerSyncStatus.EditLockedInCrm)
+        {
+            return Error.Locked(
+                "Practitioner.EditLockedInCrm",
+                "PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.");
+        }
+
+        if (HasConcurrencyConflict(entity.RowVersion, ifMatchRowVersion))
+        {
+            return Error.Conflict(
+                "Practitioner.ConcurrencyConflict",
+                "The practitioner profile was modified by another user.");
+        }
+
+        var previousJson = JsonSerializer.Serialize(entity.ProfileDocument.PsvDetails);
+        var updatedPsv = request.PsvDetails.ToDomainPsvDetails();
+        entity.ApplyPsvUpdate(updatedPsv);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var currentJson = JsonSerializer.Serialize(entity.ProfileDocument.PsvDetails);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Updated,
+                "Practitioner",
+                entity.Id,
+                entity.DisplayName,
+                $"Updated Step 5 PSV verification ({entity.PsvStatus})",
+                previousJson,
+                currentJson),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<PractitionerDetailDto>> CompleteAsync(
+        Guid practitionerId,
+        PractitionerActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found.");
+        }
+
+        var decryptedTaxId = taxIdProtector.Unprotect(entity.TaxIdEncrypted);
+        var documentForValidation = entity.ProfileDocument.ToContractDto(decryptedTaxId);
+
+        var strictValidationResult = await completeValidator.ValidateAsync(
+            documentForValidation,
+            cancellationToken);
+
+        if (!strictValidationResult.IsValid)
+        {
+            var errors = strictValidationResult.Errors
+                .Select(failure => Error.Validation(failure.PropertyName, failure.ErrorMessage))
+                .ToArray();
+
+            return Error.Validation(
+                "Practitioner.CompleteValidationFailed",
+                "Practitioner profile did not pass strict MDHHS credentialing rules.",
+                errors);
+        }
+
+        var previousStatus = entity.ProfileStatus;
+        entity.MarkCompleted();
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.StatusChanged,
+                "Practitioner",
+                entity.Id,
+                entity.DisplayName,
+                "Marked Practitioner profile Completed and ready for Salesforce sync",
+                ExplicitDiffs:
+                [
+                    new AuditFieldDiffDto(
+                        "profileStatus",
+                        "Profile Status",
+                        previousStatus.ToString(),
+                        entity.ProfileStatus.ToString()),
+                ]),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<PractitionerDetailDto>> AmendAsync(
+        Guid practitionerId,
+        PractitionerActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found.");
+        }
+
+        var previousStatus = entity.ProfileStatus;
+        var frozenSnapshot = JsonSerializer.Deserialize<PractitionerProfileDocument>(
+            JsonSerializer.Serialize(entity.ProfileDocument)) ?? new PractitionerProfileDocument();
+
+        entity.BeginAmendment(frozenSnapshot);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.StatusChanged,
+                "Practitioner",
+                entity.Id,
+                entity.DisplayName,
+                "Initiated post-publish amendment draft",
+                ExplicitDiffs:
+                [
+                    new AuditFieldDiffDto(
+                        "profileStatus",
+                        "Profile Status",
+                        previousStatus.ToString(),
+                        entity.ProfileStatus.ToString()),
+                ]),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result> SoftDeleteAsync(
+        Guid practitionerId,
+        DeletePractitionerRequest request,
+        PractitionerActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Result.Failure(Error.Validation(
+                "Practitioner.DeleteReasonRequired",
+                "A mandatory administrative deletion reason is required."));
+        }
+
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Failure(Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found."));
+        }
+
+        entity.MarkDeleted(dateTimeProvider.UtcNow, actorContext.ActorEmail, request.Reason.Trim());
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.SoftDeleted,
+                "Practitioner",
+                entity.Id,
+                entity.DisplayName,
+                request.Reason.Trim()),
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result<PractitionerSnapshotForSyncDto>> GetCanonicalSnapshotAsync(
+        Guid practitionerId,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found.");
+        }
+
+        var decryptedTaxId = taxIdProtector.Unprotect(entity.TaxIdEncrypted);
+
+        return Result.Success(new PractitionerSnapshotForSyncDto(
+            entity.Id,
+            entity.SalesforceProfileId,
+            entity.DisplayName,
+            decryptedTaxId,
+            entity.TaxIdLast4,
+            entity.NpiNumber,
+            (PractitionerProfileStatusCode)entity.ProfileStatus,
+            (PractitionerPsvStatusCode)entity.PsvStatus,
+            (PractitionerSyncStatusCode)entity.SyncStatus,
+            entity.ProfileDocument.ToContractDto(decryptedTaxId),
+            entity.LastPublishedSnapshot?.ToContractDto(decryptedTaxId)));
+    }
+
+    public async Task<Result> UpdateSyncOutcomeAsync(
+        Guid practitionerId,
+        ApplySalesforceSyncResultRequest request,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Failure(Error.NotFound(
+                "Practitioner.NotFound",
+                $"Practitioner '{practitionerId}' was not found."));
+        }
+
+        PractitionerProfileDocument? snapshot = null;
+        if (request.CapturePublishedSnapshot)
+        {
+            snapshot = JsonSerializer.Deserialize<PractitionerProfileDocument>(
+                JsonSerializer.Serialize(entity.ProfileDocument));
+        }
+
+        entity.ApplySyncOutcome(
+            (PractitionerSyncStatus)request.SyncStatus,
+            request.SalesforceProfileId,
+            snapshot);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result<PractitionerDetailDto>> ApplySalesforcePullAsync(
+        ApplySalesforcePullRequest request,
+        CancellationToken cancellationToken)
+    {
+        var trimmedSfId = request.SalesforceProfileId.Trim();
+        var existingEntity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(
+                profile => profile.SalesforceProfileId == trimmedSfId,
+                cancellationToken);
+
+        var domainDoc = request.PulledDocument.ToDomainDocument();
+        domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
+
+        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
+            request.PulledDocument.PractitionerIdentity.TaxIdRaw);
+
+        if (existingEntity is null)
+        {
+            var createdEntity = PractitionerProfileEntity.CreateDraft(
+                Guid.NewGuid(),
+                domainDoc,
+                encryptedTaxId,
+                last4,
+                taxIdHash);
+
+            createdEntity.ApplySyncOutcome(PractitionerSyncStatus.Synced, trimmedSfId, domainDoc);
+            dbContext.PractitionerProfiles.Add(createdEntity);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Result.Success(createdEntity.ToDetailDto());
+        }
+
+        existingEntity.ApplyDraftPatch(domainDoc, encryptedTaxId, last4, taxIdHash);
+        existingEntity.ApplySyncOutcome(PractitionerSyncStatus.Synced, trimmedSfId, domainDoc);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(existingEntity.ToDetailDto());
+    }
+
+    private static bool HasConcurrencyConflict(byte[] entityRowVersion, string? ifMatchHeader)
+    {
+        if (entityRowVersion.Length == 0 || string.IsNullOrWhiteSpace(ifMatchHeader))
+        {
+            return false;
+        }
+
+        var normalizedHeader = ifMatchHeader.Trim();
+        if (normalizedHeader.StartsWith("W/", StringComparison.OrdinalIgnoreCase))
+        {
+            normalizedHeader = normalizedHeader[2..].Trim();
+        }
+
+        normalizedHeader = normalizedHeader.Trim('"');
+        var currentRowVersionBase64 = Convert.ToBase64String(entityRowVersion);
+
+        return !string.Equals(normalizedHeader, currentRowVersionBase64, StringComparison.Ordinal);
+    }
+}

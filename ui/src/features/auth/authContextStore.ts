@@ -2,43 +2,27 @@ import { createContext, useContext } from 'react';
 import type { UserRole } from '../../types/constants';
 import type { PermissionKey } from './permissions';
 
-export const AUTH_METHOD = {
-  CREDENTIALS_MFA: 'credentials_mfa',
-  PASSKEY_FIDO2: 'passkey_fido2',
-  ENTERPRISE_SSO: 'enterprise_sso',
-} as const;
-
-export type AuthMethod = (typeof AUTH_METHOD)[keyof typeof AUTH_METHOD];
-
 export interface AuthenticatedUser {
   id: string;
   fullName: string;
   initials: string;
   email: string;
   role: UserRole;
-  authMethod: AuthMethod;
-}
-
-export interface PendingMfaChallenge {
-  email: string;
-  rememberDevice: boolean;
 }
 
 export interface AuthContextValue {
   isAuthenticated: boolean;
   user: AuthenticatedUser | null;
-  pendingMfaChallenge: PendingMfaChallenge | null;
-  startCredentialsSignIn: (
+  signInWithDatabaseCredentials: (
     email: string,
     password: string,
-    rememberDevice: boolean,
+    rememberMe: boolean,
   ) => { ok: true } | { ok: false; errorMessage: string };
-  verifyMfaCode: (
-    sixDigitCode: string,
-  ) => { ok: true } | { ok: false; errorMessage: string };
-  cancelMfaChallenge: () => void;
-  signInWithPasskey: () => void;
-  signInWithEnterpriseSso: () => void;
+  registerDatabaseAccount: (
+    fullName: string,
+    email: string,
+    password: string,
+  ) => { ok: true; user: AuthenticatedUser } | { ok: false; errorMessage: string };
   switchRole: (nextRole: UserRole) => void;
   rolePermissionsMap: Record<UserRole, readonly PermissionKey[]>;
   updateRolePermissions: (

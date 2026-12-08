@@ -1,92 +1,146 @@
 @import "tailwindcss";
 
-@theme {
-  /* Brand & Semantic Colors (DESIGN.md) */
-  --color-primary: #155EEF;
-  --color-primary-hover: #004EEB;
-  --color-primary-subtle: #EFF4FF;
+:root {
+  --theme-neutral: #E8ECF1;
+  --theme-surface: #F6F7F9;
+  --theme-surface-subtle: #DCE2EA;
+  --theme-surface-input: #EFF2F6;
+  --theme-on-surface: #141824;
+  --theme-on-surface-muted: #475569;
+  --theme-border: #CBD5E1;
+  --theme-border-subtle: #D5DCE6;
+
+  --theme-primary-subtle: #E0E7FF;
+  --theme-on-primary-subtle: #3730A3;
+  --theme-tertiary-subtle: #E0F2FE;
+  --theme-on-tertiary-subtle: #075985;
+  --theme-success-subtle: #D1FAE5;
+  --theme-on-success-subtle: #065F46;
+  --theme-warning-subtle: #FEF3C7;
+  --theme-on-warning-subtle: #92400E;
+  --theme-error-subtle: #FFE4E6;
+  --theme-on-error-subtle: #9F1239;
+
+  --theme-shadow-card: 0 1px 3px rgba(20, 24, 36, 0.06);
+  --theme-shadow-overlay: 0 14px 36px rgba(20, 24, 36, 0.14);
+}
+
+html.dark {
+  --theme-neutral: #0C101D;
+  --theme-surface: #151B2E;
+  --theme-surface-subtle: #1E2640;
+  --theme-surface-input: #1E2640;
+  --theme-on-surface: #F1F5F9;
+  --theme-on-surface-muted: #94A3B8;
+  --theme-border: #2A3454;
+  --theme-border-subtle: #232C47;
+
+  --theme-primary-subtle: #312E81;
+  --theme-on-primary-subtle: #E0E7FF;
+  --theme-tertiary-subtle: #0C4A6E;
+  --theme-on-tertiary-subtle: #BAE6FD;
+  --theme-success-subtle: #064E3B;
+  --theme-on-success-subtle: #6EE7B7;
+  --theme-warning-subtle: #78350F;
+  --theme-on-warning-subtle: #FDE68A;
+  --theme-error-subtle: #881337;
+  --theme-on-error-subtle: #FECDD3;
+
+  --theme-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --theme-shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+@theme inline {
+  /* 10% Accent Palette (Electric Royal Indigo & Semantic Statuses) */
+  --color-primary: #4F46E5;
+  --color-primary-hover: #4338CA;
+  --color-primary-subtle: var(--theme-primary-subtle);
   --color-on-primary: #FFFFFF;
-  --color-on-primary-subtle: #1045B8;
+  --color-on-primary-subtle: var(--theme-on-primary-subtle);
 
-  --color-secondary: #334155;
-  --color-on-secondary: #FFFFFF;
+  /* 30% Structural Palette (Deep Midnight Indigo-Slate) */
+  --color-secondary: #181D31;
+  --color-secondary-hover: #252C48;
+  --color-on-secondary: #F8FAFC;
 
-  --color-tertiary: #0E7490;
-  --color-tertiary-subtle: #ECFEFF;
+  --color-tertiary: #0284C7;
+  --color-tertiary-subtle: var(--theme-tertiary-subtle);
   --color-on-tertiary: #FFFFFF;
-  --color-on-tertiary-subtle: #155E75;
+  --color-on-tertiary-subtle: var(--theme-on-tertiary-subtle);
 
-  --color-neutral: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-surface-subtle: #F1F5F9;
-  --color-surface-dark: #0F172A;
-  --color-on-surface: #0F172A;
-  --color-on-surface-muted: #475569;
+  /* 70% Dominant Base Palette (Warm Stone Mist & Soft Alabaster Pearl) */
+  --color-neutral: var(--theme-neutral);
+  --color-surface: var(--theme-surface);
+  --color-surface-subtle: var(--theme-surface-subtle);
+  --color-surface-input: var(--theme-surface-input);
+  --color-surface-dark: #151B2E;
+  --color-on-surface: var(--theme-on-surface);
+  --color-on-surface-muted: var(--theme-on-surface-muted);
 
-  --color-border: #CBD5E1;
-  --color-border-subtle: #E2E8F0;
+  --color-border: var(--theme-border);
+  --color-border-subtle: var(--theme-border-subtle);
 
-  --color-success: #047857;
-  --color-success-subtle: #ECFDF5;
+  --color-success: #059669;
+  --color-success-subtle: var(--theme-success-subtle);
   --color-on-success: #FFFFFF;
-  --color-on-success-subtle: #065F46;
+  --color-on-success-subtle: var(--theme-on-success-subtle);
 
-  --color-warning: #B45309;
-  --color-warning-subtle: #FFFBEB;
+  --color-warning: #D97706;
+  --color-warning-subtle: var(--theme-warning-subtle);
   --color-on-warning: #FFFFFF;
-  --color-on-warning-subtle: #92400E;
+  --color-on-warning-subtle: var(--theme-on-warning-subtle);
 
-  --color-error: #B91C1C;
-  --color-error-subtle: #FEF2F2;
+  --color-error: #E11D48;
+  --color-error-subtle: var(--theme-error-subtle);
   --color-on-error: #FFFFFF;
-  --color-on-error-subtle: #991B1B;
+  --color-on-error-subtle: var(--theme-on-error-subtle);
 
   /* Font Families */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-headline: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-label: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-headline: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-label: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Typography Scale */
-  --text-headline-display: 28px;
+  --text-headline-display: 26px;
   --text-headline-display--line-height: 1.25;
   --text-headline-display--letter-spacing: -0.02em;
   --text-headline-display--font-weight: 700;
 
-  --text-headline-lg: 22px;
+  --text-headline-lg: 20px;
   --text-headline-lg--line-height: 1.3;
   --text-headline-lg--letter-spacing: -0.015em;
   --text-headline-lg--font-weight: 600;
 
-  --text-headline-md: 16px;
+  --text-headline-md: 15px;
   --text-headline-md--line-height: 1.4;
   --text-headline-md--letter-spacing: -0.01em;
   --text-headline-md--font-weight: 600;
 
-  --text-body-lg: 15px;
-  --text-body-lg--line-height: 1.55;
+  --text-body-lg: 14px;
+  --text-body-lg--line-height: 1.5;
   --text-body-lg--letter-spacing: 0em;
   --text-body-lg--font-weight: 400;
 
-  --text-body-md: 14px;
-  --text-body-md--line-height: 1.5;
+  --text-body-md: 13px;
+  --text-body-md--line-height: 1.45;
   --text-body-md--letter-spacing: 0em;
   --text-body-md--font-weight: 400;
 
-  --text-body-sm: 13px;
-  --text-body-sm--line-height: 1.45;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 1.4;
   --text-body-sm--letter-spacing: 0em;
   --text-body-sm--font-weight: 400;
 
-  --text-label-lg: 14px;
+  --text-label-lg: 13px;
   --text-label-lg--line-height: 1.35;
   --text-label-lg--letter-spacing: 0em;
   --text-label-lg--font-weight: 500;
 
-  --text-label-md: 12px;
+  --text-label-md: 11px;
   --text-label-md--line-height: 1.3;
-  --text-label-md--letter-spacing: 0.02em;
+  --text-label-md--letter-spacing: 0.03em;
   --text-label-md--font-weight: 600;
 
   --text-label-sm: 12px;
@@ -105,14 +159,14 @@
   /* Spacing Tokens */
   --spacing-xs: 4px;
   --spacing-sm: 8px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-2xl: 48px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
 
   /* Elevation Shadows */
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-overlay: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --shadow-card: var(--theme-shadow-card);
+  --shadow-overlay: var(--theme-shadow-overlay);
 
   /* Motion */
   --ease-state-change: ease-out;
@@ -130,6 +184,7 @@
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
   }
 
   #root {
@@ -147,9 +202,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.clinical-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(21, 94, 239, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(21, 94, 239, 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
+.enterprise-grid-bg {
+  background-image: radial-gradient(rgba(79, 70, 229, 0.18) 1px, transparent 1px);
+  background-size: 20px 20px;
 }

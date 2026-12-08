@@ -144,19 +144,19 @@ export function Step6OrgReviewSync({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Region 4 Quality Checklist */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 Region 4 Organization Quality Checklist &amp; Sync Review
               </h2>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="font-body text-body-sm text-on-surface-muted">
                 Verify multi-site completeness, conditional disclosure answers,
                 and Salesforce Composite Graph routing before publishing.
               </p>
@@ -182,21 +182,21 @@ export function Step6OrgReviewSync({
           {qualityChecks.map((checkItem) => (
             <div
               key={checkItem.label}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-subtle px-4 py-3"
             >
               <div className="flex items-center gap-2.5">
                 {checkItem.passed ? (
                   <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-[#059669]"
+                    className="h-4 w-4 shrink-0 text-success"
                     aria-hidden="true"
                   />
                 ) : (
                   <AlertTriangle
-                    className="h-4 w-4 shrink-0 text-[#D97706]"
+                    className="h-4 w-4 shrink-0 text-warning"
                     aria-hidden="true"
                   />
                 )}
-                <span className="text-[13px] font-medium text-[#0F172A]">
+                <span className="font-body text-body-sm font-medium text-on-surface">
                   {checkItem.label}
                 </span>
               </div>
@@ -214,15 +214,15 @@ export function Step6OrgReviewSync({
         </div>
 
         {validationIssues.length > 0 ? (
-          <div className="mt-5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-4">
-            <h3 className="text-[13px] font-semibold text-[#92400E]">
+          <div className="rounded-lg border border-warning/40 bg-warning-subtle p-4">
+            <h3 className="font-body text-body-sm font-semibold text-on-warning-subtle">
               Remaining Strict MDHHS Validation Items (
               {validationIssues.length})
             </h3>
-            <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-[12px] text-[#78350F]">
+            <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 font-body text-label-sm text-on-warning-subtle">
               {validationIssues.slice(0, 12).map((issueItem, issueIndex) => (
                 <li key={`${issueItem.path.join('.')}-${issueIndex}`}>
-                  <span className="font-mono text-[11px] text-[#B45309]">
+                  <span className="mono-id text-label-sm">
                     {issueItem.path.join('.')}
                   </span>
                   : {issueItem.message}
@@ -234,21 +234,21 @@ export function Step6OrgReviewSync({
       </div>
 
       {/* Click-to-edit Step Summaries */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <h3 className="mb-4 text-[16px] font-semibold text-[#0F172A]">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-3">
+        <h3 className="font-headline text-headline-md text-on-surface">
           Click-to-Edit Section Summaries
         </h3>
-        <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0]">
+        <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
           {stepSummaryCards.map((cardItem) => (
             <div
               key={cardItem.stepNumber}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#F8FAFC]"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-surface-subtle/60"
             >
               <div>
-                <p className="text-[13px] font-semibold text-[#0F172A]">
+                <p className="font-body text-body-sm font-semibold text-on-surface">
                   {cardItem.title}
                 </p>
-                <p className="text-[12px] text-[#64748B]">{cardItem.summary}</p>
+                <p className="font-body text-label-sm text-on-surface-muted">{cardItem.summary}</p>
               </div>
               <Button
                 type="button"
@@ -263,7 +263,7 @@ export function Step6OrgReviewSync({
       </div>
 
       {/* Bottom Action Card */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface p-4 xl:p-5">
         <Button
           type="button"
           variant={BUTTON_VARIANT.SECONDARY}

@@ -17,6 +17,7 @@ import {
   type AttachedPdfFile,
 } from './pdfDocumentUtils';
 import { StatusBadge } from './StatusBadge';
+import { CustomDatePicker } from './CustomDatePicker';
 
 export interface PdfDropzoneProps {
   label: string;
@@ -246,19 +247,14 @@ export function PdfDropzone({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm pt-xs">
         <div className="flex flex-col gap-xs">
-          <label
-            htmlFor={expirationInputId}
-            className="font-label text-label-sm text-on-surface-muted"
-          >
-            Expiration Date {required && <span className="text-error">*</span>}
-          </label>
-          <input
+          <CustomDatePicker
             id={expirationInputId}
-            type="date"
+            compact
+            label="Expiration Date"
+            required={required}
             disabled={disabled}
             value={expirationDate}
-            onChange={(event) => onExpirationDateChange(event.target.value)}
-            className="h-[36px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:cursor-not-allowed"
+            onChange={(nextIso) => onExpirationDateChange(nextIso)}
           />
         </div>
 

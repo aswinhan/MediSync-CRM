@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   FormSelect,
   StatusBadge,
@@ -117,7 +118,7 @@ function InlinePsvPdfControl({
 
       {attachedFile ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF4FF] px-2.5 py-1 text-[12px] font-medium text-[#155EEF]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-subtle px-2.5 py-1 font-label text-label-sm text-on-primary-subtle">
             <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[180px] truncate">
               {attachedFile.fileName}
@@ -126,7 +127,7 @@ function InlinePsvPdfControl({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex h-7 items-center gap-1 rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2 text-[12px] font-medium text-[#334155] hover:bg-[#F8FAFC]"
+            className="inline-flex h-7 items-center gap-1 rounded border border-border bg-surface px-2 font-label text-label-sm text-on-surface hover:bg-surface-subtle"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             <span>Replace</span>
@@ -136,7 +137,7 @@ function InlinePsvPdfControl({
               type="button"
               onClick={onRemove}
               aria-label={`Remove ${label} PDF`}
-              className="flex h-7 w-7 items-center justify-center rounded text-[#64748B] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+              className="flex h-7 w-7 items-center justify-center rounded text-on-surface-muted hover:bg-error-subtle hover:text-error"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -146,15 +147,15 @@ function InlinePsvPdfControl({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#0F172A] transition-colors hover:border-[#155EEF] hover:bg-[#F8FAFC]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 font-label text-label-md text-on-surface transition-colors hover:border-primary hover:bg-surface-subtle"
         >
-          <Upload className="h-3.5 w-3.5 text-[#155EEF]" aria-hidden="true" />
+          <Upload className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           <span>Upload PDF</span>
         </button>
       )}
 
       {uploadError ? (
-        <span className="text-[12px] text-[#DC2626]">{uploadError}</span>
+        <span className="font-body text-label-sm text-error">{uploadError}</span>
       ) : null}
     </div>
   );
@@ -208,13 +209,13 @@ export function Step5OrgPsv() {
   ].filter((slot) => Boolean(slot?.checked && slot?.pdfDocument)).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Disabled Formula Telemetry Strip */}
-      <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-5">
+      <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4 xl:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
-            <span className="text-[12px] font-semibold uppercase tracking-wide text-[#475569]">
+            <Lock className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+            <span className="font-label text-label-md uppercase tracking-wide text-on-surface-muted">
               Salesforce Calculated PSV Formula Telemetry (Read-Only)
             </span>
           </div>
@@ -228,48 +229,48 @@ export function Step5OrgPsv() {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            <p className="text-[11px] font-medium text-[#64748B]">PSV ID</p>
-            <p className="mt-0.5 font-mono text-[13px] font-semibold text-[#0F172A]">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="rounded-lg border border-border-subtle bg-surface p-3">
+            <p className="font-label text-label-sm text-on-surface-muted">PSV ID</p>
+            <p className="mt-0.5 mono-id text-body-sm font-semibold text-on-surface">
               {psvId || 'PSV-ORG-NEW'}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            <p className="text-[11px] font-medium text-[#64748B]">PSV Type</p>
-            <p className="mt-0.5 text-[13px] font-semibold text-[#0F172A]">
+          <div className="rounded-lg border border-border-subtle bg-surface p-3">
+            <p className="font-label text-label-sm text-on-surface-muted">PSV Type</p>
+            <p className="mt-0.5 font-body text-body-sm font-semibold text-on-surface">
               {psvType || 'Cred'}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            <p className="text-[11px] font-medium text-[#64748B]">
+          <div className="rounded-lg border border-border-subtle bg-surface p-3">
+            <p className="font-label text-label-sm text-on-surface-muted">
               PSV Expiration
             </p>
-            <p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[#0F172A]">
+            <p className="mt-0.5 mono-id text-body-sm font-semibold tabular-nums text-on-surface">
               {psvExpirationDate || '—'}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            <p className="text-[11px] font-medium text-[#64748B]">
+          <div className="rounded-lg border border-border-subtle bg-surface p-3">
+            <p className="font-label text-label-sm text-on-surface-muted">
               180 Days Passed
             </p>
-            <p className="mt-0.5 text-[13px] font-semibold text-[#0F172A]">
+            <p className="mt-0.5 font-body text-body-sm font-semibold text-on-surface">
               {psv180DaysPassed ? 'Yes' : 'No'}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            <p className="text-[11px] font-medium text-[#64748B]">
+          <div className="rounded-lg border border-border-subtle bg-surface p-3">
+            <p className="font-label text-label-sm text-on-surface-muted">
               Subscription Deadline
             </p>
-            <p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[#0F172A]">
+            <p className="mt-0.5 mono-id text-body-sm font-semibold tabular-nums text-on-surface">
               {psvSubscriptionDeadline || '—'}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            <p className="text-[11px] font-medium text-[#64748B]">
+          <div className="rounded-lg border border-border-subtle bg-surface p-3">
+            <p className="font-label text-label-sm text-on-surface-muted">
               Days Remaining
             </p>
-            <p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[#0E7490]">
+            <p className="mt-0.5 mono-id text-body-sm font-semibold tabular-nums text-tertiary">
               {psvDaysUntilDeadline ?? 180}d
             </p>
           </div>
@@ -277,17 +278,17 @@ export function Step5OrgPsv() {
       </div>
 
       {/* Editable PSV Metadata */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 Organization Primary Source Verification (PSV)
               </h2>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="font-body text-body-sm text-on-surface-muted">
                 Verifier metadata, federal sanctions registry checks, and
                 institutional LARA verification.
               </p>
@@ -305,7 +306,7 @@ export function Step5OrgPsv() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
           <FormSelect
             label="PSV Status"
             required
@@ -323,16 +324,16 @@ export function Step5OrgPsv() {
             {...register('verifierAccreditingOrg')}
           />
 
-          <FormInput
+          <FormDatePicker
             label="PSV Creation Date"
-            type="date"
+            placeholder="YYYY-MM-DD"
             errorMessage={errors.psvCreationDate?.message}
             {...register('psvCreationDate')}
           />
 
-          <FormInput
+          <FormDatePicker
             label="PSV Completion Date"
-            type="date"
+            placeholder="YYYY-MM-DD"
             errorMessage={errors.psvCompletionDate?.message}
             {...register('psvCompletionDate')}
           />
@@ -357,20 +358,19 @@ export function Step5OrgPsv() {
           isVisible={verifierAccreditingOrg === 'Other'}
           tone={CONDITIONAL_PANEL_TONE.INFO}
           title="Other Accrediting Organization Details"
-          className="mt-4"
         >
           <div>
-            <label className="mb-1.5 block text-[12px] font-semibold text-[#475569]">
+            <label className="mb-1.5 block font-label text-label-lg text-on-surface">
               Specify Verifier Accrediting Organization *
             </label>
             <textarea
               rows={2}
               placeholder="Enter accrediting organization name and credentialing standard..."
-              className="w-full rounded-lg border border-[#93C5FD] bg-[#FFFFFF] p-2.5 text-[13px] text-[#0F172A] focus:border-[#155EEF] focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface-input p-2.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               {...register('otherAccreditingOrgDetails')}
             />
             {errors.otherAccreditingOrgDetails?.message ? (
-              <p className="mt-1 text-[12px] font-medium text-[#DC2626]">
+              <p className="mt-1 font-body text-label-sm font-medium text-error">
                 {errors.otherAccreditingOrgDetails.message}
               </p>
             ) : null}
@@ -379,9 +379,9 @@ export function Step5OrgPsv() {
       </div>
 
       {/* 3/3 Mandatory Sanctions Checks */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-4 flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-          <h3 className="text-[16px] font-semibold text-[#0F172A]">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+          <h3 className="font-headline text-headline-md text-on-surface">
             3/3 Mandatory Federal &amp; State Sanctions Checks
           </h3>
           <StatusBadge
@@ -402,23 +402,23 @@ export function Step5OrgPsv() {
             return (
               <div
                 key={sanctionItem.fieldPath}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 rounded-lg border border-border-subtle bg-surface-subtle p-4 sm:flex-row sm:items-center"
               >
                 <div className="space-y-1">
-                  <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-[#0F172A]">
+                  <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+                      className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                       {...register(`${sanctionItem.fieldPath}.checked`)}
                     />
                     {sanctionItem.label} *
                   </label>
-                  <p className="pl-6 text-[12px] text-[#64748B]">
+                  <p className="pl-6 font-body text-label-sm text-on-surface-muted">
                     {sanctionItem.description}
                   </p>
                   {slotError?.checked?.message ||
                   slotError?.pdfDocument?.message ? (
-                    <p className="pl-6 text-[12px] font-medium text-[#DC2626]">
+                    <p className="pl-6 font-body text-label-sm font-medium text-error">
                       {slotError?.checked?.message ??
                         slotError?.pdfDocument?.message}
                     </p>
@@ -449,15 +449,15 @@ export function Step5OrgPsv() {
       </div>
 
       {/* LARA License Dropdown + Optional Verification Checkboxes */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-4 flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
-          <CheckSquare className="h-5 w-5 text-[#0E7490]" aria-hidden="true" />
-          <h3 className="text-[16px] font-semibold text-[#0F172A]">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex items-center gap-2 border-b border-border-subtle pb-3">
+          <CheckSquare className="h-5 w-5 text-tertiary" aria-hidden="true" />
+          <h3 className="font-headline text-headline-md text-on-surface">
             LARA Verification &amp; Supplemental Review Items
           </h3>
         </div>
 
-        <div className="mb-5 flex flex-col justify-between gap-4 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-end">
+        <div className="flex flex-col justify-between gap-4 rounded-lg border border-border-subtle bg-surface-subtle p-4 sm:flex-row sm:items-end">
           <div className="flex-1">
             <FormSelect
               label="LARA License Type Verified (Optional)"
@@ -478,38 +478,38 @@ export function Step5OrgPsv() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-[13px] font-medium text-[#0F172A]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('proofOfAccreditationVerified')}
             />
             Proof of Accreditation Verified
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-[13px] font-medium text-[#0F172A]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('disciplinaryStatusChecked')}
             />
             Disciplinary Status Checked
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-[13px] font-medium text-[#0F172A]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('orgLiabilityClaimsVerified')}
             />
-            5-Year Organizational Liability Claims Verified
+            5-Year Org Liability Claims Verified
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-[13px] font-medium text-[#0F172A]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               {...register('onSiteQualityAssessmentCompleted')}
             />
             On-Site Quality Assessment Completed
@@ -523,7 +523,7 @@ export function Step5OrgPsv() {
         tone={CONDITIONAL_PANEL_TONE.INFO}
         title="MDHHS On-Site Quality Assessment Policy"
       >
-        <p className="text-[13px] text-[#334155]">
+        <p className="font-body text-body-sm text-on-surface">
           Organizations without current national accreditation (CARF, TJC, NCQA,
           COA) require a documented Region 4 PIHP On-Site Quality &amp;
           Environmental Safety Assessment within 90 days of provisional

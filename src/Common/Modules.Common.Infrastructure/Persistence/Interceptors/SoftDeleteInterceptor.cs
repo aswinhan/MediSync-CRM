@@ -1,0 +1,54 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Modules.Common.Application.Abstractions.Time;
+using Modules.Common.Domain.Abstractions;
+using Modules.Common.Infrastructure.Abstractions;
+
+namespace Modules.Common.Infrastructure.Persistence.Interceptors;
+
+public sealed class SoftDeleteInterceptor(
+    IDateTimeProvider dateTimeProvider,
+    ICurrentActorAccessor? currentActorAccessor = null) : SaveChangesInterceptor
+{
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        ApplySoftDelete(eventData.Context);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override InterceptionResult<int> SavingChanges(
+        DbContextEventData eventData,
+        InterceptionResult<int> result)
+    {
+        ApplySoftDelete(eventData.Context);
+        return base.SavingChanges(eventData, result);
+    }
+
+    private void ApplySoftDelete(DbContext? dbContext)
+    {
+        if (dbContext is null)
+        {
+            return;
+        }
+
+        var utcNow = dateTimeProvider.UtcNow;
+        var actorIdentifier = currentActorAccessor?.ActorIdentifier ?? "system";
+
+        foreach (var entityEntry in dbContext.ChangeTracker.Entries<ISoftDeletable>())
+        {
+            if (entityEntry.State != EntityState.Deleted)
+            {
+                continue;
+            }
+
+            entityEntry.State = EntityState.Modified;
+            entityEntry.Entity.MarkDeleted(
+                utcNow,
+                actorIdentifier,
+                entityEntry.Entity.DeletionReason);
+        }
+    }
+}

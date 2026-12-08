@@ -2,6 +2,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { Award, FileCheck2, ShieldAlert } from 'lucide-react';
 import {
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   FormSelect,
   PdfDropzone,
@@ -125,19 +126,19 @@ export function Step3AccreditationDocs() {
     Boolean(isAccredited) && accreditingBody === 'Other';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Accreditation Master Toggle Card */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF4FF] text-[#155EEF]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
               <Award className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+              <h2 className="font-headline text-headline-lg text-on-surface">
                 National Accreditation Details
               </h2>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="font-body text-body-sm text-on-surface-muted">
                 Master toggle is synchronized with Step 1 (&ldquo;Is the
                 organization accredited?&rdquo;).
               </p>
@@ -151,25 +152,25 @@ export function Step3AccreditationDocs() {
           />
         </div>
 
-        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 hover:border-[#CBD5E1]">
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-4 py-3 hover:border-border">
           <div>
-            <p className="text-[13px] font-semibold text-[#0F172A]">
+            <p className="font-body text-body-sm font-semibold text-on-surface">
               Organization holds active National / State Accreditation
             </p>
-            <p className="text-[12px] text-[#64748B]">
+            <p className="font-body text-label-sm text-on-surface-muted">
               Turn OFF to collapse accreditation fields if the organization is
               not accredited.
             </p>
           </div>
           <input
             type="checkbox"
-            className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+            className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
             {...register('isAccredited')}
           />
         </label>
 
         {!isAccredited ? (
-          <div className="mt-4 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-[13px] text-[#64748B]">
+          <div className="rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-3 font-body text-body-sm text-on-surface-muted">
             Accreditation fields are hidden because the organization is marked as
             non-accredited.
           </div>
@@ -178,10 +179,9 @@ export function Step3AccreditationDocs() {
             isVisible
             tone={CONDITIONAL_PANEL_TONE.INFO}
             title="Accreditation Survey & Certificate Dates"
-            className="mt-4"
           >
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4">
                 <FormSelect
                   label="Accrediting Body"
                   required
@@ -191,26 +191,26 @@ export function Step3AccreditationDocs() {
                   {...register('accreditingBody')}
                 />
 
-                <FormInput
+                <FormDatePicker
                   label="Last On-Site Survey Date"
-                  type="date"
                   required
+                  placeholder="YYYY-MM-DD"
                   errorMessage={errors.lastSurveyDate?.message}
                   {...register('lastSurveyDate')}
                 />
 
-                <FormInput
+                <FormDatePicker
                   label="Accreditation Start Date"
-                  type="date"
                   required
+                  placeholder="YYYY-MM-DD"
                   errorMessage={errors.accreditationStartDate?.message}
                   {...register('accreditationStartDate')}
                 />
 
-                <FormInput
+                <FormDatePicker
                   label="Accreditation End Date"
-                  type="date"
                   required
+                  placeholder="YYYY-MM-DD"
                   errorMessage={errors.accreditationEndDate?.message}
                   {...register('accreditationEndDate')}
                 />
@@ -230,11 +230,11 @@ export function Step3AccreditationDocs() {
                 />
               </ConditionalPanel>
 
-              <div className="border-t border-[#BFDBFE] pt-4">
-                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-[#0F172A]">
+              <div className="border-t border-border-subtle pt-4">
+                <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                     {...register('proofOfAccreditationAttached')}
                   />
                   Proof of Accreditation Certificate Attached
@@ -290,16 +290,16 @@ export function Step3AccreditationDocs() {
       </div>
 
       {/* 6 Structured Organization Document Cards */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xs">
-        <div className="mb-5 flex items-start gap-3 border-b border-[#E2E8F0] pb-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#ECFEFF] text-[#0E7490]">
+      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <div className="flex items-start gap-3 border-b border-border-subtle pb-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
             <FileCheck2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-[18px] font-semibold text-[#0F172A]">
+            <h2 className="font-headline text-headline-lg text-on-surface">
               Required Organization Compliance &amp; Liability Documents
             </h2>
-            <p className="text-[13px] text-[#64748B]">
+            <p className="font-body text-body-sm text-on-surface-muted">
               Upload valid PDF packets and expiration dates for all mandatory
               documents. Cyber Liability applies conditionally to telehealth or
               electronic EHR providers.
@@ -307,7 +307,7 @@ export function Step3AccreditationDocs() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {CORE_ORG_DOCUMENT_CARDS.map((cardSpec) => {
             const slotValue = documentSlotValues[cardSpec.slotKey];
             const slotError = errors[cardSpec.slotKey];
@@ -318,7 +318,7 @@ export function Step3AccreditationDocs() {
             return (
               <div
                 key={cardSpec.slotKey}
-                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                className="rounded-lg border border-border-subtle bg-surface-subtle p-4"
               >
                 <PdfDropzone
                   label={cardSpec.title}
@@ -362,28 +362,28 @@ export function Step3AccreditationDocs() {
           })}
 
           {/* Conditional 6th Card: Cyber Liability */}
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <ShieldAlert
-                  className="mt-0.5 h-5 w-5 text-[#0E7490]"
+                  className="mt-0.5 h-5 w-5 text-tertiary"
                   aria-hidden="true"
                 />
                 <div>
-                  <h3 className="text-[14px] font-semibold text-[#0F172A]">
+                  <h3 className="font-body text-body-md font-semibold text-on-surface">
                     6. Cyber Liability / HIPAA Breach Insurance (Conditional)
                   </h3>
-                  <p className="text-[12px] text-[#64748B]">
+                  <p className="font-body text-label-sm text-on-surface-muted">
                     Toggle applicable if the organization stores electronic PHI
                     or bills Region 4 via telehealth/clearinghouse.
                   </p>
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-semibold text-[#0F172A]">
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-md text-on-surface">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-[#CBD5E1] text-[#155EEF] focus:ring-[#155EEF]"
+                  className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                   {...register('cyberLiabilityApplicable')}
                 />
                 Applicable to Organization

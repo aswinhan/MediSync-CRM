@@ -1,0 +1,656 @@
+using System.Text.Json;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Modules.ActivityAudit.PublicApi.Abstractions;
+using Modules.ActivityAudit.PublicApi.Contracts;
+using Modules.Common.Application.Abstractions.Time;
+using Modules.Common.Domain.Primitives;
+using Modules.Documents.PublicApi.Abstractions;
+using Modules.Documents.PublicApi.Contracts;
+using Modules.Organization.Domain.Entities;
+using Modules.Organization.Domain.Enums;
+using Modules.Organization.Domain.ValueObjects;
+using Modules.Organization.Features.Abstractions;
+using Modules.Organization.Infrastructure.Persistence;
+using Modules.Organization.Infrastructure.Security;
+using Modules.Organization.PublicApi.Abstractions;
+using Modules.Organization.PublicApi.Contracts;
+
+namespace Modules.Organization.Infrastructure.Services;
+
+public sealed class OrganizationWorkflowAndApiService(
+    OrganizationDbContext dbContext,
+    OrganizationTaxIdProtector taxIdProtector,
+    IAuditModuleApi auditModuleApi,
+    IDocumentsModuleApi documentsModuleApi,
+    IDateTimeProvider dateTimeProvider,
+    IValidator<PatchOrganizationDraftRequest> draftValidator,
+    IValidator<OrganizationDocumentDto> completeValidator)
+    : IOrganizationModuleApi, IOrganizationWorkflowService, IOrganizationReadService
+{
+    public Task<Result<OrganizationModuleStatusResponse>> GetStatusAsync(
+        CancellationToken cancellationToken) =>
+        ReadModuleStatusAsync(cancellationToken);
+
+    public Task<Result<OrganizationModuleStatusResponse>> ReadModuleStatusAsync(
+        CancellationToken cancellationToken)
+    {
+        var response = new OrganizationModuleStatusResponse(
+            "Organization",
+            OrganizationDbContext.SchemaName,
+            true,
+            dateTimeProvider.UtcNow);
+
+        return Task.FromResult(Result.Success(response));
+    }
+
+    public async Task<Result<PagedOrganizationsResponse>> QueryPagedAsync(
+        OrganizationQueryParameters query,
+        CancellationToken cancellationToken)
+    {
+        var normalizedPage = Math.Max(1, query.Page);
+        var normalizedPageSize = Math.Clamp(query.PageSize, 1, 200);
+
+        IQueryable<OrganizationProfileEntity> queryable = dbContext.OrganizationProfiles.AsNoTracking();
+
+        if (query.ProfileStatus.HasValue)
+        {
+            var status = (OrganizationProfileStatus)query.ProfileStatus.Value;
+            queryable = queryable.Where(profile => profile.ProfileStatus == status);
+        }
+
+        if (query.PsvStatus.HasValue)
+        {
+            var psvStatus = (OrganizationPsvStatus)query.PsvStatus.Value;
+            queryable = queryable.Where(profile => profile.PsvStatus == psvStatus);
+        }
+
+        if (query.SyncStatus.HasValue)
+        {
+            var syncStatus = (OrganizationSyncStatus)query.SyncStatus.Value;
+            queryable = queryable.Where(profile => profile.SyncStatus == syncStatus);
+        }
+
+        if (query.ExpiryWindowDays.HasValue)
+        {
+            var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
+            var threshold = today.AddDays(Math.Clamp(query.ExpiryWindowDays.Value, 1, 365));
+            queryable = queryable.Where(profile =>
+                profile.NearestDocumentExpiryUtc != null &&
+                profile.NearestDocumentExpiryUtc <= threshold);
+        }
+
+        var candidateEntities = await queryable.ToListAsync(cancellationToken);
+
+        IEnumerable<OrganizationProfileEntity> filtered = candidateEntities;
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var rawSearch = query.Search.Trim();
+            var normalizedDigits = OrganizationTaxIdProtector.ExtractDigits(rawSearch);
+            var candidateTaxHash = normalizedDigits.Length == 9
+                ? taxIdProtector.ComputeDeterministicHash(normalizedDigits)
+                : string.Empty;
+
+            filtered = filtered.Where(profile =>
+                profile.LegalOrganizationName.Contains(rawSearch, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(profile.OrganizationNpi) &&
+                    profile.OrganizationNpi.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(profile.SalesforceProfileId) &&
+                    profile.SalesforceProfileId.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
+                profile.PrimaryContactName.Contains(rawSearch, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(candidateTaxHash) &&
+                    string.Equals(profile.TaxIdHash, candidateTaxHash, StringComparison.OrdinalIgnoreCase)) ||
+                profile.ProfileDocument.ServiceLocations.Any(location =>
+                    (!string.IsNullOrWhiteSpace(location.AccountSiteLabel) &&
+                        location.AccountSiteLabel.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(location.FacilityLicenseNumber) &&
+                        location.FacilityLicenseNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase))));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.AccreditationBody))
+        {
+            var bodyFilter = query.AccreditationBody.Trim();
+            filtered = filtered.Where(profile =>
+                string.Equals(profile.AccreditingBodySummary, bodyFilter, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(
+                    profile.ProfileDocument.AccreditationInfo.AccreditingBody,
+                    bodyFilter,
+                    StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (query.LicensedFacilityOnly == true)
+        {
+            filtered = filtered.Where(profile =>
+                profile.ProfileDocument.ServiceLocations.Any(location => location.LicensedFacility));
+        }
+
+        var isDescending = string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        filtered = (query.SortBy?.ToLowerInvariant()) switch
+        {
+            "legalorganizationname" => isDescending
+                ? filtered.OrderByDescending(profile => profile.LegalOrganizationName)
+                : filtered.OrderBy(profile => profile.LegalOrganizationName),
+            "servicelocationcount" => isDescending
+                ? filtered.OrderByDescending(profile => profile.ServiceLocationCount)
+                : filtered.OrderBy(profile => profile.ServiceLocationCount),
+            "directservicecount" => isDescending
+                ? filtered.OrderByDescending(profile => profile.DirectServiceCount)
+                : filtered.OrderBy(profile => profile.DirectServiceCount),
+            "completionpercentage" => isDescending
+                ? filtered.OrderByDescending(profile => profile.CompletionPercentage)
+                : filtered.OrderBy(profile => profile.CompletionPercentage),
+            "nearestdocumentexpiryutc" => isDescending
+                ? filtered.OrderByDescending(profile => profile.NearestDocumentExpiryUtc)
+                : filtered.OrderBy(profile => profile.NearestDocumentExpiryUtc),
+            _ => isDescending
+                ? filtered.OrderByDescending(profile => profile.UpdatedAtUtc ?? profile.CreatedAtUtc)
+                : filtered.OrderBy(profile => profile.UpdatedAtUtc ?? profile.CreatedAtUtc),
+        };
+
+        var materialised = filtered.ToList();
+        var totalCount = materialised.Count;
+        var pageItems = materialised
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(profile => profile.ToSummaryDto())
+            .ToArray();
+
+        return Result.Success(new PagedOrganizationsResponse(
+            pageItems,
+            normalizedPage,
+            normalizedPageSize,
+            totalCount));
+    }
+
+    public async Task<Result<OrganizationDetailDto>> GetByIdAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found.");
+        }
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<OrganizationDetailDto>> CreateDraftAsync(
+        CreateOrganizationDraftRequest request,
+        OrganizationActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var domainDocument = request.ProfileDocument.ToDomainDocument();
+        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
+            request.ProfileDocument.OrganizationDetails.TaxIdRaw);
+
+        var entity = OrganizationProfileEntity.CreateDraft(
+            Guid.NewGuid(),
+            domainDocument,
+            encryptedTaxId,
+            last4,
+            taxIdHash);
+
+        dbContext.OrganizationProfiles.Add(entity);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Created,
+                "Organization",
+                entity.Id,
+                entity.LegalOrganizationName,
+                "Created Organization CVO draft",
+                CurrentSnapshotJson: JsonSerializer.Serialize(entity.ProfileDocument)),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<OrganizationDetailDto>> PatchDraftAsync(
+        Guid organizationId,
+        PatchOrganizationDraftRequest request,
+        string? ifMatchRowVersion,
+        int activeStepNumber,
+        bool isWizardExit,
+        OrganizationActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await draftValidator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            var validationErrors = validationResult.Errors
+                .Select(failure => Error.Validation(failure.PropertyName, failure.ErrorMessage))
+                .ToArray();
+
+            return Error.Validation(
+                "Organization.DraftValidationFailed",
+                "Draft payload violated schema or length constraints.",
+                validationErrors);
+        }
+
+        var entity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found.");
+        }
+
+        if (HasConcurrencyConflict(entity.RowVersion, ifMatchRowVersion))
+        {
+            return Error.Conflict(
+                "Organization.ConcurrencyConflict",
+                "The organization profile was modified by another user. Refresh before saving.");
+        }
+
+        var previousJson = JsonSerializer.Serialize(entity.ProfileDocument);
+        var updatedDomainDocument = request.ProfileDocument.ToDomainDocument();
+
+        string? encryptedTaxId = null;
+        string? last4 = null;
+        string? taxIdHash = null;
+        if (!string.IsNullOrWhiteSpace(request.ProfileDocument.OrganizationDetails.TaxIdRaw) &&
+            !request.ProfileDocument.OrganizationDetails.TaxIdRaw.Contains('*', StringComparison.Ordinal))
+        {
+            (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
+                request.ProfileDocument.OrganizationDetails.TaxIdRaw);
+        }
+
+        entity.ApplyDraftPatch(updatedDomainDocument, encryptedTaxId, last4, taxIdHash);
+
+        var nearestDocumentExpiry = await documentsModuleApi.GetNearestExpirationDateAsync(
+            CredentialingEntityType.Organization,
+            entity.Id,
+            cancellationToken);
+
+        if (nearestDocumentExpiry.IsSuccess && nearestDocumentExpiry.Value.HasValue)
+        {
+            var currentNearest = entity.NearestDocumentExpiryUtc;
+            var mergedNearest = !currentNearest.HasValue || nearestDocumentExpiry.Value.Value < currentNearest.Value
+                ? nearestDocumentExpiry.Value
+                : currentNearest;
+            entity.SetNearestDocumentExpiry(mergedNearest);
+        }
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Error.Conflict(
+                "Organization.ConcurrencyConflict",
+                "The organization profile was updated concurrently.");
+        }
+
+        var currentJson = JsonSerializer.Serialize(entity.ProfileDocument);
+
+        await auditModuleApi.RecordCoalescedDraftCheckpointAsync(
+            new RecordDraftCheckpointRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                "Organization",
+                entity.Id,
+                entity.LegalOrganizationName,
+                activeStepNumber,
+                isWizardExit,
+                previousJson,
+                currentJson),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<OrganizationDetailDto>> PatchPsvAsync(
+        Guid organizationId,
+        PatchOrganizationPsvRequest request,
+        string? ifMatchRowVersion,
+        OrganizationActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found.");
+        }
+
+        if (entity.SyncStatus == OrganizationSyncStatus.EditLockedInCrm)
+        {
+            return Error.Locked(
+                "Organization.EditLockedInCrm",
+                "PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.");
+        }
+
+        if (HasConcurrencyConflict(entity.RowVersion, ifMatchRowVersion))
+        {
+            return Error.Conflict(
+                "Organization.ConcurrencyConflict",
+                "The organization profile was modified by another user.");
+        }
+
+        var previousJson = JsonSerializer.Serialize(entity.ProfileDocument.OrganizationPsvDetails);
+        var updatedPsv = request.OrganizationPsvDetails.ToDomainPsvDetails();
+        entity.ApplyPsvUpdate(updatedPsv);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var currentJson = JsonSerializer.Serialize(entity.ProfileDocument.OrganizationPsvDetails);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Updated,
+                "Organization",
+                entity.Id,
+                entity.LegalOrganizationName,
+                $"Updated Step 5 Organization PSV verification ({entity.PsvStatus})",
+                previousJson,
+                currentJson),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<OrganizationDetailDto>> CompleteAsync(
+        Guid organizationId,
+        OrganizationActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found.");
+        }
+
+        var decryptedTaxId = taxIdProtector.Unprotect(entity.TaxIdEncrypted);
+        var documentForValidation = entity.ProfileDocument.ToContractDto(decryptedTaxId);
+
+        var strictValidationResult = await completeValidator.ValidateAsync(
+            documentForValidation,
+            cancellationToken);
+
+        if (!strictValidationResult.IsValid)
+        {
+            var errors = strictValidationResult.Errors
+                .Select(failure => Error.Validation(failure.PropertyName, failure.ErrorMessage))
+                .ToArray();
+
+            return Error.Validation(
+                "Organization.CompleteValidationFailed",
+                "Organization profile did not pass strict MDHHS credentialing rules.",
+                errors);
+        }
+
+        var previousStatus = entity.ProfileStatus;
+        entity.MarkCompleted();
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.StatusChanged,
+                "Organization",
+                entity.Id,
+                entity.LegalOrganizationName,
+                "Marked Organization profile Completed and ready for Salesforce sync",
+                ExplicitDiffs:
+                [
+                    new AuditFieldDiffDto(
+                        "profileStatus",
+                        "Profile Status",
+                        previousStatus.ToString(),
+                        entity.ProfileStatus.ToString()),
+                ]),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result<OrganizationDetailDto>> AmendAsync(
+        Guid organizationId,
+        OrganizationActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found.");
+        }
+
+        var previousStatus = entity.ProfileStatus;
+        var frozenSnapshot = JsonSerializer.Deserialize<OrganizationProfileDocument>(
+            JsonSerializer.Serialize(entity.ProfileDocument)) ?? new OrganizationProfileDocument();
+
+        entity.BeginAmendment(frozenSnapshot);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.StatusChanged,
+                "Organization",
+                entity.Id,
+                entity.LegalOrganizationName,
+                "Initiated post-publish Organization amendment draft",
+                ExplicitDiffs:
+                [
+                    new AuditFieldDiffDto(
+                        "profileStatus",
+                        "Profile Status",
+                        previousStatus.ToString(),
+                        entity.ProfileStatus.ToString()),
+                ]),
+            cancellationToken);
+
+        return Result.Success(entity.ToDetailDto());
+    }
+
+    public async Task<Result> SoftDeleteAsync(
+        Guid organizationId,
+        DeleteOrganizationRequest request,
+        OrganizationActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Result.Failure(Error.Validation(
+                "Organization.DeleteReasonRequired",
+                "A mandatory administrative deletion reason is required."));
+        }
+
+        var entity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Failure(Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found."));
+        }
+
+        entity.MarkDeleted(dateTimeProvider.UtcNow, actorContext.ActorEmail, request.Reason.Trim());
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.SoftDeleted,
+                "Organization",
+                entity.Id,
+                entity.LegalOrganizationName,
+                request.Reason.Trim()),
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result<OrganizationSnapshotForSyncDto>> GetCanonicalSnapshotAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found.");
+        }
+
+        var decryptedTaxId = taxIdProtector.Unprotect(entity.TaxIdEncrypted);
+
+        return Result.Success(new OrganizationSnapshotForSyncDto(
+            entity.Id,
+            entity.SalesforceProfileId,
+            entity.LegalOrganizationName,
+            decryptedTaxId,
+            entity.TaxIdLast4,
+            entity.OrganizationNpi,
+            (OrganizationProfileStatusCode)entity.ProfileStatus,
+            (OrganizationPsvStatusCode)entity.PsvStatus,
+            (OrganizationSyncStatusCode)entity.SyncStatus,
+            entity.ProfileDocument.ToContractDto(decryptedTaxId),
+            entity.LastPublishedSnapshot?.ToContractDto(decryptedTaxId)));
+    }
+
+    public async Task<Result> UpdateSyncOutcomeAsync(
+        Guid organizationId,
+        ApplyOrganizationSyncResultRequest request,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Failure(Error.NotFound(
+                "Organization.NotFound",
+                $"Organization '{organizationId}' was not found."));
+        }
+
+        OrganizationProfileDocument? snapshot = null;
+        if (request.CapturePublishedSnapshot)
+        {
+            snapshot = JsonSerializer.Deserialize<OrganizationProfileDocument>(
+                JsonSerializer.Serialize(entity.ProfileDocument));
+        }
+
+        entity.ApplySyncOutcome(
+            (OrganizationSyncStatus)request.SyncStatus,
+            request.SalesforceProfileId,
+            snapshot);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result<OrganizationDetailDto>> ApplySalesforcePullAsync(
+        ApplyOrganizationPullRequest request,
+        CancellationToken cancellationToken)
+    {
+        var trimmedSfId = request.SalesforceProfileId.Trim();
+        var existingEntity = await dbContext.OrganizationProfiles
+            .SingleOrDefaultAsync(
+                profile => profile.SalesforceProfileId == trimmedSfId,
+                cancellationToken);
+
+        var domainDoc = request.PulledDocument.ToDomainDocument();
+        domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
+        domainDoc.OrganizationDetails.SalesforceProfileId = trimmedSfId;
+
+        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
+            request.PulledDocument.OrganizationDetails.TaxIdRaw);
+
+        if (existingEntity is null)
+        {
+            var createdEntity = OrganizationProfileEntity.CreateDraft(
+                Guid.NewGuid(),
+                domainDoc,
+                encryptedTaxId,
+                last4,
+                taxIdHash);
+
+            createdEntity.ApplySyncOutcome(OrganizationSyncStatus.Synced, trimmedSfId, domainDoc);
+            dbContext.OrganizationProfiles.Add(createdEntity);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Result.Success(createdEntity.ToDetailDto());
+        }
+
+        existingEntity.ApplyDraftPatch(domainDoc, encryptedTaxId, last4, taxIdHash);
+        existingEntity.ApplySyncOutcome(OrganizationSyncStatus.Synced, trimmedSfId, domainDoc);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(existingEntity.ToDetailDto());
+    }
+
+    private static bool HasConcurrencyConflict(byte[] entityRowVersion, string? ifMatchHeader)
+    {
+        if (entityRowVersion.Length == 0 || string.IsNullOrWhiteSpace(ifMatchHeader))
+        {
+            return false;
+        }
+
+        var normalizedHeader = ifMatchHeader.Trim();
+        if (normalizedHeader.StartsWith("W/", StringComparison.OrdinalIgnoreCase))
+        {
+            normalizedHeader = normalizedHeader[2..].Trim();
+        }
+
+        normalizedHeader = normalizedHeader.Trim('"');
+        var currentRowVersionBase64 = Convert.ToBase64String(entityRowVersion);
+
+        return !string.Equals(normalizedHeader, currentRowVersionBase64, StringComparison.Ordinal);
+    }
+}

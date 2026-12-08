@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Modules.Submissions.Domain\Modules.Submissions.Domain.csproj" />
+    <ProjectReference Include="..\Modules.Submissions.PublicApi\Modules.Submissions.PublicApi.csproj" />
+    <ProjectReference Include="..\Modules.Submissions.Features\Modules.Submissions.Features.csproj" />
+    <ProjectReference Include="..\..\..\Common\Modules.Common.Infrastructure\Modules.Common.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+
+  </ItemGroup>
+</Project>

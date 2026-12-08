@@ -404,14 +404,14 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
           addRequiredIssue(
             context,
             ['trainingRecords', itemIndex, 'hospitalName'],
-            'Hospital Name is required.',
+            'Training Facility Name is required.',
           );
         }
         if (!trainingItem.hospitalAddress.trim()) {
           addRequiredIssue(
             context,
             ['trainingRecords', itemIndex, 'hospitalAddress'],
-            'Hospital Address is required.',
+            'Training Facility Address is required.',
           );
         }
         if (!trainingItem.startDate.trim()) {
@@ -437,14 +437,14 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
           addRequiredIssue(
             context,
             ['hospitalAffiliations', itemIndex, 'hospitalName'],
-            'Hospital Affiliation Name is required.',
+            'Facility Affiliation Name is required.',
           );
         }
         if (!affiliationItem.hospitalAddress.trim()) {
           addRequiredIssue(
             context,
             ['hospitalAffiliations', itemIndex, 'hospitalAddress'],
-            'Hospital Affiliation Address is required.',
+            'Facility Affiliation Address is required.',
           );
         }
         if (!affiliationItem.membershipCategory.trim()) {
@@ -548,7 +548,7 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
       addRequiredIssue(
         context,
         ['specialties'],
-        'Select at least one clinical specialty.',
+        'Select at least one behavioral health specialty.',
       );
     }
     if (values.specialties.includes('Other') && !values.otherSpecialty.trim()) {
@@ -896,7 +896,7 @@ export function createDefaultPractitionerValues(
       hasHospitalAffiliations: true,
       hospitalAffiliations: [
         {
-          hospitalName: 'Detroit Receiving Hospital',
+          hospitalName: 'Detroit Receiving Medical Center',
           hospitalAddress: '4201 St Antoine St, Detroit, MI 48201',
           membershipCategory: 'Consulting Staff',
           isCurrent: false,
@@ -904,7 +904,7 @@ export function createDefaultPractitionerValues(
           endDate: '2019-08-31',
         },
         {
-          hospitalName: 'Ascension St. John Hospital',
+          hospitalName: 'Ascension St. John Medical Center',
           hospitalAddress: '22101 Moross Rd, Detroit, MI 48236',
           membershipCategory: 'Active Attending',
           isCurrent: true,

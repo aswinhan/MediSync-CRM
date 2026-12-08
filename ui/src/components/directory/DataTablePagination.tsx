@@ -1,3 +1,5 @@
+import { CustomSelect } from '../ui/CustomSelect';
+
 export interface DataTablePaginationProps {
   pageIndex: number;
   pageSize: number;
@@ -7,7 +9,12 @@ export interface DataTablePaginationProps {
   onPageSizeChange: (nextPageSize: number) => void;
 }
 
-const PAGE_SIZE_OPTIONS: readonly number[] = [10, 25, 50, 100];
+const PAGE_SIZE_OPTIONS = [
+  { value: '10', label: '10' },
+  { value: '25', label: '25' },
+  { value: '50', label: '50' },
+  { value: '100', label: '100' },
+] as const;
 
 export function DataTablePagination({
   pageIndex,
@@ -33,21 +40,19 @@ export function DataTablePagination({
           Showing {startRow}–{endRow} of {totalFilteredCount}
         </span>
 
-        <label className="flex items-center gap-xs text-body-sm text-on-surface-muted">
+        <div className="flex items-center gap-xs text-body-sm text-on-surface-muted">
           <span>Rows per page:</span>
-          <select
-            aria-label="Rows per page"
-            value={pageSize}
-            onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="h-[32px] px-sm rounded-md border border-border bg-surface text-body-sm text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            {PAGE_SIZE_OPTIONS.map((optionSize) => (
-              <option key={optionSize} value={optionSize}>
-                {optionSize}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div className="w-[82px]">
+            <CustomSelect
+              compact
+              searchable={false}
+              ariaLabel="Rows per page"
+              options={PAGE_SIZE_OPTIONS}
+              value={String(pageSize)}
+              onChange={(nextValue) => onPageSizeChange(Number(nextValue))}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="flex items-center gap-xs">
@@ -55,7 +60,7 @@ export function DataTablePagination({
           type="button"
           disabled={pageIndex <= 0}
           onClick={() => onPageIndexChange(pageIndex - 1)}
-          className="h-[32px] px-sm rounded-md border border-border bg-surface hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
+          className="h-[32px] px-sm rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
         >
           Prev
         </button>
@@ -70,8 +75,8 @@ export function DataTablePagination({
               onClick={() => onPageIndexChange(pageNumber)}
               className={
                 isCurrent
-                  ? 'w-[32px] h-[32px] rounded-md bg-primary-subtle text-on-primary-subtle font-label text-label-md tabular-nums'
-                  : 'w-[32px] h-[32px] rounded-md border border-border-subtle bg-surface hover:bg-surface-subtle text-on-surface font-label text-label-md tabular-nums'
+                  ? 'w-[32px] h-[32px] rounded-md bg-primary text-on-primary font-label text-label-md tabular-nums'
+                  : 'w-[32px] h-[32px] rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md tabular-nums'
               }
             >
               {pageNumber + 1}
@@ -81,9 +86,9 @@ export function DataTablePagination({
 
         <button
           type="button"
-          disabled={pageIndex >= safePageCount - 1}
+          disabled={pageIndex + 1 >= safePageCount}
           onClick={() => onPageIndexChange(pageIndex + 1)}
-          className="h-[32px] px-sm rounded-md border border-border bg-surface hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
+          className="h-[32px] px-sm rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
         >
           Next
         </button>

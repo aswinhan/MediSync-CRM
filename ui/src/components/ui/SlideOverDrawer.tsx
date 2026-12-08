@@ -9,6 +9,7 @@ export interface SlideOverDrawerProps {
   children: ReactNode;
   footer?: ReactNode;
   closeLabel?: string;
+  widthClassName?: string;
 }
 
 export function SlideOverDrawer({
@@ -19,6 +20,7 @@ export function SlideOverDrawer({
   children,
   footer,
   closeLabel = 'Close drawer',
+  widthClassName = 'w-[480px]',
 }: SlideOverDrawerProps) {
   useEffect(() => {
     if (!isOpen) {
@@ -53,7 +55,7 @@ export function SlideOverDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative z-10 h-full w-[480px] max-w-full bg-surface border-l border-border-subtle shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col"
+        className={`relative z-10 h-full ${widthClassName} max-w-full bg-surface border-l border-border-subtle shadow-[var(--shadow-overlay)] flex flex-col`}
       >
         <header className="p-lg border-b border-border-subtle flex items-center justify-between gap-sm shrink-0">
           <div className="flex items-center gap-sm min-w-0">

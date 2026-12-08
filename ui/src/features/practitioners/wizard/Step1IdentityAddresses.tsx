@@ -4,6 +4,7 @@ import { AlertTriangle, CloudDownload } from 'lucide-react';
 import {
   Button,
   ConditionalPanel,
+  FormDatePicker,
   FormInput,
   FormSelect,
 } from '../../../components/ui';
@@ -54,10 +55,10 @@ export function Step1IdentityAddresses({
   }, [isSameAsOffice, officeAddress, setValue]);
 
   return (
-    <div className="flex flex-col gap-lg">
+    <div className="space-y-4">
       {/* Card 1: Submission & Practitioner Identity */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
             Submission &amp; Practitioner Identity
           </h2>
@@ -67,12 +68,11 @@ export function Step1IdentityAddresses({
           </p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
-          <FormInput
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+          <FormDatePicker
             label="Submission Date"
-            type="date"
             required
-            isTabular
+            placeholder="YYYY-MM-DD"
             errorMessage={errors.submissionDate?.message}
             {...register('submissionDate')}
           />
@@ -82,6 +82,7 @@ export function Step1IdentityAddresses({
             placeholder="a20BZ..."
             isMonospace
             helperText="Optional: pre-fill from MDHHS if provided by PIHP."
+            containerClassName="lg:col-span-2"
             errorMessage={errors.salesforceProfileId?.message}
             rightAdornment={
               <Button
@@ -98,6 +99,14 @@ export function Step1IdentityAddresses({
               </Button>
             }
             {...register('salesforceProfileId')}
+          />
+
+          <FormDatePicker
+            label="Date of Birth"
+            required
+            placeholder="YYYY-MM-DD"
+            errorMessage={errors.dateOfBirth?.message}
+            {...register('dateOfBirth')}
           />
 
           <FormInput
@@ -140,15 +149,6 @@ export function Step1IdentityAddresses({
           />
 
           <FormInput
-            label="Date of Birth"
-            type="date"
-            required
-            isTabular
-            errorMessage={errors.dateOfBirth?.message}
-            {...register('dateOfBirth')}
-          />
-
-          <FormInput
             label="Tax ID #"
             required
             inputMode="numeric"
@@ -161,7 +161,7 @@ export function Step1IdentityAddresses({
             {...register('taxId')}
           />
 
-          <div className="md:col-span-2 flex flex-col gap-xs">
+          <div className="md:col-span-2 lg:col-span-3 xl:col-span-2 flex flex-col gap-xs">
             <FormInput
               label="Practitioner NPI #"
               required
@@ -186,7 +186,7 @@ export function Step1IdentityAddresses({
           </div>
 
           {/* Medicare Provider Checkbox + Conditional Reveal */}
-          <div className="md:col-span-2 pt-sm border-t border-border-subtle flex flex-col gap-md">
+          <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 pt-sm border-t border-border-subtle flex flex-col gap-md">
             <label className="flex items-start gap-sm cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -232,22 +232,22 @@ export function Step1IdentityAddresses({
       </section>
 
       {/* Card 2: Office Address */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle">
           <h2 className="font-headline text-headline-lg text-on-surface">
             Office Address
           </h2>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Primary clinical practice location for MDHHS directory listing.
+            Primary practice location for MDHHS provider directory listing.
           </p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           <FormInput
             label="Office Address Street 1"
             required
             placeholder="Street address"
-            containerClassName="md:col-span-2"
+            containerClassName="md:col-span-2 lg:col-span-2"
             errorMessage={errors.officeAddress?.street1?.message}
             {...register('officeAddress.street1')}
           />
@@ -255,7 +255,7 @@ export function Step1IdentityAddresses({
           <FormInput
             label="Office Address Street 2"
             placeholder="Suite, building, or floor (optional)"
-            containerClassName="md:col-span-2"
+            containerClassName="md:col-span-2 lg:col-span-1 xl:col-span-2"
             errorMessage={errors.officeAddress?.street2?.message}
             {...register('officeAddress.street2')}
           />
@@ -299,8 +299,8 @@ export function Step1IdentityAddresses({
       </section>
 
       {/* Card 3: Home Address */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <header className="pb-md border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
+      <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">
+        <header className="pb-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-md">
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
               Home Address
@@ -333,13 +333,13 @@ export function Step1IdentityAddresses({
           </label>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           <FormInput
             label="Home Address Street 1"
             required={!isSameAsOffice}
             disabled={isSameAsOffice}
             placeholder="Residential street address"
-            containerClassName="md:col-span-2"
+            containerClassName="md:col-span-2 lg:col-span-2"
             errorMessage={errors.homeAddress?.street1?.message}
             {...register('homeAddress.street1')}
           />
@@ -348,7 +348,7 @@ export function Step1IdentityAddresses({
             label="Home Address Street 2"
             disabled={isSameAsOffice}
             placeholder="Apartment or unit (optional)"
-            containerClassName="md:col-span-2"
+            containerClassName="md:col-span-2 lg:col-span-1 xl:col-span-2"
             errorMessage={errors.homeAddress?.street2?.message}
             {...register('homeAddress.street2')}
           />

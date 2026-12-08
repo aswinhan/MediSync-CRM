@@ -1,11 +1,8 @@
 export { AuthProvider, type AuthProviderProps } from './AuthContext';
 export {
-  AUTH_METHOD,
   useAuth,
   type AuthContextValue,
-  type AuthMethod,
   type AuthenticatedUser,
-  type PendingMfaChallenge,
 } from './authContextStore';
 export { LoginPage } from './LoginPage';
 export {

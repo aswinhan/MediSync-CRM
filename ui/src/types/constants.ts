@@ -76,6 +76,7 @@ export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE];
 export const SALESFORCE_ENVIRONMENT = {
   SIT: 'sit',
   UAT: 'uat',
+  TRAINING: 'training',
   PROD: 'prod',
 } as const;
 
@@ -84,8 +85,9 @@ export type SalesforceEnvironment =
 
 export const SALESFORCE_ENVIRONMENT_LABELS: Record<SalesforceEnvironment, string> = {
   [SALESFORCE_ENVIRONMENT.SIT]: 'SIT Sandbox',
-  [SALESFORCE_ENVIRONMENT.UAT]: 'UAT Staging',
-  [SALESFORCE_ENVIRONMENT.PROD]: 'MDHHS Production',
+  [SALESFORCE_ENVIRONMENT.UAT]: 'UAT Sandbox',
+  [SALESFORCE_ENVIRONMENT.TRAINING]: 'Training',
+  [SALESFORCE_ENVIRONMENT.PROD]: 'Production',
 };
 
 export const WIZARD_STEP_STATE = {
@@ -147,9 +149,11 @@ export const APP_NAV_KEY = {
   DASHBOARD: 'dashboard',
   PRACTITIONERS: 'practitioners',
   ORGANIZATIONS: 'organizations',
+  DOCUMENTS: 'documents',
   SYNC_QUEUE: 'sync-queue',
   ACTIVITY_AUDIT: 'activity-audit',
   USERS_RBAC: 'users-rbac',
+  SALESFORCE_SETTINGS: 'salesforce-settings',
 } as const;
 
 export type AppNavKey = (typeof APP_NAV_KEY)[keyof typeof APP_NAV_KEY];
@@ -164,9 +168,11 @@ export const ROUTE_PATH = {
   ORGANIZATIONS: '/organizations',
   ORGANIZATION_NEW: '/organizations/new',
   ORGANIZATION_EDIT: '/organizations/:id/edit',
+  DOCUMENTS: '/documents',
   SYNC_QUEUE: '/sync-queue',
   AUDIT: '/audit',
   ADMIN_RBAC: '/admin/rbac',
+  SALESFORCE_SETTINGS: '/settings/salesforce',
 } as const;
 
 export type RoutePath = (typeof ROUTE_PATH)[keyof typeof ROUTE_PATH];
