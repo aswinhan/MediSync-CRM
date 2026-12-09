@@ -90,7 +90,7 @@ export function Step1IdentityAddresses({
                 variant={BUTTON_VARIANT.SECONDARY}
                 size={BUTTON_SIZE.MD}
                 leftIcon={
-                  <CloudDownload className="h-4 w-4 text-tertiary" aria-hidden="true" />
+                  <CloudDownload className="size-4 text-tertiary" aria-hidden="true" />
                 }
                 onClick={() =>
                   onPullSalesforcePrefill?.(salesforceProfileId)
@@ -174,9 +174,9 @@ export function Step1IdentityAddresses({
               errorMessage={errors.npi?.message}
               {...register('npi')}
             />
-            <div className="rounded-md bg-warning-subtle border border-border-subtle border-l-[3px] border-l-warning p-sm flex items-center gap-sm mt-xs">
+            <div className="rounded-md bg-warning-subtle border border-border-subtle border-l-3 border-l-warning p-sm flex items-center gap-sm mt-xs">
               <AlertTriangle
-                className="h-[18px] w-[18px] text-warning shrink-0"
+                className="size-4.5 text-warning shrink-0"
                 aria-hidden="true"
               />
               <span className="font-body text-body-sm text-on-warning-subtle">
@@ -222,7 +222,7 @@ export function Step1IdentityAddresses({
                 isTabular
                 placeholder="Enter Medicare / PTAN number"
                 helperText="Required when enrolled as a Medicare or MI Health Link provider."
-                containerClassName="max-w-[440px]"
+                containerClassName="max-w-110"
                 errorMessage={errors.medicareNumber?.message}
                 {...register('medicareNumber')}
               />

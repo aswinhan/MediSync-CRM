@@ -109,7 +109,7 @@ export function AnchoredPortalMenu({
       data-medisync-select-portal="true"
       style={portalStyle}
       className={[
-        'rounded-lg border border-border-subtle bg-surface shadow-[var(--shadow-overlay)] overflow-y-auto',
+        'rounded-lg border border-border-subtle bg-surface shadow-overlay overflow-y-auto',
         className,
       ]
         .filter(Boolean)

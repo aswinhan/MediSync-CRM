@@ -47,7 +47,7 @@ export function ConditionalPanel({
   return (
     <div
       className={[
-        'rounded-md border border-l-[3px] p-md flex flex-col gap-sm',
+        'rounded-md border border-l-3 p-md flex flex-col gap-sm',
         panelStyle.container,
         className,
       ]
@@ -58,12 +58,12 @@ export function ConditionalPanel({
         <div className="flex items-start gap-sm">
           {tone === CONDITIONAL_PANEL_TONE.WARNING ? (
             <AlertTriangle
-              className={`h-4 w-4 mt-0.5 shrink-0 ${panelStyle.iconColor}`}
+              className={`size-4 mt-0.5 shrink-0 ${panelStyle.iconColor}`}
               aria-hidden="true"
             />
           ) : (
             <Info
-              className={`h-4 w-4 mt-0.5 shrink-0 ${panelStyle.iconColor}`}
+              className={`size-4 mt-0.5 shrink-0 ${panelStyle.iconColor}`}
               aria-hidden="true"
             />
           )}

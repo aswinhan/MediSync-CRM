@@ -92,8 +92,10 @@ export function useTheme(): ThemeContextValue {
 
 export function ThemeToggleButton({
   className = '',
+  onDarkHeader = false,
 }: {
   className?: string;
+  onDarkHeader?: boolean;
 }) {
   const { isDark, toggleTheme } = useTheme();
 
@@ -104,16 +106,24 @@ export function ThemeToggleButton({
       title={isDark ? 'Switch to Light theme' : 'Switch to Dark theme'}
       aria-label={isDark ? 'Switch to Light theme' : 'Switch to Dark theme'}
       className={[
-        'inline-flex items-center justify-center w-[36px] h-[36px] rounded-md border border-border-subtle bg-surface-input text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/25',
+        onDarkHeader
+          ? 'inline-flex items-center justify-center size-9 rounded-md border border-secondary-border bg-secondary-hover/70 text-on-secondary/85 hover:text-on-secondary hover:bg-secondary-hover transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/40'
+          : 'inline-flex items-center justify-center size-9 rounded-md border border-border-subtle bg-surface-input text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/25',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
       {isDark ? (
-        <Sun className="h-[18px] w-[18px] text-warning" aria-hidden="true" />
+        <Sun
+          className={`size-4.5 ${onDarkHeader ? 'text-amber-400' : 'text-warning'}`}
+          aria-hidden="true"
+        />
       ) : (
-        <Moon className="h-[18px] w-[18px] text-primary" aria-hidden="true" />
+        <Moon
+          className={`size-4.5 ${onDarkHeader ? 'text-indigo-300' : 'text-primary'}`}
+          aria-hidden="true"
+        />
       )}
     </button>
   );

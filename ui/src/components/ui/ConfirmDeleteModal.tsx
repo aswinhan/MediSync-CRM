@@ -66,11 +66,11 @@ function ConfirmDeleteDialogContent({
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 bg-surface-dark/45 flex items-center justify-center p-md"
     >
-      <div className="w-full max-w-[512px] bg-surface border border-border-subtle rounded-lg p-lg shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col gap-md">
+      <div className="w-full max-w-128 bg-surface border border-border-subtle rounded-lg p-lg shadow-overlay flex flex-col gap-md">
         <header className="flex items-start justify-between gap-sm">
           <div className="flex items-center gap-sm">
-            <div className="w-[36px] h-[36px] rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">
-              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+            <div className="size-9 rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">
+              <ShieldAlert className="size-5" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-sm">
@@ -95,14 +95,14 @@ function ConfirmDeleteDialogContent({
             disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close deletion modal"
-            className="w-[32px] h-[32px] rounded-md hover:bg-surface-subtle text-on-surface-muted flex items-center justify-center shrink-0 disabled:opacity-50"
+            className="size-8 rounded-md hover:bg-surface-subtle text-on-surface-muted flex items-center justify-center shrink-0 disabled:opacity-50"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </header>
 
-        <div className="rounded-md bg-error-subtle border border-border-subtle border-l-[3px] border-l-error p-md flex items-start gap-sm">
-          <AlertTriangle className="h-4 w-4 text-error mt-0.5 shrink-0" aria-hidden="true" />
+        <div className="rounded-md bg-error-subtle border border-border-subtle border-l-3 border-l-error p-md flex items-start gap-sm">
+          <AlertTriangle className="size-4 text-error mt-0.5 shrink-0" aria-hidden="true" />
           <p className="font-body text-body-sm text-on-error-subtle">
             {warningMessage}
           </p>

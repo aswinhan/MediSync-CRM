@@ -74,7 +74,7 @@ function renderAutosaveFeedback(
   if (autosaveState === AUTOSAVE_STATE.SAVING) {
     return (
       <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-on-surface-muted shrink-0">
-        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+        <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
         <span>Saving draft...</span>
       </span>
     );
@@ -83,7 +83,7 @@ function renderAutosaveFeedback(
   if (autosaveState === AUTOSAVE_STATE.ERROR) {
     return (
       <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-error shrink-0">
-        <AlertCircle className="h-4 w-4" aria-hidden="true" />
+        <AlertCircle className="size-4" aria-hidden="true" />
         <span>Autosave failed</span>
       </span>
     );
@@ -92,7 +92,7 @@ function renderAutosaveFeedback(
   if (autosaveState === AUTOSAVE_STATE.SAVED) {
     return (
       <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-on-success-subtle shrink-0">
-        <CloudCheck className="h-4 w-4" aria-hidden="true" />
+        <CloudCheck className="size-4" aria-hidden="true" />
         <span>{autosaveTimestampLabel}</span>
       </span>
     );
@@ -159,13 +159,13 @@ export function WizardShellLayout({
   return (
     <div className="min-h-screen flex flex-col bg-neutral text-on-surface">
       {/* Sticky 60px Top Bar */}
-      <header className="h-[60px] bg-surface border-b border-border sticky top-0 z-30 px-5 flex items-center justify-between gap-md shrink-0">
+      <header className="h-15 bg-surface border-b border-border sticky top-0 z-30 px-5 flex items-center justify-between gap-md shrink-0">
         <div className="flex items-center gap-md min-w-0">
           <Link
             to={backTo}
-            className="inline-flex items-center gap-xs h-[36px] px-sm rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-150 shrink-0"
+            className="inline-flex items-center gap-xs h-9 px-sm rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-150 shrink-0"
           >
-            <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
+            <ArrowLeft className="size-4.5" aria-hidden="true" />
             <span>{backLabel}</span>
           </Link>
 
@@ -210,9 +210,9 @@ export function WizardShellLayout({
               onClick={onOpenActivityLog}
               aria-label="View Activity Log"
               title="Activity Log"
-              className="inline-flex items-center justify-center w-[36px] h-[36px] rounded-md bg-surface-input hover:bg-surface-subtle text-on-surface-muted hover:text-on-surface border border-border transition-colors duration-150"
+              className="inline-flex items-center justify-center size-9 rounded-md bg-surface-input hover:bg-surface-subtle text-on-surface-muted hover:text-on-surface border border-border transition-colors duration-150"
             >
-              <History className="h-[18px] w-[18px]" aria-hidden="true" />
+              <History className="size-4.5" aria-hidden="true" />
             </button>
           )}
 
@@ -231,7 +231,7 @@ export function WizardShellLayout({
 
       {/* Wizard Body: Compact 220px Midnight Indigo-Slate Left Rail + Fluid Full-Width Content */}
       <div className="flex-1 flex">
-        <aside className="w-[220px] shrink-0 bg-secondary text-on-secondary border-r border-secondary-hover p-4 flex flex-col justify-between sticky top-[60px] h-[calc(100vh-60px)] overflow-y-auto">
+        <aside className="w-55 shrink-0 bg-secondary text-on-secondary border-r border-secondary-hover p-4 flex flex-col justify-between sticky top-15 wizard-rail-height overflow-y-auto">
           <div className="flex flex-col gap-5">
             {/* Rail Header + Overall Progress */}
             <div className="flex flex-col gap-1.5">
@@ -278,23 +278,23 @@ export function WizardShellLayout({
                     ].join(' ')}
                   >
                     {isActive ? (
-                      <span className="w-[22px] h-[22px] rounded-full bg-white/20 text-white font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="size-5.5 rounded-full bg-white/20 text-white font-label text-micro flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     ) : isCompleted ? (
-                      <span className="w-[22px] h-[22px] rounded-full bg-success text-on-success flex items-center justify-center shrink-0">
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="size-5.5 rounded-full bg-success text-on-success flex items-center justify-center shrink-0">
+                        <Check className="size-3.5" aria-hidden="true" />
                       </span>
                     ) : isError ? (
-                      <span className="w-[22px] h-[22px] rounded-full bg-error text-on-error font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="size-5.5 rounded-full bg-error text-on-error font-label text-micro flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     ) : isPsv ? (
-                      <span className="w-[22px] h-[22px] rounded-full border border-tertiary text-tertiary font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="size-5.5 rounded-full border border-tertiary text-tertiary font-label text-micro flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     ) : (
-                      <span className="w-[22px] h-[22px] rounded-full border border-on-secondary/30 text-on-secondary/70 font-label text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="size-5.5 rounded-full border border-on-secondary/30 text-on-secondary/70 font-label text-micro flex items-center justify-center shrink-0 tabular-nums">
                         {stepItem.stepNumber}
                       </span>
                     )}
@@ -308,13 +308,13 @@ export function WizardShellLayout({
                         <StatusBadge
                           variant={BADGE_VARIANT.PSV}
                           label="PSV"
-                          icon={<ShieldCheck className="h-3 w-3" aria-hidden="true" />}
+                          icon={<ShieldCheck className="size-3" aria-hidden="true" />}
                           className="mt-0.5"
                         />
                       ) : (
                         <span
                           className={[
-                            'font-body text-[11px]',
+                            'font-body text-micro',
                             isActive
                               ? 'text-white/85'
                               : isCompleted
@@ -336,16 +336,16 @@ export function WizardShellLayout({
 
           {/* Bottom Rail Helper Card */}
           <div className="p-3 rounded-lg bg-secondary-hover/70 border border-white/10 flex items-start gap-2">
-            <Info className="h-4 w-4 text-primary-subtle shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="font-body text-[11px] leading-snug text-on-secondary/75">
+            <Info className="size-4 text-primary-subtle shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="font-body text-micro/snug text-on-secondary/75">
               {railHelperMessage}
             </p>
           </div>
         </aside>
 
-        {/* Fluid Full-Width Content Canvas (max-w-[1440px], 20px padding) */}
+        {/* Fluid Full-Width Content Canvas (max-w-360, 20px padding) */}
         <main className="flex-1 min-w-0 p-5">
-          <div className="w-full max-w-[1440px] mx-auto flex flex-col gap-4">
+          <div className="w-full max-w-360 mx-auto flex flex-col gap-4">
             {children ?? <Outlet />}
           </div>
         </main>

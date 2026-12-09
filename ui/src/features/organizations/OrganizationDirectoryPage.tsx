@@ -216,31 +216,6 @@ export function OrganizationDirectoryPage() {
   const canViewAudit = hasPermission(PERMISSION_KEY.AUDIT_VIEW);
 
   useEffect(() => {
-    function handleDocumentClick(event: MouseEvent) {
-      setOverflowMenu(null);
-      if (
-        columnsMenuRef.current &&
-        event.target instanceof Node &&
-        !columnsMenuRef.current.contains(event.target)
-      ) {
-        setIsColumnsPopoverOpen(false);
-      }
-      if (
-        exportMenuRef.current &&
-        event.target instanceof Node &&
-        !exportMenuRef.current.contains(event.target)
-      ) {
-        setIsExportPopoverOpen(false);
-      }
-    }
-
-    document.addEventListener('click', handleDocumentClick);
-    return () => {
-      document.removeEventListener('click', handleDocumentClick);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!toastMessage) {
       return;
     }
@@ -516,9 +491,9 @@ export function OrganizationDirectoryPage() {
                   className="text-on-surface-muted hover:text-on-surface flex items-center"
                 >
                   {isRevealed ? (
-                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <EyeOff className="size-3.5" aria-hidden="true" />
                   ) : (
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Eye className="size-3.5" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -543,7 +518,7 @@ export function OrganizationDirectoryPage() {
                 ? 'bg-success'
                 : 'bg-primary';
           return (
-            <div className="flex flex-col gap-xs w-[92px]">
+            <div className="flex flex-col gap-xs w-23">
               <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
                 {record.completedSteps}/{record.totalSteps}
                 {record.profileStatus === PROFILE_STATUS.DRAFT ? ' Draft' : ''}
@@ -586,7 +561,7 @@ export function OrganizationDirectoryPage() {
             return (
               <div className="flex flex-col">
                 <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
                   <span>{record.lastSyncedLabel ?? 'Synced'}</span>
                 </span>
                 {record.salesforceProfileId && (
@@ -616,7 +591,7 @@ export function OrganizationDirectoryPage() {
               <StatusBadge
                 variant={BADGE_VARIANT.NEUTRAL}
                 label="Pending Approval"
-                icon={<Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                icon={<Lock className="size-3.5" aria-hidden="true" />}
               />
             );
           }
@@ -630,7 +605,7 @@ export function OrganizationDirectoryPage() {
               <button
                 type="button"
                 onClick={() => handlePushToSalesforce(record)}
-                className="h-[32px] px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
+                className="h-8 px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
               >
                 Push to Salesforce
               </button>
@@ -674,9 +649,9 @@ export function OrganizationDirectoryPage() {
                       : { record, anchorEl: buttonEl },
                   );
                 }}
-                className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
+                className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
               >
-                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                <MoreVertical className="size-4" aria-hidden="true" />
               </button>
             </div>
           );
@@ -735,7 +710,7 @@ export function OrganizationDirectoryPage() {
             disabled={!canPullSalesforce}
             leftIcon={
               <CloudDownload
-                className="h-[18px] w-[18px] text-tertiary"
+                className="size-4.5 text-tertiary"
                 aria-hidden="true"
               />
             }
@@ -760,9 +735,9 @@ export function OrganizationDirectoryPage() {
         className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-[280px]">
+          <div className="relative flex-1 min-w-70">
             <Search
-              className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -774,7 +749,7 @@ export function OrganizationDirectoryPage() {
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
               placeholder="Search Organization name, Tax ID #, Org NPI #, Primary Contact, City/County, or SF Profile ID..."
-              className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -782,7 +757,7 @@ export function OrganizationDirectoryPage() {
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               aria-expanded={showFiltersRow}
-              leftIcon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+              leftIcon={<SlidersHorizontal className="size-4" aria-hidden="true" />}
               onClick={() => setShowFiltersRow((previous) => !previous)}
             >
               More Filters
@@ -797,7 +772,7 @@ export function OrganizationDirectoryPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isColumnsPopoverOpen}
-                leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Columns3 className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsExportPopoverOpen(false);
                   setIsColumnsPopoverOpen((previous) => !previous);
@@ -841,7 +816,7 @@ export function OrganizationDirectoryPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isExportPopoverOpen}
-                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Download className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsColumnsPopoverOpen(false);
                   setIsExportPopoverOpen((previous) => !previous);
@@ -949,7 +924,7 @@ export function OrganizationDirectoryPage() {
                     aria-label={`Remove filter ${pillItem.label}`}
                     className="hover:text-on-surface flex items-center"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="size-3.5" aria-hidden="true" />
                   </button>
                 </span>
               ))
@@ -966,10 +941,10 @@ export function OrganizationDirectoryPage() {
       {/* Enterprise DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-left">
+          <table className="w-full min-w-245 border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="h-[44px]">
+                <tr key={headerGroup.id} className="h-11">
                   {headerGroup.headers.map((header) => {
                     const canSort = header.column.getCanSort();
                     const sortDirection = header.column.getIsSorted();
@@ -987,7 +962,7 @@ export function OrganizationDirectoryPage() {
                         }
                         className={
                           header.id === 'select'
-                            ? 'w-[44px] px-md'
+                            ? 'w-11 px-md'
                             : header.id === 'actions'
                               ? 'px-md font-label text-label-md uppercase text-on-surface-muted text-right'
                               : 'px-sm font-label text-label-md uppercase text-on-surface-muted'
@@ -1001,12 +976,12 @@ export function OrganizationDirectoryPage() {
                           >
                             <table.FlexRender header={header} />
                             {sortDirection === 'asc' ? (
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowUp className="size-3.5" aria-hidden="true" />
                             ) : sortDirection === 'desc' ? (
-                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowDown className="size-3.5" aria-hidden="true" />
                             ) : (
                               <ArrowUpDown
-                                className="h-3.5 w-3.5 opacity-60"
+                                className="size-3.5 opacity-60"
                                 aria-hidden="true"
                               />
                             )}
@@ -1035,7 +1010,7 @@ export function OrganizationDirectoryPage() {
                 paginatedRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-[56px] hover:bg-surface-subtle/60 transition-colors duration-150"
+                    className="h-14 hover:bg-surface-subtle/60 transition-colors duration-150"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td
@@ -1092,7 +1067,7 @@ export function OrganizationDirectoryPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
-              <Edit3 className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <Edit3 className="size-4 text-on-surface-muted" aria-hidden="true" />
               <span>Edit Organization Profile</span>
             </button>
 
@@ -1106,7 +1081,7 @@ export function OrganizationDirectoryPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
-              <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+              <MapPin className="size-4 text-primary" aria-hidden="true" />
               <span>Manage Service Locations</span>
             </button>
 
@@ -1120,7 +1095,7 @@ export function OrganizationDirectoryPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
-              <FileCheck2 className="h-4 w-4 text-tertiary" aria-hidden="true" />
+              <FileCheck2 className="size-4 text-tertiary" aria-hidden="true" />
               <span>Open PSV Workbench</span>
             </button>
 
@@ -1135,7 +1110,7 @@ export function OrganizationDirectoryPage() {
                 className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
               >
                 <History
-                  className="h-4 w-4 text-on-surface-muted"
+                  className="size-4 text-on-surface-muted"
                   aria-hidden="true"
                 />
                 <span>View Activity Audit History</span>
@@ -1156,7 +1131,7 @@ export function OrganizationDirectoryPage() {
                   className="w-full px-md py-sm text-left text-body-md text-error hover:bg-error-subtle flex items-center justify-between gap-sm"
                 >
                   <span className="flex items-center gap-sm">
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <Trash2 className="size-4" aria-hidden="true" />
                     <span>Delete Organization</span>
                   </span>
                   <span className="mono-id text-label-sm px-xs py-0.5 rounded-sm bg-error-subtle text-on-error-subtle">
@@ -1191,7 +1166,7 @@ export function OrganizationDirectoryPage() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
         >
           {toastMessage}
         </div>

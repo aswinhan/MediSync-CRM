@@ -20,7 +20,7 @@ export function SlideOverDrawer({
   children,
   footer,
   closeLabel = 'Close drawer',
-  widthClassName = 'w-[480px]',
+  widthClassName = 'w-120',
 }: SlideOverDrawerProps) {
   useEffect(() => {
     if (!isOpen) {
@@ -55,7 +55,7 @@ export function SlideOverDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative z-10 h-full ${widthClassName} max-w-full bg-surface border-l border-border-subtle shadow-[var(--shadow-overlay)] flex flex-col`}
+        className={`relative z-10 h-full ${widthClassName} max-w-full bg-surface border-l border-border-subtle shadow-overlay flex flex-col`}
       >
         <header className="p-lg border-b border-border-subtle flex items-center justify-between gap-sm shrink-0">
           <div className="flex items-center gap-sm min-w-0">
@@ -69,9 +69,9 @@ export function SlideOverDrawer({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-150 shrink-0"
+            className="inline-flex items-center justify-center size-8 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-150 shrink-0"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </header>
 

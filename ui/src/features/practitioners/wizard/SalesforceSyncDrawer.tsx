@@ -474,21 +474,21 @@ export function SalesforceSyncDrawer({
             <div className="rounded-md border border-border-subtle bg-surface p-sm flex flex-col gap-xs">
               <div className="flex items-center gap-sm text-body-sm text-on-surface">
                 <CheckCircle2
-                  className="h-4 w-4 text-success shrink-0"
+                  className="size-4 text-success shrink-0"
                   aria-hidden="true"
                 />
                 <span>OAuth 2.0 Client Credentials Ready</span>
               </div>
               <div className="flex items-center gap-sm text-body-sm text-on-surface">
                 <CheckCircle2
-                  className="h-4 w-4 text-success shrink-0"
+                  className="size-4 text-success shrink-0"
                   aria-hidden="true"
                 />
                 <span>FirstPublishLocationId Linked to Profile</span>
               </div>
               <div className="flex items-center gap-sm text-body-sm text-on-surface">
                 <CheckCircle2
-                  className="h-4 w-4 text-success shrink-0"
+                  className="size-4 text-success shrink-0"
                   aria-hidden="true"
                 />
                 <span>
@@ -514,13 +514,13 @@ export function SalesforceSyncDrawer({
                   event.stopPropagation();
                   handleCopyJson();
                 }}
-                className="h-[28px] px-sm rounded-sm bg-secondary hover:bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1 transition-colors"
+                className="h-7 px-sm rounded-sm bg-secondary hover:bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1 transition-colors"
               >
-                <Copy className="h-3 w-3" aria-hidden="true" />
+                <Copy className="size-3" aria-hidden="true" />
                 <span>{copiedJson ? 'Copied!' : 'Copy JSON'}</span>
               </button>
             </summary>
-            <pre className="mono-id p-md text-label-sm leading-relaxed overflow-x-auto text-neutral max-h-[320px]">
+            <pre className="mono-id p-md text-label-sm leading-relaxed overflow-x-auto text-neutral max-h-80">
               {formattedJson}
             </pre>
           </details>
@@ -536,7 +536,7 @@ export function SalesforceSyncDrawer({
                 {values.profileStatus}
               </span>
               <ArrowRight
-                className="h-4 w-4 text-on-surface-muted"
+                className="size-4 text-on-surface-muted"
                 aria-hidden="true"
               />
               <span className="px-sm py-xs rounded-sm bg-success-subtle text-on-success-subtle">
@@ -554,7 +554,7 @@ export function SalesforceSyncDrawer({
                 In-Progress
               </span>
               <ArrowRight
-                className="h-4 w-4 text-on-surface-muted"
+                className="size-4 text-on-surface-muted"
                 aria-hidden="true"
               />
               <span className="px-sm py-xs rounded-sm bg-success-subtle text-on-success-subtle">

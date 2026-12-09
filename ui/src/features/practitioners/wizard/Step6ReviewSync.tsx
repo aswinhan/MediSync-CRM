@@ -99,9 +99,9 @@ export function Step6ReviewSync({
     <div className="space-y-4">
       {/* Readiness Banner */}
       {publishValidation.success ? (
-        <div className="rounded-lg bg-success-subtle border border-border-subtle border-l-[3px] border-l-success p-md flex items-center gap-sm">
+        <div className="rounded-lg bg-success-subtle border border-border-subtle border-l-3 border-l-success p-md flex items-center gap-sm">
           <ShieldCheck
-            className="h-5 w-5 text-success shrink-0"
+            className="size-5 text-success shrink-0"
             aria-hidden="true"
           />
           <p className="font-label text-label-lg text-on-success-subtle">
@@ -110,10 +110,10 @@ export function Step6ReviewSync({
           </p>
         </div>
       ) : (
-        <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-[3px] border-l-warning p-md flex flex-col gap-xs">
+        <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-3 border-l-warning p-md flex flex-col gap-xs">
           <div className="flex items-center gap-sm">
             <AlertTriangle
-              className="h-5 w-5 text-warning shrink-0"
+              className="size-5 text-warning shrink-0"
               aria-hidden="true"
             />
             <p className="font-label text-label-lg text-on-warning-subtle">
@@ -161,8 +161,8 @@ export function Step6ReviewSync({
                 <CheckCircle2
                   className={
                     checkItem.passed
-                      ? 'h-[18px] w-[18px] text-success shrink-0'
-                      : 'h-[18px] w-[18px] text-warning shrink-0'
+                      ? 'size-4.5 text-success shrink-0'
+                      : 'size-4.5 text-warning shrink-0'
                   }
                   aria-hidden="true"
                 />

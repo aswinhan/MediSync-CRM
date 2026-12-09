@@ -106,8 +106,8 @@ export function Step1OrgIdentityContacts() {
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
-              <Building2 className="h-5 w-5" aria-hidden="true" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
+              <Building2 className="size-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="font-headline text-headline-lg text-on-surface">
@@ -143,14 +143,14 @@ export function Step1OrgIdentityContacts() {
               <input
                 type="text"
                 placeholder="001t000000..."
-                className="h-[38px] w-full rounded-[8px] border border-border bg-surface-input px-3 mono-id text-body-md text-on-surface transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                className="h-9.5 w-full rounded-md border border-border bg-surface-input px-3 mono-id text-body-md text-on-surface transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                 {...register('salesforceProfileId')}
               />
               <Button
                 type="button"
                 variant={BUTTON_VARIANT.SECONDARY}
                 size={BUTTON_SIZE.MD}
-                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Download className="size-4" aria-hidden="true" />}
                 onClick={handlePullSalesforceProfile}
               >
                 Pull
@@ -214,7 +214,7 @@ export function Step1OrgIdentityContacts() {
             <label className="mb-1.5 block font-label text-label-lg text-on-surface">
               Cultural Competency Training Completed?
             </label>
-            <div className="inline-flex rounded-[8px] border border-border bg-surface-subtle p-1">
+            <div className="inline-flex rounded-md border border-border bg-surface-subtle p-1">
               {[
                 { value: YES_NO_CHOICE.YES, label: 'Yes' },
                 { value: YES_NO_CHOICE.NO, label: 'No' },
@@ -361,8 +361,8 @@ export function Step1OrgIdentityContacts() {
       {/* Primary Office Address & Phones */}
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex items-start gap-3 border-b border-border-subtle pb-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
-            <MapPin className="h-5 w-5" aria-hidden="true" />
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
+            <MapPin className="size-5" aria-hidden="true" />
           </div>
           <div>
             <h2 className="font-headline text-headline-lg text-on-surface">
@@ -456,8 +456,8 @@ export function Step1OrgIdentityContacts() {
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
-              <Users className="h-5 w-5" aria-hidden="true" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
+              <Users className="size-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="font-headline text-headline-lg text-on-surface">
@@ -474,7 +474,7 @@ export function Step1OrgIdentityContacts() {
             type="button"
             variant={BUTTON_VARIANT.SECONDARY}
             size={BUTTON_SIZE.SM}
-            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => appendContact(createEmptyOrgContact())}
           >
             Add Contact
@@ -527,7 +527,7 @@ export function Step1OrgIdentityContacts() {
                       variant={BUTTON_VARIANT.GHOST}
                       size={BUTTON_SIZE.SM}
                       leftIcon={
-                        <Trash2 className="h-4 w-4 text-error" aria-hidden="true" />
+                        <Trash2 className="size-4 text-error" aria-hidden="true" />
                       }
                       onClick={() => removeContact(contactIndex)}
                     >

@@ -153,7 +153,7 @@ export function Step2EducationTraining() {
                 },
               })}
             />
-            <span className="relative inline-flex w-[44px] h-[24px] rounded-full bg-border peer-checked:bg-primary transition-colors duration-150 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-[20px] after:h-[20px] after:rounded-full after:bg-surface after:transition-transform after:duration-150 peer-checked:after:translate-x-[20px]" />
+            <span className="relative inline-flex w-11 h-6 rounded-full bg-border peer-checked:bg-primary transition-colors duration-150 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-surface after:transition-transform after:duration-150 peer-checked:after:translate-x-5" />
           </label>
         </header>
 
@@ -180,9 +180,9 @@ export function Step2EducationTraining() {
                         }
                       }}
                       aria-label={`Remove Education #${recordIndex + 1}`}
-                      className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150"
+                      className="inline-flex items-center justify-center size-8 rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150"
                     >
-                      <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
+                      <Trash2 className="size-4.5" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -244,16 +244,16 @@ export function Step2EducationTraining() {
             <button
               type="button"
               onClick={handleAddEducation}
-              className="w-full h-[44px] rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
+              className="w-full h-11 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
             >
-              <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
+              <Plus className="size-4.5" aria-hidden="true" />
               <span>Add Another Education Record</span>
             </button>
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-border bg-neutral p-lg flex flex-col items-center justify-center gap-sm text-center">
             <GraduationCap
-              className="h-7 w-7 text-on-surface-muted"
+              className="size-7 text-on-surface-muted"
               aria-hidden="true"
             />
             <p className="font-body text-body-md text-on-surface-muted">
@@ -306,7 +306,7 @@ export function Step2EducationTraining() {
                 },
               })}
             />
-            <span className="relative inline-flex w-[44px] h-[24px] rounded-full bg-border peer-checked:bg-primary transition-colors duration-150 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-[20px] after:h-[20px] after:rounded-full after:bg-surface after:transition-transform after:duration-150 peer-checked:after:translate-x-[20px]" />
+            <span className="relative inline-flex w-11 h-6 rounded-full bg-border peer-checked:bg-primary transition-colors duration-150 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-surface after:transition-transform after:duration-150 peer-checked:after:translate-x-5" />
           </label>
         </header>
 
@@ -337,10 +337,10 @@ export function Step2EducationTraining() {
                           }
                         }}
                         aria-label={`Remove Training #${recordIndex + 1}`}
-                        className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150"
+                        className="inline-flex items-center justify-center size-8 rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150"
                       >
                         <Trash2
-                          className="h-[18px] w-[18px]"
+                          className="size-4.5"
                           aria-hidden="true"
                         />
                       </button>
@@ -433,16 +433,16 @@ export function Step2EducationTraining() {
             <button
               type="button"
               onClick={handleAddTraining}
-              className="w-full h-[44px] rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
+              className="w-full h-11 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
             >
-              <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
+              <Plus className="size-4.5" aria-hidden="true" />
               <span>Add Another Training Record</span>
             </button>
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-border bg-neutral p-lg flex flex-col items-center justify-center gap-sm text-center">
             <ClipboardList
-              className="h-7 w-7 text-on-surface-muted"
+              className="size-7 text-on-surface-muted"
               aria-hidden="true"
             />
             <p className="font-body text-body-md text-on-surface-muted">
@@ -495,7 +495,7 @@ export function Step2EducationTraining() {
                 },
               })}
             />
-            <span className="relative inline-flex w-[44px] h-[24px] rounded-full bg-border peer-checked:bg-primary transition-colors duration-150 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-[20px] after:h-[20px] after:rounded-full after:bg-surface after:transition-transform after:duration-150 peer-checked:after:translate-x-[20px]" />
+            <span className="relative inline-flex w-11 h-6 rounded-full bg-border peer-checked:bg-primary transition-colors duration-150 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-surface after:transition-transform after:duration-150 peer-checked:after:translate-x-5" />
           </label>
         </header>
 
@@ -536,10 +536,10 @@ export function Step2EducationTraining() {
                           }
                         }}
                         aria-label={`Remove Affiliation #${recordIndex + 1}`}
-                        className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150"
+                        className="inline-flex items-center justify-center size-8 rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150"
                       >
                         <Trash2
-                          className="h-[18px] w-[18px]"
+                          className="size-4.5"
                           aria-hidden="true"
                         />
                       </button>
@@ -649,16 +649,16 @@ export function Step2EducationTraining() {
             <button
               type="button"
               onClick={handleAddAffiliation}
-              className="w-full h-[44px] rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
+              className="w-full h-11 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
             >
-              <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
+              <Plus className="size-4.5" aria-hidden="true" />
               <span>Add Another Facility Affiliation</span>
             </button>
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-border bg-surface-subtle p-lg flex flex-col items-center justify-center gap-sm text-center">
             <Building2
-              className="h-7 w-7 text-on-surface-muted"
+              className="size-7 text-on-surface-muted"
               aria-hidden="true"
             />
             <p className="font-body text-body-md text-on-surface-muted">

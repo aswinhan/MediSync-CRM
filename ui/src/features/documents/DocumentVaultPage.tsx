@@ -415,14 +415,14 @@ export function DocumentVaultPage() {
             const doc = row.original;
             return (
               <div className="flex items-center gap-sm">
-                <div className="w-[34px] h-[34px] rounded-md bg-error-subtle text-error flex items-center justify-center shrink-0">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
+                <div className="size-8.5 rounded-md bg-error-subtle text-error flex items-center justify-center shrink-0">
+                  <FileText className="size-4" aria-hidden="true" />
                 </div>
                 <div className="flex flex-col min-w-0">
                   <span className="font-label text-label-lg text-on-surface truncate">
                     {doc.fileName}
                   </span>
-                  <span className="mono-id text-[11px] text-on-surface-muted tabular-nums">
+                  <span className="mono-id text-micro text-on-surface-muted tabular-nums">
                     {formatPdfFileSize(doc.sizeBytes)} • SHA-256: {doc.sha256Short}
                   </span>
                 </div>
@@ -451,7 +451,7 @@ export function DocumentVaultPage() {
               <div className="flex flex-col">
                 <Link
                   to={editRoute}
-                  className="font-label text-label-lg text-primary hover:underline truncate max-w-[220px]"
+                  className="font-label text-label-lg text-primary hover:underline truncate max-w-55"
                 >
                   {doc.ownerEntityName}
                 </Link>
@@ -500,11 +500,11 @@ export function DocumentVaultPage() {
               return (
                 <div className="flex flex-col">
                   <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
                     <span>Synced</span>
                   </span>
                   {doc.sfContentVersionId && (
-                    <span className="mono-id text-[11px] text-on-surface-muted">
+                    <span className="mono-id text-micro text-on-surface-muted">
                       {doc.sfContentVersionId}
                     </span>
                   )}
@@ -534,7 +534,7 @@ export function DocumentVaultPage() {
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
-                  leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+                  leftIcon={<Eye className="size-3.5" aria-hidden="true" />}
                   onClick={() => setPreviewDocId(doc.id)}
                 >
                   Preview
@@ -542,7 +542,7 @@ export function DocumentVaultPage() {
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
-                  leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                  leftIcon={<RefreshCw className="size-3.5" aria-hidden="true" />}
                   disabled={!canUpload || doc.isSuperseded}
                   onClick={() => setRenewDocId(doc.id)}
                 >
@@ -560,9 +560,9 @@ export function DocumentVaultPage() {
                         : { record: doc, anchorEl: buttonEl },
                     );
                   }}
-                  className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors"
+                  className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors"
                 >
-                  <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                  <MoreVertical className="size-4" aria-hidden="true" />
                 </button>
               </div>
             );
@@ -618,7 +618,7 @@ export function DocumentVaultPage() {
         <div className="flex flex-wrap items-center gap-sm">
           <Button
             variant={BUTTON_VARIANT.SECONDARY}
-            leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<Download className="size-4" aria-hidden="true" />}
             onClick={handleExportCsv}
           >
             Export Manifest
@@ -626,7 +626,7 @@ export function DocumentVaultPage() {
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
             disabled={!canUpload}
-            leftIcon={<Upload className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<Upload className="size-4" aria-hidden="true" />}
             onClick={() => setIsUploadDrawerOpen(true)}
           >
             + Upload Document
@@ -639,7 +639,7 @@ export function DocumentVaultPage() {
         aria-label="Document vault metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md items-stretch"
       >
-        <article className="h-full bg-surface border border-border-subtle border-t-[3px] border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Total Active PDFs
           </h2>
@@ -653,7 +653,7 @@ export function DocumentVaultPage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-[3px] border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Expiring Within 30 Days
           </h2>
@@ -667,7 +667,7 @@ export function DocumentVaultPage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-[3px] border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Expiring in 60–90 Days
           </h2>
@@ -681,7 +681,7 @@ export function DocumentVaultPage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-[3px] border-t-error rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-error rounded-lg p-lg flex flex-col justify-between gap-sm">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Expired Documents
           </h2>
@@ -699,9 +699,9 @@ export function DocumentVaultPage() {
       {/* Uniform Filter Toolbar */}
       <section className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md">
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-[280px]">
+          <div className="relative flex-1 min-w-70">
             <Search
-              className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -713,7 +713,7 @@ export function DocumentVaultPage() {
                 setPagination((prev) => ({ ...prev, pageIndex: 0 }));
               }}
               placeholder="Search Document name, UC_Document_Type__c, Owner, or ContentVersion ID..."
-              className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -721,7 +721,7 @@ export function DocumentVaultPage() {
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               aria-expanded={showFiltersRow}
-              leftIcon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+              leftIcon={<SlidersHorizontal className="size-4" aria-hidden="true" />}
               onClick={() => setShowFiltersRow((prev) => !prev)}
             >
               More Filters
@@ -735,7 +735,7 @@ export function DocumentVaultPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isColumnsPopoverOpen}
-                leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Columns3 className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsExportPopoverOpen(false);
                   setIsColumnsPopoverOpen((prev) => !prev);
@@ -776,7 +776,7 @@ export function DocumentVaultPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isExportPopoverOpen}
-                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Download className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsColumnsPopoverOpen(false);
                   setIsExportPopoverOpen((prev) => !prev);
@@ -876,7 +876,7 @@ export function DocumentVaultPage() {
                 className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
               >
                 <span>Entity: {entityTypeFilter}</span>
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="size-3.5" aria-hidden="true" />
               </button>
             )}
             {categoryFilter && (
@@ -886,7 +886,7 @@ export function DocumentVaultPage() {
                 className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
               >
                 <span>{categoryFilter}</span>
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="size-3.5" aria-hidden="true" />
               </button>
             )}
             {expirationFilter && (
@@ -896,7 +896,7 @@ export function DocumentVaultPage() {
                 className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
               >
                 <span>Expiry: {expirationFilter}</span>
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="size-3.5" aria-hidden="true" />
               </button>
             )}
             {syncStateFilter && (
@@ -906,7 +906,7 @@ export function DocumentVaultPage() {
                 className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
               >
                 <span>Sync: {syncStateFilter}</span>
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="size-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -916,10 +916,10 @@ export function DocumentVaultPage() {
       {/* DataTable */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1200px] border-collapse text-left">
+          <table className="w-full min-w-300 border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="h-[44px]">
+                <tr key={headerGroup.id} className="h-11">
                   {headerGroup.headers.map((header) => {
                     const canSort = header.column.getCanSort();
                     const sortDir = header.column.getIsSorted();
@@ -929,7 +929,7 @@ export function DocumentVaultPage() {
                         scope="col"
                         className={
                           header.id === 'select'
-                            ? 'w-[44px] px-md'
+                            ? 'w-11 px-md'
                             : header.id === 'actions'
                               ? 'px-md font-label text-label-md uppercase text-on-surface-muted text-right'
                               : 'px-sm font-label text-label-md uppercase text-on-surface-muted'
@@ -943,12 +943,12 @@ export function DocumentVaultPage() {
                           >
                             <table.FlexRender header={header} />
                             {sortDir === 'asc' ? (
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowUp className="size-3.5" aria-hidden="true" />
                             ) : sortDir === 'desc' ? (
-                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowDown className="size-3.5" aria-hidden="true" />
                             ) : (
                               <ArrowUpDown
-                                className="h-3.5 w-3.5 opacity-60"
+                                className="size-3.5 opacity-60"
                                 aria-hidden="true"
                               />
                             )}
@@ -977,7 +977,7 @@ export function DocumentVaultPage() {
                 table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-[56px] hover:bg-surface-subtle/50 transition-colors"
+                    className="h-14 hover:bg-surface-subtle/50 transition-colors"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td
@@ -1073,7 +1073,7 @@ export function DocumentVaultPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
             >
-              <Eye className="h-4 w-4 text-primary" aria-hidden="true" />
+              <Eye className="size-4 text-primary" aria-hidden="true" />
               <span>Preview Document</span>
             </button>
 
@@ -1087,7 +1087,7 @@ export function DocumentVaultPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <RefreshCw className="h-4 w-4 text-primary" aria-hidden="true" />
+              <RefreshCw className="size-4 text-primary" aria-hidden="true" />
               <span>Renew / Replace PDF</span>
             </button>
 
@@ -1100,7 +1100,7 @@ export function DocumentVaultPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
             >
-              <Download className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <Download className="size-4 text-on-surface-muted" aria-hidden="true" />
               <span>Download Raw PDF</span>
             </button>
 
@@ -1118,7 +1118,7 @@ export function DocumentVaultPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
             >
-              <ExternalLink className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <ExternalLink className="size-4 text-on-surface-muted" aria-hidden="true" />
               <span>Open Owner Profile</span>
             </button>
 
@@ -1135,7 +1135,7 @@ export function DocumentVaultPage() {
                   className="w-full px-md py-sm text-left text-body-md text-error hover:bg-error-subtle flex items-center justify-between gap-sm"
                 >
                   <span className="flex items-center gap-sm">
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <Trash2 className="size-4" aria-hidden="true" />
                     <span>Archive Document</span>
                   </span>
                   <span className="mono-id text-label-sm px-xs py-0.5 rounded-sm bg-error-subtle text-on-error-subtle">
@@ -1177,7 +1177,7 @@ export function DocumentVaultPage() {
         isOpen={isUploadDrawerOpen}
         onClose={() => setIsUploadDrawerOpen(false)}
         title="Upload Credentialing Document"
-        widthClassName="w-[460px]"
+        widthClassName="w-115"
         footer={
           <div className="flex items-center justify-end gap-sm">
             <Button
@@ -1264,7 +1264,7 @@ export function DocumentVaultPage() {
                 onChange={handleUploadNewFileChange}
                 className="sr-only"
               />
-              <Upload className="h-5 w-5 text-primary" aria-hidden="true" />
+              <Upload className="size-5 text-primary" aria-hidden="true" />
               <span className="font-label text-label-md text-on-surface">
                 {uploadFileName || 'Click to choose a PDF file (max 15 MB)'}
               </span>
@@ -1276,7 +1276,7 @@ export function DocumentVaultPage() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-[var(--shadow-overlay)]"
+          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
         >
           {toastMessage}
         </div>

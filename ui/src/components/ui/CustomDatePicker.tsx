@@ -275,8 +275,8 @@ export function CustomDatePicker({
             }
           }}
           className={[
-            'w-full rounded-[8px] border px-3 text-left flex items-center justify-between gap-2 transition-colors duration-150 focus:outline-none tabular-nums',
-            compact ? 'h-[36px] text-body-sm' : 'h-[38px] text-body-md',
+            'w-full rounded-md border px-3 text-left flex items-center justify-between gap-2 transition-colors duration-150 focus:outline-none tabular-nums',
+            compact ? 'h-9 text-body-sm' : 'h-9.5 text-body-md',
             isFormulaReadOnly
               ? 'bg-surface-subtle text-on-surface-muted border-border-subtle cursor-not-allowed'
               : 'bg-surface-input text-on-surface border-border hover:border-primary/60 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed',
@@ -304,14 +304,14 @@ export function CustomDatePicker({
                 }}
                 className="p-0.5 rounded hover:bg-surface-subtle hover:text-on-surface"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="size-3.5" aria-hidden="true" />
               </span>
             )}
             {isFormulaReadOnly ? (
-              <Lock className="h-4 w-4" aria-hidden="true" />
+              <Lock className="size-4" aria-hidden="true" />
             ) : (
               <Calendar
-                className={`h-4 w-4 ${isOpen ? 'text-primary' : ''}`}
+                className={`size-4 ${isOpen ? 'text-primary' : ''}`}
                 aria-hidden="true"
               />
             )}
@@ -328,7 +328,7 @@ export function CustomDatePicker({
             aria-label="Select date"
             data-medisync-select-portal="true"
             style={{ ...portalStyle, width: 296 }}
-            className="rounded-[10px] border border-border bg-surface p-3 shadow-[var(--shadow-overlay)] flex flex-col gap-2.5 overflow-visible"
+            className="rounded-popover border border-border bg-surface p-3 shadow-overlay flex flex-col gap-2.5 overflow-visible"
           >
           {/* Calendar Header with Month / Year Selectors */}
           <div className="flex items-center justify-between gap-1.5">
@@ -336,9 +336,9 @@ export function CustomDatePicker({
               type="button"
               onClick={handlePrevMonth}
               aria-label="Previous month"
-              className="w-[30px] h-[30px] rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center shrink-0"
+              className="size-7.5 rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center shrink-0"
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              <ChevronLeft className="size-4" aria-hidden="true" />
             </button>
 
             <div className="flex-1 grid grid-cols-2 gap-1.5 min-w-0">
@@ -364,9 +364,9 @@ export function CustomDatePicker({
               type="button"
               onClick={handleNextMonth}
               aria-label="Next month"
-              className="w-[30px] h-[30px] rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center shrink-0"
+              className="size-7.5 rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center shrink-0"
             >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              <ChevronRight className="size-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -375,7 +375,7 @@ export function CustomDatePicker({
             {WEEKDAY_LABELS.map((dayName) => (
               <span
                 key={dayName}
-                className="font-label text-[11px] uppercase text-on-surface-muted py-1"
+                className="font-label text-micro uppercase text-on-surface-muted py-1"
               >
                 {dayName}
               </span>
@@ -390,7 +390,7 @@ export function CustomDatePicker({
                 type="button"
                 onClick={() => commitDate(cell.iso)}
                 className={[
-                  'h-[32px] rounded-md text-body-sm tabular-nums flex items-center justify-center transition-colors duration-100',
+                  'h-8 rounded-md text-body-sm tabular-nums flex items-center justify-center transition-colors duration-100',
                   cell.isSelected
                     ? 'bg-primary text-on-primary font-label'
                     : cell.isToday

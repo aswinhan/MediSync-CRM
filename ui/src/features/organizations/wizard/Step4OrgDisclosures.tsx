@@ -151,8 +151,8 @@ export function Step4OrgDisclosures() {
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
-              <Scale className="h-5 w-5" aria-hidden="true" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
+              <Scale className="size-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="font-headline text-headline-lg text-on-surface">
@@ -267,7 +267,7 @@ export function Step4OrgDisclosures() {
                     />
                     {explanationError ? (
                       <p className="mt-1.5 flex items-center gap-1.5 font-body text-label-sm font-medium text-error">
-                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <AlertTriangle className="size-3.5" aria-hidden="true" />
                         {explanationError}
                       </p>
                     ) : null}
@@ -341,7 +341,7 @@ export function Step4OrgDisclosures() {
                     />
                     {explanationError ? (
                       <p className="mt-1.5 flex items-center gap-1.5 font-body text-label-sm font-medium text-error">
-                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <AlertTriangle className="size-3.5" aria-hidden="true" />
                         {explanationError}
                       </p>
                     ) : null}
@@ -356,8 +356,8 @@ export function Step4OrgDisclosures() {
       {/* Authorized e-Signature */}
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex items-start gap-3 border-b border-border-subtle pb-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
-            <FileSignature className="h-5 w-5" aria-hidden="true" />
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
+            <FileSignature className="size-5" aria-hidden="true" />
           </div>
           <div>
             <h3 className="font-headline text-headline-md text-on-surface">

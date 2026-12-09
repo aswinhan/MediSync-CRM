@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -275,26 +275,6 @@ export function RbacPage() {
   const columnsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
-      const targetNode = event.target as Node;
-      if (
-        columnsMenuRef.current &&
-        !columnsMenuRef.current.contains(targetNode)
-      ) {
-        setIsColumnsPopoverOpen(false);
-      }
-      if (
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(targetNode)
-      ) {
-        setIsExportPopoverOpen(false);
-      }
-    }
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, []);
-
   const totalPermissionCount = PERMISSION_GROUPS.reduce(
     (sum, groupItem) => sum + groupItem.items.length,
     0,
@@ -325,7 +305,10 @@ export function RbacPage() {
     (staffItem) => staffItem.isActive,
   ).length;
 
-  function handleTogglePermission(permissionKey: PermissionKey) {
+  function handleTogglePermission(
+    permissionKey: PermissionKey,
+    permissionLabel: string,
+  ) {
     if (!canManageRbac) {
       return;
     }
@@ -334,7 +317,7 @@ export function RbacPage() {
       permissionKey === PERMISSION_KEY.RBAC_MANAGE
     ) {
       setStatusNotice(
-        'Super Admin requires rbac:manage to remain locked ON to prevent self-lockout.',
+        'Super Admin requires Manage Users & RBAC Matrix to remain locked ON to prevent self-lockout.',
       );
       return;
     }
@@ -346,7 +329,7 @@ export function RbacPage() {
 
     updateRolePermissions(selectedRole, nextPermissions);
     setStatusNotice(
-      `Updated ${selectedRole}: ${permissionKey} ${currentlyEnabled ? 'revoked' : 'granted'} live in AuthContext.`,
+      `Updated ${selectedRole}: ${permissionLabel} ${currentlyEnabled ? 'revoked' : 'granted'} live.`,
     );
   }
 
@@ -424,7 +407,7 @@ export function RbacPage() {
             const staffItem = row.original;
             return (
               <div className="flex items-center gap-sm">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-label text-label-md font-bold text-on-primary-subtle">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-label text-label-md font-bold text-on-primary-subtle">
                   {staffItem.initials}
                 </span>
                 <div>
@@ -444,7 +427,7 @@ export function RbacPage() {
           cell: ({ row }) => {
             const staffItem = row.original;
             return (
-              <div className="w-[220px]">
+              <div className="w-55">
                 <CustomSelect
                   compact
                   searchable={false}
@@ -509,9 +492,9 @@ export function RbacPage() {
                   disabled={!canManageRbac || isSelf}
                   leftIcon={
                     staffItem.isActive ? (
-                      <UserX className="h-3.5 w-3.5" aria-hidden="true" />
+                      <UserX className="size-3.5" aria-hidden="true" />
                     ) : (
-                      <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <UserCheck className="size-3.5" aria-hidden="true" />
                     )
                   }
                   onClick={() => {
@@ -606,7 +589,7 @@ export function RbacPage() {
             variant={BUTTON_VARIANT.SECONDARY}
             size={BUTTON_SIZE.MD}
             disabled={!canManageRbac}
-            leftIcon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
             onClick={() => {
               resetRolePermissions();
               setStatusNotice(
@@ -621,7 +604,7 @@ export function RbacPage() {
             variant={BUTTON_VARIANT.PRIMARY}
             size={BUTTON_SIZE.MD}
             disabled={!canManageRbac}
-            leftIcon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<UserPlus className="size-4" aria-hidden="true" />}
             onClick={() => setIsInviteDrawerOpen(true)}
           >
             Add Staff User
@@ -632,7 +615,7 @@ export function RbacPage() {
       {statusNotice ? (
         <div className="flex items-center justify-between gap-md rounded-lg border border-primary/30 bg-primary-subtle px-md py-sm text-body-sm font-medium text-on-primary-subtle">
           <div className="flex items-center gap-sm">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{statusNotice}</span>
           </div>
           <button
@@ -650,16 +633,16 @@ export function RbacPage() {
         aria-label="RBAC policy telemetry"
         className="grid grid-cols-1 gap-md sm:grid-cols-2 lg:grid-cols-4"
       >
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Staff User Accounts
             </span>
-            <span className="h-8 w-8 rounded-md bg-primary-subtle text-on-primary-subtle flex items-center justify-center shrink-0">
-              <Users className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-primary-subtle text-on-primary-subtle flex items-center justify-center shrink-0">
+              <Users className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {staffUsers.length}
           </div>
           <p className="font-body text-body-sm text-on-success-subtle">
@@ -667,16 +650,16 @@ export function RbacPage() {
           </p>
         </article>
 
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Defined RBAC Roles
             </span>
-            <span className="h-8 w-8 rounded-md bg-psv-subtle text-on-psv-subtle flex items-center justify-center shrink-0">
-              <Shield className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-psv-subtle text-on-psv-subtle flex items-center justify-center shrink-0">
+              <Shield className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {ALL_USER_ROLES.length}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -684,16 +667,16 @@ export function RbacPage() {
           </p>
         </article>
 
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Permission Keys
             </span>
-            <span className="h-8 w-8 rounded-md bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
+              <KeyRound className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {totalPermissionCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -701,13 +684,13 @@ export function RbacPage() {
           </p>
         </article>
 
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Your Active Session Role
             </span>
           </div>
-          <div className="font-headline text-[20px] leading-tight font-bold text-on-surface truncate">
+          <div className="font-headline text-headline-lg leading-tight font-bold text-on-surface truncate">
             {activeUser?.role ?? USER_ROLE.SUPER_ADMIN}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted truncate">
@@ -721,7 +704,7 @@ export function RbacPage() {
         {/* Left: Role Directory */}
         <section className="rounded-lg border border-border-subtle bg-surface p-lg lg:col-span-4">
           <div className="mb-md flex items-center gap-sm border-b border-border-subtle pb-sm">
-            <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
+            <Shield className="size-5 text-primary" aria-hidden="true" />
             <h2 className="font-headline text-headline-sm text-on-surface">
               Role Directory
             </h2>
@@ -775,7 +758,7 @@ export function RbacPage() {
           <div className="mb-md flex flex-wrap items-center justify-between gap-sm border-b border-border-subtle pb-sm">
             <div className="flex items-center gap-sm">
               <KeyRound
-                className="h-5 w-5 text-tertiary shrink-0"
+                className="size-5 text-tertiary shrink-0"
                 aria-hidden="true"
               />
               <div>
@@ -820,9 +803,6 @@ export function RbacPage() {
                             <span className="font-body text-body-sm font-semibold text-on-surface">
                               {permissionItem.label}
                             </span>
-                            <span className="rounded bg-surface px-1.5 py-0.5 mono-id text-label-sm text-on-surface-muted border border-border-subtle">
-                              {permissionItem.key}
-                            </span>
                           </div>
                           <p className="mt-0.5 font-body text-body-sm text-on-surface-muted">
                             {permissionItem.description}
@@ -833,10 +813,13 @@ export function RbacPage() {
                           type="button"
                           role="switch"
                           aria-checked={isGranted}
-                          aria-label={`Toggle ${permissionItem.key} for ${selectedRole}`}
+                          aria-label={`Toggle ${permissionItem.label} for ${selectedRole}`}
                           disabled={!canManageRbac || isProtectedLock}
                           onClick={() =>
-                            handleTogglePermission(permissionItem.key)
+                            handleTogglePermission(
+                              permissionItem.key,
+                              permissionItem.label,
+                            )
                           }
                           className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:ring-2 focus:ring-primary/30 focus:outline-none ${
                             isGranted ? 'bg-primary' : 'bg-border'
@@ -847,13 +830,13 @@ export function RbacPage() {
                           }`}
                         >
                           <span
-                            className={`inline-flex h-4 w-4 transform items-center justify-center rounded-full bg-surface shadow-xs transition-transform ${
+                            className={`inline-flex size-4 transform items-center justify-center rounded-full bg-surface shadow-xs transition-transform ${
                               isGranted ? 'translate-x-6' : 'translate-x-1'
                             }`}
                           >
                             {isProtectedLock ? (
                               <Lock
-                                className="h-2.5 w-2.5 text-primary"
+                                className="size-2.5 text-primary"
                                 aria-hidden="true"
                               />
                             ) : null}
@@ -877,7 +860,7 @@ export function RbacPage() {
         <div className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md">
           <div className="flex flex-wrap items-center justify-between gap-sm">
             <div className="flex items-center gap-sm">
-              <Users className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+              <Users className="size-5 text-primary shrink-0" aria-hidden="true" />
               <div>
                 <h2 className="font-headline text-headline-sm text-on-surface">
                   Enterprise Credentialing Users Directory
@@ -891,9 +874,9 @@ export function RbacPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-sm">
-            <div className="relative flex-1 min-w-[260px]">
+            <div className="relative flex-1 min-w-65">
               <Search
-                className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -905,7 +888,7 @@ export function RbacPage() {
                   setPagination((previous) => ({ ...previous, pageIndex: 0 }));
                 }}
                 placeholder="Search full name, email, department, or assigned role..."
-                className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
@@ -914,7 +897,7 @@ export function RbacPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={showFiltersRow}
                 leftIcon={
-                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  <SlidersHorizontal className="size-4" aria-hidden="true" />
                 }
                 onClick={() => setShowFiltersRow((previous) => !previous)}
               >
@@ -933,7 +916,7 @@ export function RbacPage() {
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   aria-expanded={isColumnsPopoverOpen}
-                  leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
+                  leftIcon={<Columns3 className="size-4" aria-hidden="true" />}
                   onClick={() => {
                     setIsExportPopoverOpen(false);
                     setIsColumnsPopoverOpen((previous) => !previous);
@@ -977,7 +960,7 @@ export function RbacPage() {
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   aria-expanded={isExportPopoverOpen}
-                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                  leftIcon={<Download className="size-4" aria-hidden="true" />}
                   onClick={() => {
                     setIsColumnsPopoverOpen(false);
                     setIsExportPopoverOpen((previous) => !previous);
@@ -1061,7 +1044,7 @@ export function RbacPage() {
                     aria-label={`Remove filter ${pillItem.label}`}
                     className="hover:text-on-surface flex items-center"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="size-3.5" aria-hidden="true" />
                   </button>
                 </span>
               ))}
@@ -1076,10 +1059,10 @@ export function RbacPage() {
         {/* Users DataTable Card */}
         <div className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left">
+            <table className="w-full min-w-205 border-collapse text-left">
               <thead className="bg-surface-subtle border-b border-border-subtle">
                 {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id} className="h-[44px]">
+                  <tr key={headerGroup.id} className="h-11">
                     {headerGroup.headers.map((header) => {
                       const canSort = header.column.getCanSort();
                       const sortDirection = header.column.getIsSorted();
@@ -1109,17 +1092,17 @@ export function RbacPage() {
                               <table.FlexRender header={header} />
                               {sortDirection === 'asc' ? (
                                 <ArrowUp
-                                  className="h-3.5 w-3.5"
+                                  className="size-3.5"
                                   aria-hidden="true"
                                 />
                               ) : sortDirection === 'desc' ? (
                                 <ArrowDown
-                                  className="h-3.5 w-3.5"
+                                  className="size-3.5"
                                   aria-hidden="true"
                                 />
                               ) : (
                                 <ArrowUpDown
-                                  className="h-3.5 w-3.5 opacity-60"
+                                  className="size-3.5 opacity-60"
                                   aria-hidden="true"
                                 />
                               )}

@@ -73,7 +73,7 @@ function DirectServicesNestedList({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="flex items-center gap-2 font-body text-body-md font-semibold text-on-surface">
-            <Layers className="h-4 w-4 text-tertiary" aria-hidden="true" />
+            <Layers className="size-4 text-tertiary" aria-hidden="true" />
             Direct Services &amp; Service Location Licenses
           </h4>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -86,7 +86,7 @@ function DirectServicesNestedList({
           variant={BUTTON_VARIANT.SECONDARY}
           size={BUTTON_SIZE.SM}
           disabled={!hasSelectedSite}
-          leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+          leftIcon={<Plus className="size-4" aria-hidden="true" />}
           onClick={() => appendService(createEmptyOrgDirectService())}
         >
           Add Direct Service
@@ -122,7 +122,7 @@ function DirectServicesNestedList({
                       variant={BUTTON_VARIANT.GHOST}
                       size={BUTTON_SIZE.SM}
                       leftIcon={
-                        <Trash2 className="h-3.5 w-3.5 text-error" aria-hidden="true" />
+                        <Trash2 className="size-3.5 text-error" aria-hidden="true" />
                       }
                       onClick={() => removeService(serviceIndex)}
                     >
@@ -248,8 +248,8 @@ export function Step2ServiceLocations() {
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
-              <Building className="h-5 w-5" aria-hidden="true" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-psv-subtle text-on-psv-subtle">
+              <Building className="size-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="font-headline text-headline-lg text-on-surface">
@@ -266,7 +266,7 @@ export function Step2ServiceLocations() {
             type="button"
             variant={BUTTON_VARIANT.SECONDARY}
             size={BUTTON_SIZE.SM}
-            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => appendLocation(createEmptyOrgServiceLocation())}
           >
             Add Service Location
@@ -308,9 +308,9 @@ export function Step2ServiceLocations() {
                     className="flex flex-1 items-center gap-2.5 text-left"
                   >
                     {isCollapsed ? (
-                      <ChevronDown className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+                      <ChevronDown className="size-4 text-on-surface-muted" aria-hidden="true" />
                     ) : (
-                      <ChevronUp className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+                      <ChevronUp className="size-4 text-on-surface-muted" aria-hidden="true" />
                     )}
                     <div>
                       <p className="font-body text-body-md font-semibold text-on-surface">
@@ -342,7 +342,7 @@ export function Step2ServiceLocations() {
                         variant={BUTTON_VARIANT.GHOST}
                         size={BUTTON_SIZE.SM}
                         leftIcon={
-                          <Trash2 className="h-4 w-4 text-error" aria-hidden="true" />
+                          <Trash2 className="size-4 text-error" aria-hidden="true" />
                         }
                         onClick={() => removeLocation(locationIndex)}
                       >
@@ -425,7 +425,7 @@ export function Step2ServiceLocations() {
                           )}
                         />
                         <ShieldCheck
-                          className="h-4 w-4 text-primary"
+                          className="size-4 text-primary"
                           aria-hidden="true"
                         />
                         Licensed Facility? (e.g., LARA SUD, Psychiatric, or

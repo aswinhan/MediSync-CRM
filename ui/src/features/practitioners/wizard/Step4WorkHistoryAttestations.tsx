@@ -201,8 +201,8 @@ export function Step4WorkHistoryAttestations() {
                 onClick={() => handleGapToggle(YES_NO_CHOICE.YES)}
                 className={
                   hasSixMonthGap === YES_NO_CHOICE.YES
-                    ? 'h-[32px] px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                    : 'h-[32px] px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                    ? 'h-8 px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                    : 'h-8 px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                 }
               >
                 Yes
@@ -212,8 +212,8 @@ export function Step4WorkHistoryAttestations() {
                 onClick={() => handleGapToggle(YES_NO_CHOICE.NO)}
                 className={
                   hasSixMonthGap === YES_NO_CHOICE.NO
-                    ? 'h-[32px] px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                    : 'h-[32px] px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                    ? 'h-8 px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                    : 'h-8 px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                 }
               >
                 No
@@ -300,7 +300,7 @@ export function Step4WorkHistoryAttestations() {
                 className="py-md first:pt-0 last:pb-0 flex flex-col gap-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-md">
-                  <span className="font-body text-body-md text-on-surface flex-1 min-w-[260px]">
+                  <span className="font-body text-body-md text-on-surface flex-1 min-w-65">
                     {questionItem.questionText}{' '}
                     <span className="text-error">*</span>
                   </span>
@@ -317,8 +317,8 @@ export function Step4WorkHistoryAttestations() {
                       }
                       className={
                         currentAnswer === YES_NO_CHOICE.YES
-                          ? 'h-[32px] px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-[32px] px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                          ? 'h-8 px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                          : 'h-8 px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                       }
                     >
                       Yes
@@ -330,8 +330,8 @@ export function Step4WorkHistoryAttestations() {
                       }
                       className={
                         currentAnswer === YES_NO_CHOICE.NO
-                          ? 'h-[32px] px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-[32px] px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                          ? 'h-8 px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                          : 'h-8 px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                       }
                     >
                       No
@@ -425,7 +425,7 @@ export function Step4WorkHistoryAttestations() {
           />
           <div className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-surface-subtle text-on-surface-muted font-label text-label-sm w-fit mt-xs">
             <CheckCircle2
-              className="h-4 w-4 text-primary shrink-0"
+              className="size-4 text-primary shrink-0"
               aria-hidden="true"
             />
             <span>

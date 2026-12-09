@@ -245,8 +245,8 @@ export function CustomSelect<TValue extends string = string>({
           }
         }}
         className={[
-          'w-full rounded-[8px] border px-3 text-left flex items-center justify-between gap-2 transition-colors duration-150 focus:outline-none',
-          compact ? 'h-[36px] text-body-sm' : 'h-[38px] text-body-md',
+          'w-full rounded-md border px-3 text-left flex items-center justify-between gap-2 transition-colors duration-150 focus:outline-none',
+          compact ? 'h-9 text-body-sm' : 'h-9.5 text-body-md',
           isFormulaReadOnly
             ? 'bg-surface-subtle text-on-surface-muted border-border-subtle cursor-not-allowed'
             : 'bg-surface-input text-on-surface border-border hover:border-primary/60 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed',
@@ -268,10 +268,10 @@ export function CustomSelect<TValue extends string = string>({
 
         <span className="text-on-surface-muted shrink-0">
           {isFormulaReadOnly ? (
-            <Lock className="h-4 w-4" aria-hidden="true" />
+            <Lock className="size-4" aria-hidden="true" />
           ) : (
             <ChevronDown
-              className={`h-4 w-4 transition-transform duration-150 ${
+              className={`size-4 transition-transform duration-150 ${
                 isOpen ? 'rotate-180 text-primary' : ''
               }`}
               aria-hidden="true"
@@ -287,13 +287,13 @@ export function CustomSelect<TValue extends string = string>({
             ref={menuRef}
             data-medisync-select-portal="true"
             style={portalStyle}
-            className="rounded-[8px] border border-border bg-surface shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col"
+            className="rounded-md border border-border bg-surface shadow-overlay overflow-hidden flex flex-col"
           >
             {showSearch && (
               <div className="p-2 border-b border-border-subtle bg-surface shrink-0">
                 <div className="relative">
                   <Search
-                    className="h-3.5 w-3.5 text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="size-3.5 text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -305,7 +305,7 @@ export function CustomSelect<TValue extends string = string>({
                       setHighlightedIndex(0);
                     }}
                     placeholder="Search options..."
-                    className="w-full h-[32px] pl-8 pr-2.5 rounded-md border border-border bg-surface-input text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full h-8 pl-8 pr-2.5 rounded-md border border-border bg-surface-input text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </div>
@@ -313,7 +313,7 @@ export function CustomSelect<TValue extends string = string>({
 
             <ul
               role="listbox"
-              className="max-h-[220px] overflow-y-auto p-1 flex flex-col gap-0.5"
+              className="max-h-55 overflow-y-auto p-1 flex flex-col gap-0.5"
             >
               {filteredOptions.length === 0 ? (
                 <li className="px-3 py-2 text-body-sm text-on-surface-muted text-center">
@@ -347,7 +347,7 @@ export function CustomSelect<TValue extends string = string>({
                         <span className="truncate">{option.label}</span>
                         {isSelected && (
                           <Check
-                            className="h-4 w-4 text-primary shrink-0"
+                            className="size-4 text-primary shrink-0"
                             aria-hidden="true"
                           />
                         )}

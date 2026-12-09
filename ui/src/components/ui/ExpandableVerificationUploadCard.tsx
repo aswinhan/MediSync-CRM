@@ -69,10 +69,10 @@ export function ExpandableVerificationUploadCard({
   return (
     <div
       className={[
-        'rounded-[8px] border transition-colors duration-150',
+        'rounded-md border transition-colors duration-150',
         checked
-          ? 'border-[#4F46E5]/45 bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
-          : 'border-[#CBD5E1] dark:border-[#2A3454] bg-surface-input hover:border-[#4F46E5]/50',
+          ? 'border-primary/45 bg-surface shadow-subtle'
+          : 'border-border bg-surface-input hover:border-primary/50',
         errorMessage ? 'border-error' : '',
         className,
       ]
@@ -108,9 +108,9 @@ export function ExpandableVerificationUploadCard({
 
         <span
           className={[
-            'shrink-0 inline-flex items-center rounded-full px-2 py-0.5 font-label text-[11px] leading-tight border',
+            'shrink-0 inline-flex items-center rounded-full px-2 py-0.5 font-label text-micro/tight border',
             isRequired
-              ? 'bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE] dark:bg-[#312E81]/60 dark:text-[#C7D2FE] dark:border-[#4338CA]'
+              ? 'bg-primary-subtle text-on-primary-subtle border-primary/25'
               : 'bg-surface text-on-surface-muted border-border',
           ].join(' ')}
         >
@@ -119,7 +119,7 @@ export function ExpandableVerificationUploadCard({
       </label>
 
       {checked && (
-        <div className="mx-3.5 mb-3.5 pl-3.5 pr-3 py-3 rounded-r-[8px] border-l-[3px] border-l-[#4F46E5] border-y border-r border-border-subtle bg-surface-subtle/60 flex flex-col gap-3">
+        <div className="mx-3.5 mb-3.5 pl-3.5 pr-3 py-3 rounded-r-md border-l-3 border-l-primary border-y border-r border-border-subtle bg-surface-subtle/60 flex flex-col gap-3">
           {children}
           <PdfDropzone
             label={pdfLabel}

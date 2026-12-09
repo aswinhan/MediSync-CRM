@@ -56,13 +56,13 @@ export const CustomCheckbox = forwardRef<HTMLInputElement, CustomCheckboxProps>(
         <span
           aria-hidden="true"
           className={[
-            'inline-flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] transition-all duration-150',
-            'border-[#CBD5E1] dark:border-[#334155] bg-surface-input',
-            'peer-hover:border-[#4F46E5] dark:peer-hover:border-[#6366F1]',
-            'peer-focus-visible:ring-[3px] peer-focus-visible:ring-[#E0E7FF] dark:peer-focus-visible:ring-[#312E81]',
+            'inline-flex size-4.5 items-center justify-center rounded-checkbox border-checkbox transition-all duration-150',
+            'border-border dark:border-slate-700 bg-surface-input',
+            'peer-hover:border-primary dark:peer-hover:border-indigo-500',
+            'peer-focus-visible:ring-3 peer-focus-visible:ring-indigo-100 dark:peer-focus-visible:ring-indigo-900',
             indeterminate
-              ? 'border-[#4F46E5] bg-[#4F46E5] hover:bg-[#4338CA]'
-              : 'peer-checked:border-[#4F46E5] peer-checked:bg-[#4F46E5] peer-checked:hover:bg-[#4338CA]',
+              ? 'border-primary bg-primary hover:bg-primary-hover'
+              : 'peer-checked:border-primary peer-checked:bg-primary peer-checked:hover:bg-primary-hover',
             'peer-disabled:opacity-50 peer-disabled:cursor-not-allowed',
             indeterminate ? '[&>svg.check-icon]:hidden' : '[&>svg.check-icon]:opacity-0 peer-checked:[&>svg.check-icon]:opacity-100',
             boxClassName,
@@ -74,7 +74,7 @@ export const CustomCheckbox = forwardRef<HTMLInputElement, CustomCheckboxProps>(
             <svg
               viewBox="0 0 12 12"
               fill="none"
-              className="h-3 w-3 text-white"
+              className="size-3 text-white"
               aria-hidden="true"
             >
               <path
@@ -88,7 +88,7 @@ export const CustomCheckbox = forwardRef<HTMLInputElement, CustomCheckboxProps>(
             <svg
               viewBox="0 0 12 12"
               fill="none"
-              className="check-icon h-3 w-3 text-white transition-opacity duration-100"
+              className="check-icon size-3 text-white transition-opacity duration-100"
               aria-hidden="true"
             >
               <path

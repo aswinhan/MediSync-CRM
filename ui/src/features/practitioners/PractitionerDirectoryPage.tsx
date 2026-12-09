@@ -215,31 +215,6 @@ export function PractitionerDirectoryPage() {
   const canViewAudit = hasPermission(PERMISSION_KEY.AUDIT_VIEW);
 
   useEffect(() => {
-    function handleDocumentClick(event: MouseEvent) {
-      setOverflowMenu(null);
-      if (
-        columnsMenuRef.current &&
-        event.target instanceof Node &&
-        !columnsMenuRef.current.contains(event.target)
-      ) {
-        setIsColumnsPopoverOpen(false);
-      }
-      if (
-        exportMenuRef.current &&
-        event.target instanceof Node &&
-        !exportMenuRef.current.contains(event.target)
-      ) {
-        setIsExportPopoverOpen(false);
-      }
-    }
-
-    document.addEventListener('click', handleDocumentClick);
-    return () => {
-      document.removeEventListener('click', handleDocumentClick);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!toastMessage) {
       return;
     }
@@ -487,7 +462,7 @@ export function PractitionerDirectoryPage() {
                 {record.editLocked && (
                   <span
                     title="MDHHS Edit-Locked: Pending Provider Edits"
-                    className="w-[8px] h-[8px] rounded-full bg-warning shrink-0"
+                    className="size-2 rounded-full bg-warning shrink-0"
                   />
                 )}
               </div>
@@ -523,9 +498,9 @@ export function PractitionerDirectoryPage() {
                   className="text-on-surface-muted hover:text-on-surface flex items-center"
                 >
                   {isRevealed ? (
-                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <EyeOff className="size-3.5" aria-hidden="true" />
                   ) : (
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Eye className="size-3.5" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -547,7 +522,7 @@ export function PractitionerDirectoryPage() {
                 ? 'bg-success'
                 : 'bg-primary';
           return (
-            <div className="flex flex-col gap-xs w-[92px]">
+            <div className="flex flex-col gap-xs w-23">
               <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
                 {record.completedSteps}/{record.totalSteps}
                 {record.profileStatus === PROFILE_STATUS.DRAFT ? ' Draft' : ''}
@@ -602,7 +577,7 @@ export function PractitionerDirectoryPage() {
             return (
               <div className="flex flex-col">
                 <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
                   <span>{record.lastSyncedLabel ?? 'Synced'}</span>
                 </span>
                 {record.salesforceProfileId && (
@@ -632,7 +607,7 @@ export function PractitionerDirectoryPage() {
               <StatusBadge
                 variant={BADGE_VARIANT.NEUTRAL}
                 label="Edit Locked"
-                icon={<Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                icon={<Lock className="size-3.5" aria-hidden="true" />}
               />
             );
           }
@@ -646,7 +621,7 @@ export function PractitionerDirectoryPage() {
               <button
                 type="button"
                 onClick={() => handlePushToSalesforce(record)}
-                className="h-[32px] px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
+                className="h-8 px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
               >
                 Ready to Push
               </button>
@@ -690,9 +665,9 @@ export function PractitionerDirectoryPage() {
                       : { record, anchorEl: buttonEl },
                   );
                 }}
-                className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
+                className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
               >
-                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                <MoreVertical className="size-4" aria-hidden="true" />
               </button>
             </div>
           );
@@ -751,7 +726,7 @@ export function PractitionerDirectoryPage() {
             disabled={!canPullSalesforce}
             leftIcon={
               <CloudDownload
-                className="h-[18px] w-[18px] text-tertiary"
+                className="size-4.5 text-tertiary"
                 aria-hidden="true"
               />
             }
@@ -776,9 +751,9 @@ export function PractitionerDirectoryPage() {
         className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-[280px]">
+          <div className="relative flex-1 min-w-70">
             <Search
-              className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -790,7 +765,7 @@ export function PractitionerDirectoryPage() {
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
               placeholder="Search Practitioner name, NPI #, Tax ID, License #, or Salesforce Profile ID..."
-              className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -798,7 +773,7 @@ export function PractitionerDirectoryPage() {
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               aria-expanded={showFiltersRow}
-              leftIcon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+              leftIcon={<SlidersHorizontal className="size-4" aria-hidden="true" />}
               onClick={() => setShowFiltersRow((previous) => !previous)}
             >
               More Filters
@@ -816,7 +791,7 @@ export function PractitionerDirectoryPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isColumnsPopoverOpen}
-                leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Columns3 className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsExportPopoverOpen(false);
                   setIsColumnsPopoverOpen((previous) => !previous);
@@ -860,7 +835,7 @@ export function PractitionerDirectoryPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isExportPopoverOpen}
-                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Download className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsColumnsPopoverOpen(false);
                   setIsExportPopoverOpen((previous) => !previous);
@@ -963,7 +938,7 @@ export function PractitionerDirectoryPage() {
                   aria-label={`Remove filter ${pillItem.label}`}
                   className="hover:text-on-surface flex items-center"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -979,10 +954,10 @@ export function PractitionerDirectoryPage() {
       {/* Enterprise DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-left">
+          <table className="w-full min-w-260 border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="h-[44px]">
+                <tr key={headerGroup.id} className="h-11">
                   {headerGroup.headers.map((header) => {
                     const canSort = header.column.getCanSort();
                     const sortDirection = header.column.getIsSorted();
@@ -1000,7 +975,7 @@ export function PractitionerDirectoryPage() {
                         }
                         className={
                           header.id === 'select'
-                            ? 'w-[44px] px-md'
+                            ? 'w-11 px-md'
                             : header.id === 'actions'
                               ? 'px-md font-label text-label-md uppercase text-on-surface-muted text-right'
                               : 'px-sm font-label text-label-md uppercase text-on-surface-muted'
@@ -1014,12 +989,12 @@ export function PractitionerDirectoryPage() {
                           >
                             <table.FlexRender header={header} />
                             {sortDirection === 'asc' ? (
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowUp className="size-3.5" aria-hidden="true" />
                             ) : sortDirection === 'desc' ? (
-                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowDown className="size-3.5" aria-hidden="true" />
                             ) : (
                               <ArrowUpDown
-                                className="h-3.5 w-3.5 opacity-60"
+                                className="size-3.5 opacity-60"
                                 aria-hidden="true"
                               />
                             )}
@@ -1048,7 +1023,7 @@ export function PractitionerDirectoryPage() {
                 paginatedRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-[56px] hover:bg-surface-subtle/60 transition-colors duration-150"
+                    className="h-14 hover:bg-surface-subtle/60 transition-colors duration-150"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td
@@ -1105,7 +1080,7 @@ export function PractitionerDirectoryPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
-              <Edit3 className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <Edit3 className="size-4 text-on-surface-muted" aria-hidden="true" />
               <span>Edit Practitioner Profile</span>
             </button>
 
@@ -1119,7 +1094,7 @@ export function PractitionerDirectoryPage() {
               }}
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
-              <FileCheck2 className="h-4 w-4 text-tertiary" aria-hidden="true" />
+              <FileCheck2 className="size-4 text-tertiary" aria-hidden="true" />
               <span>Open PSV Workbench</span>
             </button>
 
@@ -1134,7 +1109,7 @@ export function PractitionerDirectoryPage() {
                 className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
               >
                 <History
-                  className="h-4 w-4 text-on-surface-muted"
+                  className="size-4 text-on-surface-muted"
                   aria-hidden="true"
                 />
                 <span>View Activity Audit History</span>
@@ -1155,7 +1130,7 @@ export function PractitionerDirectoryPage() {
                   className="w-full px-md py-sm text-left text-body-md text-error hover:bg-error-subtle flex items-center justify-between gap-sm"
                 >
                   <span className="flex items-center gap-sm">
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <Trash2 className="size-4" aria-hidden="true" />
                     <span>Delete Practitioner</span>
                   </span>
                   <span className="mono-id text-label-sm px-xs py-0.5 rounded-sm bg-error-subtle text-on-error-subtle">
@@ -1190,7 +1165,7 @@ export function PractitionerDirectoryPage() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
         >
           {toastMessage}
         </div>

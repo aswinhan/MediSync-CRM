@@ -191,10 +191,10 @@ export function Step5PractitionerPsv() {
   return (
     <div className="space-y-4">
       {!isBannerDismissed && (
-        <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-[3px] border-l-warning p-md flex items-center justify-between gap-md">
+        <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-3 border-l-warning p-md flex items-center justify-between gap-md">
           <div className="flex items-center gap-sm">
             <LockKeyhole
-              className="h-5 w-5 text-warning shrink-0"
+              className="size-5 text-warning shrink-0"
               aria-hidden="true"
             />
             <p className="font-body text-body-sm text-on-warning-subtle">
@@ -207,9 +207,9 @@ export function Step5PractitionerPsv() {
             type="button"
             onClick={() => setIsBannerDismissed(true)}
             aria-label="Dismiss edit-lock note"
-            className="w-[28px] h-[28px] rounded-sm text-on-warning-subtle hover:bg-surface/60 flex items-center justify-center shrink-0"
+            className="size-7 rounded-sm text-on-warning-subtle hover:bg-surface/60 flex items-center justify-center shrink-0"
           >
-            <X className="h-[18px] w-[18px]" aria-hidden="true" />
+            <X className="size-4.5" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -255,12 +255,12 @@ export function Step5PractitionerPsv() {
           <div className="flex flex-col gap-xs">
             <span className="inline-flex items-center gap-xs font-label text-label-lg text-on-surface">
               <Lock
-                className="h-3.5 w-3.5 text-on-surface-muted"
+                className="size-3.5 text-on-surface-muted"
                 aria-hidden="true"
               />
               <span>180 Days Passed</span>
             </span>
-            <div className="h-[38px] px-sm rounded-md border border-border-subtle bg-surface-subtle flex items-center cursor-not-allowed">
+            <div className="h-9.5 px-sm rounded-md border border-border-subtle bg-surface-subtle flex items-center cursor-not-allowed">
               <StatusBadge
                 variant={
                   psv180DaysPassed ? BADGE_VARIANT.ERROR : BADGE_VARIANT.VERIFIED
@@ -291,7 +291,7 @@ export function Step5PractitionerPsv() {
               readOnly
               rightAdornment={
                 <Info
-                  className="h-4 w-4 text-primary"
+                  className="size-4 text-primary"
                   aria-label="Days remaining in 180-day PSV subscription window"
                 />
               }

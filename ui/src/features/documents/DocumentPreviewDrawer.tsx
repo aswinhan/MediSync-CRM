@@ -97,7 +97,7 @@ export function DocumentPreviewDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={documentRecord.fileName}
-      widthClassName="w-[480px]"
+      widthClassName="w-120"
       headerBadge={
         <StatusBadge
           variant={
@@ -131,7 +131,7 @@ export function DocumentPreviewDrawer({
       <div className="rounded-lg border border-border bg-surface-input p-md flex flex-col gap-sm">
         <div className="flex items-center justify-between gap-sm">
           <span className="inline-flex items-center gap-xs font-label text-label-md text-on-surface">
-            <FileText className="h-4 w-4 text-error" aria-hidden="true" />
+            <FileText className="size-4 text-error" aria-hidden="true" />
             <span>Embedded PDF Custody Preview</span>
           </span>
           <span className="mono-id text-label-sm text-on-surface-muted">
@@ -139,9 +139,9 @@ export function DocumentPreviewDrawer({
           </span>
         </div>
 
-        <div className="h-[190px] rounded-md border border-border-subtle bg-surface flex flex-col items-center justify-center p-md text-center gap-2">
-          <div className="w-[44px] h-[44px] rounded-full bg-primary-subtle text-primary flex items-center justify-center">
-            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+        <div className="h-47.5 rounded-md border border-border-subtle bg-surface flex flex-col items-center justify-center p-md text-center gap-2">
+          <div className="size-11 rounded-full bg-primary-subtle text-primary flex items-center justify-center">
+            <ShieldCheck className="size-6" aria-hidden="true" />
           </div>
           <p className="font-label text-label-lg text-on-surface">
             {documentRecord.fileName}
@@ -150,7 +150,7 @@ export function DocumentPreviewDrawer({
             {documentRecord.ucDocumentType} • Owner: {documentRecord.ownerEntityName}
           </p>
           <div className="flex items-center gap-2 text-body-sm text-on-success-subtle">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
             <span>
               SHA-256 Verified: <code className="mono-id">{documentRecord.sha256Short}</code>
             </span>
@@ -214,7 +214,7 @@ export function DocumentPreviewDrawer({
       <div className="rounded-lg border border-dashed border-primary/50 bg-primary-subtle/30 p-md flex flex-col gap-sm">
         <div className="flex items-center justify-between gap-sm">
           <div className="flex items-center gap-xs font-label text-label-lg text-on-surface">
-            <Upload className="h-4 w-4 text-primary" aria-hidden="true" />
+            <Upload className="size-4 text-primary" aria-hidden="true" />
             <span>Upload Replacement PDF (Supersedes Current)</span>
           </div>
         </div>
@@ -240,13 +240,13 @@ export function DocumentPreviewDrawer({
           />
           <span
             className={[
-              'inline-flex items-center gap-xs h-[34px] px-3 rounded-md font-label text-label-md transition-colors',
+              'inline-flex items-center gap-xs h-8.5 px-3 rounded-md font-label text-label-md transition-colors',
               !canUpload || documentRecord.isSuperseded
                 ? 'bg-surface-subtle text-on-surface-muted cursor-not-allowed'
                 : 'bg-primary text-on-primary hover:bg-primary-hover',
             ].join(' ')}
           >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            <Upload className="size-3.5" aria-hidden="true" />
             <span>Choose Replacement PDF</span>
           </span>
         </label>

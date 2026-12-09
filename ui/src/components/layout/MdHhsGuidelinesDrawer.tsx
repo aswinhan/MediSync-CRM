@@ -21,12 +21,12 @@ export function MdHhsGuidelinesDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title="MDHHS Compliance Guidelines"
-      widthClassName="w-[440px]"
+      widthClassName="w-110"
       headerBadge={
         <StatusBadge
           variant={BADGE_VARIANT.PSV}
           label="v59.0 Rules"
-          icon={<ShieldCheck className="h-3 w-3" aria-hidden="true" />}
+          icon={<ShieldCheck className="size-3" aria-hidden="true" />}
         />
       }
     >
@@ -34,7 +34,7 @@ export function MdHhsGuidelinesDrawer({
         {/* Card 1: Validity & Expiration Windows */}
         <section className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col gap-xs">
           <div className="flex items-center gap-xs text-primary font-headline text-headline-md">
-            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Clock className="size-4 shrink-0" aria-hidden="true" />
             <h3>1. Validity &amp; Expiration Windows</h3>
           </div>
           <ul className="list-disc pl-5 flex flex-col gap-1 text-body-sm text-on-surface-muted">
@@ -56,7 +56,7 @@ export function MdHhsGuidelinesDrawer({
         {/* Card 2: Practitioner & Organization PSV Rules */}
         <section className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col gap-xs">
           <div className="flex items-center gap-xs text-tertiary font-headline text-headline-md">
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
             <h3>2. Practitioner &amp; Organization PSV Rules</h3>
           </div>
           <div className="flex flex-col gap-xs text-body-sm text-on-surface-muted">
@@ -74,7 +74,7 @@ export function MdHhsGuidelinesDrawer({
         {/* Card 3: MDHHS Edit-Lock & 30-Day Appeal Rules */}
         <section className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col gap-xs">
           <div className="flex items-center gap-xs text-warning font-headline text-headline-md">
-            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Lock className="size-4 shrink-0" aria-hidden="true" />
             <h3>3. Edit-Lock &amp; 30-Day Appeal Rules</h3>
           </div>
           <p className="text-body-sm text-on-surface-muted">
@@ -88,7 +88,7 @@ export function MdHhsGuidelinesDrawer({
         {/* Card 4: MIECC Support & SLA Targets */}
         <section className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col gap-xs">
           <div className="flex items-center gap-xs text-success font-headline text-headline-md">
-            <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Headphones className="size-4 shrink-0" aria-hidden="true" />
             <h3>4. MIECC Support &amp; SLA Targets</h3>
           </div>
           <div className="flex flex-col gap-1 text-body-sm text-on-surface-muted">

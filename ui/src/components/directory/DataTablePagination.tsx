@@ -42,7 +42,7 @@ export function DataTablePagination({
 
         <div className="flex items-center gap-xs text-body-sm text-on-surface-muted">
           <span>Rows per page:</span>
-          <div className="w-[82px]">
+          <div className="w-20.5">
             <CustomSelect
               compact
               searchable={false}
@@ -60,7 +60,7 @@ export function DataTablePagination({
           type="button"
           disabled={pageIndex <= 0}
           onClick={() => onPageIndexChange(pageIndex - 1)}
-          className="h-[32px] px-sm rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
+          className="h-8 px-sm rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
         >
           Prev
         </button>
@@ -75,8 +75,8 @@ export function DataTablePagination({
               onClick={() => onPageIndexChange(pageNumber)}
               className={
                 isCurrent
-                  ? 'w-[32px] h-[32px] rounded-md bg-primary text-on-primary font-label text-label-md tabular-nums'
-                  : 'w-[32px] h-[32px] rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md tabular-nums'
+                  ? 'size-8 rounded-md bg-primary text-on-primary font-label text-label-md tabular-nums'
+                  : 'size-8 rounded-md border border-border-subtle bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md tabular-nums'
               }
             >
               {pageNumber + 1}
@@ -88,7 +88,7 @@ export function DataTablePagination({
           type="button"
           disabled={pageIndex + 1 >= safePageCount}
           onClick={() => onPageIndexChange(pageIndex + 1)}
-          className="h-[32px] px-sm rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
+          className="h-8 px-sm rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface font-label text-label-md transition-colors disabled:border-border-subtle disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed"
         >
           Next
         </button>

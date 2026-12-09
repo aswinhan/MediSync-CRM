@@ -239,8 +239,8 @@ export function OrganizationWizardPage() {
         }
       >
         {wizardToast ? (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-[13px] font-medium text-[#047857]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-success/30 bg-success-subtle px-4 py-3 text-body-md font-medium text-on-success-subtle">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{wizardToast}</span>
           </div>
         ) : null}

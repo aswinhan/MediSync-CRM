@@ -46,10 +46,10 @@ export function ProtectedRoute({
       : requiredAnyPermissions?.join(' | ') ?? 'restricted';
 
     const accessDeniedCard = (
-      <section className="max-w-[576px] bg-surface border border-border-subtle rounded-lg p-xl flex flex-col gap-md">
+      <section className="max-w-144 bg-surface border border-border-subtle rounded-lg p-xl flex flex-col gap-md">
         <div className="flex items-start gap-md">
-          <div className="w-[44px] h-[44px] rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">
-            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+          <div className="size-11 rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">
+            <ShieldAlert className="size-5" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-xs">
             <div className="flex flex-wrap items-center gap-sm">

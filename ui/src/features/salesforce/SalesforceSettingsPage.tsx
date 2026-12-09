@@ -138,7 +138,7 @@ export function SalesforceSettingsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-lg max-w-[1160px]">
+    <div className="flex flex-col gap-lg max-w-290">
       {/* Page Header */}
       <div className="flex flex-col gap-xs">
         <h1 className="font-headline text-headline-display text-on-surface">
@@ -174,7 +174,7 @@ export function SalesforceSettingsPage() {
                 ? 'Connected • Token Valid'
                 : 'Disconnected'
             }
-            icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            icon={<CheckCircle2 className="size-3.5" aria-hidden="true" />}
           />
         </div>
 
@@ -208,7 +208,7 @@ export function SalesforceSettingsPage() {
                   apiVersion: event.target.value,
                 }))
               }
-              className="w-full h-[38px] rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -229,7 +229,7 @@ export function SalesforceSettingsPage() {
                   clientId: event.target.value,
                 }))
               }
-              className="w-full h-[38px] rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -250,7 +250,7 @@ export function SalesforceSettingsPage() {
                   baseUrl: event.target.value,
                 }))
               }
-              className="w-full h-[38px] rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -272,18 +272,18 @@ export function SalesforceSettingsPage() {
                     clientSecretMasked: event.target.value,
                   }))
                 }
-                className="w-full h-[38px] rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full h-9.5 rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <button
                 type="button"
                 onClick={() => setShowSecret((prev) => !prev)}
                 aria-label={showSecret ? 'Hide secret' : 'Show secret'}
-                className="w-[34px] h-[34px] text-on-surface-muted hover:text-on-surface flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2"
+                className="size-8.5 text-on-surface-muted hover:text-on-surface flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2"
               >
                 {showSecret ? (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  <EyeOff className="size-4" aria-hidden="true" />
                 ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  <Eye className="size-4" aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -306,7 +306,7 @@ export function SalesforceSettingsPage() {
                   tokenUrl: event.target.value,
                 }))
               }
-              className="w-full h-[38px] rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
         </div>
@@ -316,7 +316,7 @@ export function SalesforceSettingsPage() {
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               isLoading={isTestingConnection}
-              leftIcon={<Wifi className="h-4 w-4 text-tertiary" aria-hidden="true" />}
+              leftIcon={<Wifi className="size-4 text-tertiary" aria-hidden="true" />}
               onClick={handleTestConnection}
             >
               Test Connection
@@ -328,7 +328,7 @@ export function SalesforceSettingsPage() {
 
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
-            leftIcon={<Save className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<Save className="size-4" aria-hidden="true" />}
             onClick={handleSaveConfiguration}
           >
             Save Configuration
@@ -363,14 +363,14 @@ export function SalesforceSettingsPage() {
               <p className="font-body text-body-sm text-on-surface-muted">
                 Refreshes active behavioral health direct service listings for Organization Step 2 picklists.
               </p>
-              <span className="font-body text-[12px] text-on-surface-muted">
+              <span className="font-body text-body-sm text-on-surface-muted">
                 Last synced: {formState.lastServiceCatalogSyncLabel}
               </span>
             </div>
 
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
-              leftIcon={<RefreshCw className="h-4 w-4 text-primary" aria-hidden="true" />}
+              leftIcon={<RefreshCw className="size-4 text-primary" aria-hidden="true" />}
               onClick={handleSyncServiceCatalog}
               className="w-fit"
             >
@@ -393,14 +393,14 @@ export function SalesforceSettingsPage() {
               <p className="font-body text-body-sm text-on-surface-muted">
                 Synchronizes dynamic <code className="mono-id">RecordType</code> IDs and valid <code className="mono-id">Account_Site__c</code> service locations.
               </p>
-              <span className="font-body text-[12px] text-on-surface-muted">
+              <span className="font-body text-body-sm text-on-surface-muted">
                 Last synced: {formState.lastAccountSitesSyncLabel}
               </span>
             </div>
 
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
-              leftIcon={<CloudDownload className="h-4 w-4 text-tertiary" aria-hidden="true" />}
+              leftIcon={<CloudDownload className="size-4 text-tertiary" aria-hidden="true" />}
               onClick={handleSyncRecordTypesAndSites}
               className="w-fit"
             >
@@ -413,7 +413,7 @@ export function SalesforceSettingsPage() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-[var(--shadow-overlay)]"
+          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
         >
           {toastMessage}
         </div>

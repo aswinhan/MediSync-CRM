@@ -96,7 +96,7 @@ export function DocumentRenewModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-subtle p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="doc-renew-modal-title"
@@ -106,12 +106,12 @@ export function DocumentRenewModal({
         }
       }}
     >
-      <div className="w-full max-w-[540px] rounded-xl border border-border-subtle bg-surface shadow-[var(--shadow-overlay)] flex flex-col overflow-hidden">
+      <div className="w-full max-w-135 rounded-xl border border-border-subtle bg-surface shadow-overlay flex flex-col overflow-hidden">
         {/* Header */}
         <header className="px-5 py-4 border-b border-border-subtle flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#EEF2FF] dark:bg-[#312E81]/60 text-[#4F46E5] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <div className="size-9 rounded-lg bg-primary-subtle text-primary dark:text-indigo-300 flex items-center justify-center shrink-0">
+              <RefreshCw className="size-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
@@ -130,9 +130,9 @@ export function DocumentRenewModal({
             type="button"
             onClick={onClose}
             aria-label="Close document renewal modal"
-            className="w-8 h-8 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle flex items-center justify-center shrink-0"
+            className="size-8 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle flex items-center justify-center shrink-0"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </header>
 
@@ -159,9 +159,9 @@ export function DocumentRenewModal({
           </div>
 
           {/* Supersede & Amendment Notice */}
-          <div className="rounded-lg border border-warning/30 border-l-[3px] border-l-warning bg-warning-subtle p-3.5 flex items-start gap-2.5">
+          <div className="rounded-lg border border-warning/30 border-l-3 border-l-warning bg-warning-subtle p-3.5 flex items-start gap-2.5">
             <AlertTriangle
-              className="h-4 w-4 text-warning shrink-0 mt-0.5"
+              className="size-4 text-warning shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <p className="font-body text-body-sm text-on-warning-subtle leading-snug">
@@ -221,7 +221,7 @@ export function DocumentRenewModal({
             size={BUTTON_SIZE.MD}
             disabled={!canUpload || documentRecord.isSuperseded}
             onClick={handleSubmit}
-            leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<RefreshCw className="size-4" aria-hidden="true" />}
           >
             Upload Replacement &amp; Supersede
           </Button>

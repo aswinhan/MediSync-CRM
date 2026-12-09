@@ -149,8 +149,8 @@ export function Step6OrgReviewSync({
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
+              <ShieldCheck className="size-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="font-headline text-headline-lg text-on-surface">
@@ -187,12 +187,12 @@ export function Step6OrgReviewSync({
               <div className="flex items-center gap-2.5">
                 {checkItem.passed ? (
                   <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-success"
+                    className="size-4 shrink-0 text-success"
                     aria-hidden="true"
                   />
                 ) : (
                   <AlertTriangle
-                    className="h-4 w-4 shrink-0 text-warning"
+                    className="size-4 shrink-0 text-warning"
                     aria-hidden="true"
                   />
                 )}
@@ -284,7 +284,7 @@ export function Step6OrgReviewSync({
             type="button"
             variant={BUTTON_VARIANT.PRIMARY}
             disabled={!canPushSalesforce}
-            leftIcon={<CloudUpload className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<CloudUpload className="size-4" aria-hidden="true" />}
             onClick={onOpenSyncDrawer}
           >
             Review Pre-Flight &amp; Push to Salesforce

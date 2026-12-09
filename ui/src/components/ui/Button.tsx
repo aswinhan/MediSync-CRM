@@ -29,8 +29,8 @@ const VARIANT_CLASS_MAP: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASS_MAP: Record<ButtonSize, string> = {
-  [BUTTON_SIZE.SM]: 'h-[32px] px-sm text-label-md',
-  [BUTTON_SIZE.MD]: 'h-[40px] px-md text-label-lg',
+  [BUTTON_SIZE.SM]: 'h-8 px-sm text-label-md',
+  [BUTTON_SIZE.MD]: 'h-10 px-md text-label-lg',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -68,7 +68,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...restProps}
     >
       {isLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+        <Loader2 className="size-4 animate-spin shrink-0" aria-hidden="true" />
       ) : (
         leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>
       )}

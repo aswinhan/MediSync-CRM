@@ -180,11 +180,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const trimmedEmail = email.trim().toLowerCase();
       const trimmedPassword = password.trim();
 
-      if (!trimmedEmail || !trimmedEmail.includes('@') || trimmedPassword.length < 4) {
+      if (!trimmedEmail || !trimmedEmail.includes('@') || trimmedPassword.length < 12) {
         return {
           ok: false,
           errorMessage:
-            'Enter a valid work email address and password (minimum 4 characters).',
+            'Enter a valid work email address and password (minimum 12 characters).',
         };
       }
 
@@ -238,10 +238,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
         };
       }
 
-      if (password.trim().length < 8) {
+      if (password.trim().length < 12) {
         return {
           ok: false,
-          errorMessage: 'Password must be at least 8 characters long.',
+          errorMessage: 'Password must be at least 12 characters.',
         };
       }
 

@@ -89,7 +89,7 @@ function SearchableNursingCombobox({
 
       <div className="relative">
         <Search
-          className="h-4 w-4 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          className="size-4 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -112,7 +112,7 @@ function SearchableNursingCombobox({
             setQueryText(event.target.value);
             setIsDropdownOpen(true);
           }}
-          className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
@@ -124,7 +124,7 @@ function SearchableNursingCombobox({
       {isDropdownOpen && (
         <ul
           role="listbox"
-          className="absolute top-[68px] left-0 right-0 z-30 max-h-60 overflow-y-auto rounded-md border border-border-subtle bg-surface py-xs shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+          className="absolute top-17 left-0 right-0 z-30 max-h-60 overflow-y-auto rounded-md border border-border-subtle bg-surface py-xs shadow-overlay"
         >
           {filteredOptions.length === 0 ? (
             <li className="px-md py-sm text-body-sm text-on-surface-muted">
@@ -151,7 +151,7 @@ function SearchableNursingCombobox({
                   </span>
                   {isSelected && (
                     <Check
-                      className="h-4 w-4 text-primary shrink-0"
+                      className="size-4 text-primary shrink-0"
                       aria-hidden="true"
                     />
                   )}
@@ -304,9 +304,9 @@ export function Step3LicensesBackground() {
                         ? 'At least 1 license or certification is required'
                         : 'Remove license record'
                     }
-                    className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex items-center justify-center size-8 rounded-md text-on-surface-muted hover:text-error hover:bg-error-subtle transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
+                    <Trash2 className="size-4.5" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -331,8 +331,8 @@ export function Step3LicensesBackground() {
                       }
                       className={
                         activeBranch === LICENSE_BRANCH_TYPE.LICENSE
-                          ? 'h-[36px] px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-[36px] px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                          ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                          : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                       }
                     >
                       License
@@ -347,8 +347,8 @@ export function Step3LicensesBackground() {
                       }
                       className={
                         activeBranch === LICENSE_BRANCH_TYPE.CERTIFICATION
-                          ? 'h-[36px] px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-[36px] px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                          ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                          : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                       }
                     >
                       Certification
@@ -363,8 +363,8 @@ export function Step3LicensesBackground() {
                       }
                       className={
                         activeBranch === LICENSE_BRANCH_TYPE.NURSING
-                          ? 'h-[36px] px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-[36px] px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                          ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                          : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                       }
                     >
                       Nursing Certification
@@ -540,9 +540,9 @@ export function Step3LicensesBackground() {
         <button
           type="button"
           onClick={() => appendLicense(createEmptyLicenseRecord())}
-          className="w-full h-[44px] rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
+          className="w-full h-11 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary-subtle/40 text-on-primary-subtle font-label text-label-lg inline-flex items-center justify-center gap-xs transition-colors duration-150"
         >
-          <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
+          <Plus className="size-4.5" aria-hidden="true" />
           <span>Add License or Certification</span>
         </button>
       </section>
@@ -622,7 +622,7 @@ export function Step3LicensesBackground() {
               <div
                 role="radiogroup"
                 aria-label="Have you been trained in cultural competency?"
-                className="inline-grid grid-cols-2 w-full sm:w-[200px] h-[38px] p-1 rounded-[8px] border border-[#CBD5E1] dark:border-[#2A3454] bg-[#EFF2F6] dark:bg-[#1E2640] gap-1"
+                className="inline-grid grid-cols-2 w-full sm:w-50 h-9.5 p-1 rounded-md border border-border bg-surface-input gap-1"
               >
                 <button
                   type="button"
@@ -635,9 +635,9 @@ export function Step3LicensesBackground() {
                     })
                   }
                   className={[
-                    'rounded-[6px] font-label text-label-md transition-colors duration-150 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+                    'rounded-xs font-label text-label-md transition-colors duration-150 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     culturalCompetencyTrained === YES_NO_CHOICE.YES
-                      ? 'bg-[#4F46E5] text-white shadow-xs'
+                      ? 'bg-primary text-white shadow-xs'
                       : 'text-on-surface-muted hover:text-on-surface',
                   ].join(' ')}
                 >
@@ -657,9 +657,9 @@ export function Step3LicensesBackground() {
                     });
                   }}
                   className={[
-                    'rounded-[6px] font-label text-label-md transition-colors duration-150 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+                    'rounded-xs font-label text-label-md transition-colors duration-150 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     culturalCompetencyTrained === YES_NO_CHOICE.NO
-                      ? 'bg-[#4F46E5] text-white shadow-xs'
+                      ? 'bg-primary text-white shadow-xs'
                       : 'text-on-surface-muted hover:text-on-surface',
                   ].join(' ')}
                 >
@@ -681,7 +681,7 @@ export function Step3LicensesBackground() {
                   id="cultural-competency-details"
                   rows={3}
                   placeholder="Describe completed cultural and linguistic competency CEUs or training..."
-                  className="p-3 rounded-[8px] border border-border bg-surface-input text-body-md text-on-surface focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+                  className="p-3 rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   {...register('culturalCompetencyDetails')}
                 />
                 {errors.culturalCompetencyDetails?.message && (
@@ -772,8 +772,8 @@ export function Step3LicensesBackground() {
                 }}
                 className={
                   currentMalpracticeCoverage === YES_NO_CHOICE.YES
-                    ? 'h-[32px] px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                    : 'h-[32px] px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                    ? 'h-8 px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                    : 'h-8 px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                 }
               >
                 Yes
@@ -791,8 +791,8 @@ export function Step3LicensesBackground() {
                 }}
                 className={
                   currentMalpracticeCoverage === YES_NO_CHOICE.NO
-                    ? 'h-[32px] px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                    : 'h-[32px] px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                    ? 'h-8 px-md rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                    : 'h-8 px-md rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
                 }
               >
                 No

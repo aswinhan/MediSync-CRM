@@ -140,8 +140,8 @@ export function DashboardPage() {
       >
         <article className="h-full bg-surface border border-border-subtle rounded-lg p-lg flex items-center justify-between gap-md">
           <div className="flex items-start gap-md min-w-0">
-            <div className="w-[48px] h-[48px] rounded-full bg-primary-subtle text-primary flex items-center justify-center shrink-0">
-              <Stethoscope className="h-6 w-6" aria-hidden="true" />
+            <div className="size-12 rounded-full bg-primary-subtle text-primary flex items-center justify-center shrink-0">
+              <Stethoscope className="size-6" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-xs min-w-0">
               <h2 className="font-headline text-headline-md text-on-surface">
@@ -170,8 +170,8 @@ export function DashboardPage() {
 
         <article className="h-full bg-surface border border-border-subtle rounded-lg p-lg flex items-center justify-between gap-md">
           <div className="flex items-start gap-md min-w-0">
-            <div className="w-[48px] h-[48px] rounded-full bg-tertiary-subtle text-tertiary flex items-center justify-center shrink-0">
-              <Building2 className="h-6 w-6" aria-hidden="true" />
+            <div className="size-12 rounded-full bg-tertiary-subtle text-tertiary flex items-center justify-center shrink-0">
+              <Building2 className="size-6" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-xs min-w-0">
               <h2 className="font-headline text-headline-md text-on-surface">
@@ -207,7 +207,7 @@ export function DashboardPage() {
         {DASHBOARD_KPI_METRICS.map((kpiItem) => (
           <article
             key={kpiItem.id}
-            className={`h-full bg-surface border border-border-subtle border-t-[3px] ${KPI_BORDER_CLASS_MAP[kpiItem.accentTone]} rounded-lg p-lg flex flex-col justify-between gap-sm`}
+            className={`h-full bg-surface border border-border-subtle border-t-3 ${KPI_BORDER_CLASS_MAP[kpiItem.accentTone]} rounded-lg p-lg flex flex-col justify-between gap-sm`}
           >
             <h2 className="font-label text-label-md text-on-surface-muted">
               {kpiItem.label}
@@ -245,7 +245,7 @@ export function DashboardPage() {
           <div className="overflow-x-auto flex-1">
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-subtle border-b border-border-subtle">
-                <tr className="h-[44px]">
+                <tr className="h-11">
                   <th
                     scope="col"
                     className="px-md font-label text-label-md uppercase text-on-surface-muted"
@@ -303,7 +303,7 @@ export function DashboardPage() {
                     return (
                       <tr
                         key={draftItem.id}
-                        className="h-[56px] hover:bg-surface-subtle/60 transition-colors duration-150"
+                        className="h-14 hover:bg-surface-subtle/60 transition-colors duration-150"
                       >
                         <td className="px-md py-sm">
                           <div className="flex flex-col gap-xs">
@@ -327,7 +327,7 @@ export function DashboardPage() {
                         </td>
 
                         <td className="px-sm py-sm">
-                          <div className="flex flex-col gap-xs w-[116px]">
+                          <div className="flex flex-col gap-xs w-29">
                             <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
                               Step {draftItem.currentStep}/{draftItem.totalSteps} •{' '}
                               {draftItem.completionPercent}%
@@ -371,9 +371,9 @@ export function DashboardPage() {
                                 onClick={() => setDeleteTarget(draftItem)}
                                 aria-label={`Delete ${draftItem.displayName}`}
                                 title="Admin Only: Delete draft record"
-                                className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-md border border-border-subtle bg-surface text-error hover:bg-error-subtle transition-colors duration-150"
+                                className="inline-flex items-center justify-center size-8 rounded-md border border-border-subtle bg-surface text-error hover:bg-error-subtle transition-colors duration-150"
                               >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                <Trash2 className="size-4" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -395,7 +395,7 @@ export function DashboardPage() {
                 Recent Activity Audit Feed
               </h2>
               <History
-                className="h-[18px] w-[18px] text-on-surface-muted"
+                className="size-4.5 text-on-surface-muted"
                 aria-hidden="true"
               />
             </header>
@@ -404,7 +404,7 @@ export function DashboardPage() {
               {RECENT_ACTIVITY_FEED.map((auditEntry) => (
                 <li key={auditEntry.id} className="flex items-start gap-sm">
                   <span
-                    className={`w-[8px] h-[8px] rounded-full shrink-0 mt-1.5 ${AUDIT_DOT_CLASS_MAP[auditEntry.dotTone]}`}
+                    className={`size-2 rounded-full shrink-0 mt-1.5 ${AUDIT_DOT_CLASS_MAP[auditEntry.dotTone]}`}
                     aria-hidden="true"
                   />
                   <div className="flex flex-col">

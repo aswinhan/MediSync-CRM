@@ -64,7 +64,7 @@ export function DocumentPreviewModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-subtle p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="doc-preview-modal-title"
@@ -74,12 +74,12 @@ export function DocumentPreviewModal({
         }
       }}
     >
-      <div className="w-full max-w-4xl max-h-[90vh] rounded-xl border border-border-subtle bg-surface shadow-[var(--shadow-overlay)] flex flex-col overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[90vh] rounded-xl border border-border-subtle bg-surface shadow-overlay flex flex-col overflow-hidden">
         {/* Header */}
         <header className="px-5 py-4 border-b border-border-subtle bg-surface-subtle/60 flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-[#EEF2FF] dark:bg-[#312E81]/60 text-[#4F46E5] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
-              <FileText className="h-5 w-5" aria-hidden="true" />
+            <div className="size-10 rounded-lg bg-primary-subtle text-primary dark:text-indigo-300 flex items-center justify-center shrink-0">
+              <FileText className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -112,7 +112,7 @@ export function DocumentPreviewModal({
                     className="font-label text-primary hover:underline inline-flex items-center gap-1"
                   >
                     <span>{documentRecord.ownerEntityName}</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    <ExternalLink className="size-3" aria-hidden="true" />
                   </Link>
                 </span>
                 <span>
@@ -143,9 +143,9 @@ export function DocumentPreviewModal({
             type="button"
             onClick={onClose}
             aria-label="Close document preview"
-            className="w-8 h-8 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle flex items-center justify-center shrink-0"
+            className="size-8 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle flex items-center justify-center shrink-0"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </header>
 
@@ -157,7 +157,7 @@ export function DocumentPreviewModal({
               size={BUTTON_SIZE.SM}
               aria-label="Zoom out"
               onClick={() => setZoomPercent((z) => Math.max(70, z - 15))}
-              leftIcon={<ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />}
+              leftIcon={<ZoomOut className="size-3.5" aria-hidden="true" />}
             >
               Zoom Out
             </Button>
@@ -169,7 +169,7 @@ export function DocumentPreviewModal({
               size={BUTTON_SIZE.SM}
               aria-label="Zoom in"
               onClick={() => setZoomPercent((z) => Math.min(160, z + 15))}
-              leftIcon={<ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />}
+              leftIcon={<ZoomIn className="size-3.5" aria-hidden="true" />}
             >
               Zoom In
             </Button>
@@ -179,7 +179,7 @@ export function DocumentPreviewModal({
             variant={BUTTON_VARIANT.PRIMARY}
             size={BUTTON_SIZE.SM}
             onClick={() => onDownloadRawPdf(documentRecord)}
-            leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+            leftIcon={<Download className="size-3.5" aria-hidden="true" />}
           >
             Download PDF
           </Button>
@@ -237,7 +237,7 @@ export function DocumentPreviewModal({
                   <div className="h-3 w-5/6 rounded bg-border-subtle" />
                   <div className="h-3 w-full rounded bg-border-subtle" />
                   <div className="h-3 w-4/5 rounded bg-border-subtle" />
-                  <div className="h-3 w-3/4 rounded bg-border-subtle" />
+                  <div className="size-3/4 rounded bg-border-subtle" />
                 </div>
               </div>
             </div>

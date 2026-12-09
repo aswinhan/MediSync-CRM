@@ -54,13 +54,13 @@ export function PullFromSalesforceModal({
     >
       <form
         onSubmit={handleFormSubmit}
-        className="w-full max-w-[460px] bg-surface border border-border-subtle rounded-lg p-lg shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col gap-md"
+        className="w-full max-w-115 bg-surface border border-border-subtle rounded-lg p-lg shadow-overlay flex flex-col gap-md"
         noValidate
       >
         <header className="flex items-center justify-between gap-sm">
           <div className="flex items-center gap-sm">
             <CloudDownload
-              className="h-5 w-5 text-tertiary shrink-0"
+              className="size-5 text-tertiary shrink-0"
               aria-hidden="true"
             />
             <h2
@@ -76,9 +76,9 @@ export function PullFromSalesforceModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-[32px] h-[32px] rounded-md hover:bg-surface-subtle text-on-surface-muted flex items-center justify-center"
+            className="size-8 rounded-md hover:bg-surface-subtle text-on-surface-muted flex items-center justify-center"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </header>
 
@@ -108,7 +108,7 @@ export function PullFromSalesforceModal({
                 setValidationError('');
               }
             }}
-            className="mono-id h-[40px] px-md rounded-md border border-border bg-surface text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="mono-id h-10 px-md rounded-md border border-border bg-surface text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
           {validationError && (
             <p role="alert" className="font-body text-body-sm text-error">

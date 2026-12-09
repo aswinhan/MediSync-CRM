@@ -155,7 +155,7 @@ export function Step5OrgPsv() {
       <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4 xl:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+            <Lock className="size-4 text-on-surface-muted" aria-hidden="true" />
             <span className="font-label text-label-md uppercase tracking-wide text-on-surface-muted">
               Salesforce Calculated PSV Formula Telemetry (Read-Only)
             </span>
@@ -222,8 +222,8 @@ export function Step5OrgPsv() {
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
+              <ShieldCheck className="size-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="font-headline text-headline-lg text-on-surface">
@@ -389,7 +389,7 @@ export function Step5OrgPsv() {
       {/* LARA License Dropdown + Optional Verification Checkboxes */}
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-border-subtle pb-3">
-          <CheckSquare className="h-5 w-5 text-tertiary" aria-hidden="true" />
+          <CheckSquare className="size-5 text-tertiary" aria-hidden="true" />
           <h3 className="font-headline text-headline-md text-on-surface">
             LARA Verification &amp; Supplemental Review Items
           </h3>

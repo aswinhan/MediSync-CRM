@@ -227,7 +227,7 @@ export function TagCombobox<TValue extends string = string>({
                         aria-label={`Remove ${chipLabel}`}
                         className="inline-flex items-center justify-center rounded-full hover:text-error focus:outline-none"
                       >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <X className="size-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </span>
@@ -238,7 +238,7 @@ export function TagCombobox<TValue extends string = string>({
 
           <div className="relative">
             <Search
-              className="h-4 w-4 text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="size-4 text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -263,7 +263,7 @@ export function TagCombobox<TValue extends string = string>({
                 setHighlightedIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              className="w-full h-[36px] pl-8 pr-sm rounded-sm border border-border-subtle bg-neutral text-body-sm text-on-surface placeholder:text-on-surface-muted focus:bg-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed"
+              className="w-full h-9 pl-8 pr-sm rounded-sm border border-border-subtle bg-neutral text-body-sm text-on-surface placeholder:text-on-surface-muted focus:bg-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed"
             />
           </div>
         </div>
@@ -279,7 +279,7 @@ export function TagCombobox<TValue extends string = string>({
               aria-multiselectable="true"
               data-medisync-select-portal="true"
               style={portalStyle}
-              className="max-h-60 overflow-y-auto rounded-[8px] border border-border bg-surface py-1 shadow-[var(--shadow-overlay)]"
+              className="max-h-60 overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-overlay"
             >
               {filteredOptions.length === 0 ? (
                 <li className="px-md py-sm text-body-sm text-on-surface-muted">
@@ -318,7 +318,7 @@ export function TagCombobox<TValue extends string = string>({
                       </span>
                       {isSelected && (
                         <Check
-                          className="h-4 w-4 text-primary shrink-0"
+                          className="size-4 text-primary shrink-0"
                           aria-hidden="true"
                         />
                       )}

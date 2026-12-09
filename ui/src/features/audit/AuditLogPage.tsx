@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -247,26 +247,6 @@ export function AuditLogPage() {
   const columnsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
-      const targetNode = event.target as Node;
-      if (
-        columnsMenuRef.current &&
-        !columnsMenuRef.current.contains(targetNode)
-      ) {
-        setIsColumnsPopoverOpen(false);
-      }
-      if (
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(targetNode)
-      ) {
-        setIsExportPopoverOpen(false);
-      }
-    }
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, []);
-
   const filteredEvents = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
     return auditEvents.filter((eventItem) => {
@@ -435,7 +415,7 @@ export function AuditLogPage() {
           cell: ({ row }) => {
             const eventItem = row.original;
             return (
-              <div className="flex flex-col gap-1 max-w-[380px]">
+              <div className="flex flex-col gap-1 max-w-95">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge
                     variant={ACTION_BADGE_MAP[eventItem.actionType]}
@@ -510,7 +490,7 @@ export function AuditLogPage() {
                 type="button"
                 variant={BUTTON_VARIANT.SECONDARY}
                 size={BUTTON_SIZE.SM}
-                leftIcon={<FileDiff className="h-3.5 w-3.5" aria-hidden="true" />}
+                leftIcon={<FileDiff className="size-3.5" aria-hidden="true" />}
                 onClick={() => setSelectedEvent(row.original)}
               >
                 Inspect Diff
@@ -598,7 +578,7 @@ export function AuditLogPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.VERIFIED}
-              icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+              icon={<ShieldCheck className="size-3.5" aria-hidden="true" />}
               label="SHA-256 Hash Chain Verified"
             />
           </div>
@@ -616,16 +596,16 @@ export function AuditLogPage() {
         aria-label="Audit telemetry summary"
         className="grid grid-cols-1 gap-md sm:grid-cols-2 xl:grid-cols-4"
       >
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Recorded Immutable Events
             </span>
-            <span className="h-8 w-8 rounded-md bg-primary-subtle text-on-primary-subtle flex items-center justify-center shrink-0">
-              <History className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-primary-subtle text-on-primary-subtle flex items-center justify-center shrink-0">
+              <History className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {auditEvents.length}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -633,16 +613,16 @@ export function AuditLogPage() {
           </p>
         </article>
 
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Salesforce Sync Events
             </span>
-            <span className="h-8 w-8 rounded-md bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
-              <CloudUpload className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
+              <CloudUpload className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {syncCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -650,16 +630,16 @@ export function AuditLogPage() {
           </p>
         </article>
 
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               CVO &amp; PSV Lifecycle Actions
             </span>
-            <span className="h-8 w-8 rounded-md bg-psv-subtle text-on-psv-subtle flex items-center justify-center shrink-0">
-              <Activity className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-psv-subtle text-on-psv-subtle flex items-center justify-center shrink-0">
+              <Activity className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {psvAndUpdateCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -667,16 +647,16 @@ export function AuditLogPage() {
           </p>
         </article>
 
-        <article className="bg-surface border border-border-subtle border-t-[3px] border-t-error rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-error rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Admin Soft-Delete Events
             </span>
-            <span className="h-8 w-8 rounded-md bg-error-subtle text-on-error-subtle flex items-center justify-center shrink-0">
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+            <span className="size-8 rounded-md bg-error-subtle text-on-error-subtle flex items-center justify-center shrink-0">
+              <ShieldAlert className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-[30px] leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
             {deleteCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
@@ -691,9 +671,9 @@ export function AuditLogPage() {
         className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-[280px]">
+          <div className="relative flex-1 min-w-70">
             <Search
-              className="h-[18px] w-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -705,7 +685,7 @@ export function AuditLogPage() {
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
               placeholder="Search actor, entity, correlation ID, summary, or reason..."
-              className="w-full h-[38px] pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -713,7 +693,7 @@ export function AuditLogPage() {
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               aria-expanded={showFiltersRow}
-              leftIcon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+              leftIcon={<SlidersHorizontal className="size-4" aria-hidden="true" />}
               onClick={() => setShowFiltersRow((previous) => !previous)}
             >
               More Filters
@@ -731,7 +711,7 @@ export function AuditLogPage() {
               <Button
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isColumnsPopoverOpen}
-                leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Columns3 className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsExportPopoverOpen(false);
                   setIsColumnsPopoverOpen((previous) => !previous);
@@ -776,7 +756,7 @@ export function AuditLogPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 disabled={!canExportAudit}
                 aria-expanded={isExportPopoverOpen}
-                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Download className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setIsColumnsPopoverOpen(false);
                   setIsExportPopoverOpen((previous) => !previous);
@@ -891,7 +871,7 @@ export function AuditLogPage() {
                   aria-label={`Remove filter ${pillItem.label}`}
                   className="hover:text-on-surface flex items-center"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -907,10 +887,10 @@ export function AuditLogPage() {
       {/* Enterprise Audit DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-left">
+          <table className="w-full min-w-260 border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="h-[44px]">
+                <tr key={headerGroup.id} className="h-11">
                   {headerGroup.headers.map((header) => {
                     const canSort = header.column.getCanSort();
                     const sortDirection = header.column.getIsSorted();
@@ -939,15 +919,15 @@ export function AuditLogPage() {
                           >
                             <table.FlexRender header={header} />
                             {sortDirection === 'asc' ? (
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowUp className="size-3.5" aria-hidden="true" />
                             ) : sortDirection === 'desc' ? (
                               <ArrowDown
-                                className="h-3.5 w-3.5"
+                                className="size-3.5"
                                 aria-hidden="true"
                               />
                             ) : (
                               <ArrowUpDown
-                                className="h-3.5 w-3.5 opacity-60"
+                                className="size-3.5 opacity-60"
                                 aria-hidden="true"
                               />
                             )}
@@ -1130,20 +1110,20 @@ export function AuditLogPage() {
                   {copiedNotice ? (
                     <>
                       <CheckCircle2
-                        className="h-3.5 w-3.5 text-success"
+                        className="size-3.5 text-success"
                         aria-hidden="true"
                       />
                       <span>Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Copy className="size-3.5" aria-hidden="true" />
                       <span>Copy Log</span>
                     </>
                   )}
                 </button>
               </div>
-              <pre className="max-h-56 overflow-auto rounded-lg border border-border-subtle bg-secondary p-md font-mono text-[11px] leading-relaxed text-[#E2E8F0]">
+              <pre className="max-h-56 overflow-auto rounded-lg border border-border-subtle bg-secondary p-md font-mono text-micro/relaxed text-slate-200">
                 {resolveChangeLogText(selectedEvent)}
               </pre>
             </div>

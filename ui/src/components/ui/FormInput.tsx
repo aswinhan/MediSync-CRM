@@ -63,7 +63,7 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(function F
               hasError ? errorId : helperText ? helperId : undefined
             }
             className={[
-              'w-full h-[38px] rounded-md border px-[12px] transition-colors duration-150 ease-out focus:outline-none',
+              'w-full h-9.5 rounded-md border px-3 transition-colors duration-150 ease-out focus:outline-none',
               isFormulaReadOnly
                 ? 'bg-surface-subtle text-on-surface-muted border-border-subtle pr-9 cursor-not-allowed'
                 : 'bg-surface-input text-on-surface border-border placeholder:text-on-surface-muted focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed',
@@ -83,7 +83,7 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(function F
               title="Formula / Salesforce-computed read-only field"
               className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-muted"
             >
-              <Lock className="h-4 w-4" aria-hidden="true" />
+              <Lock className="size-4" aria-hidden="true" />
             </span>
           )}
         </div>

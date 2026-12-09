@@ -238,7 +238,7 @@ export function OrgSyncDrawer({
             variant={BUTTON_VARIANT.PRIMARY}
             size={BUTTON_SIZE.MD}
             disabled={!canPush}
-            leftIcon={<CloudUpload className="h-4 w-4" aria-hidden="true" />}
+            leftIcon={<CloudUpload className="size-4" aria-hidden="true" />}
             onClick={onPushToSalesforce}
           >
             Push Organization to Salesforce
@@ -248,8 +248,8 @@ export function OrgSyncDrawer({
     >
       <div className="space-y-5">
         {!hasPushPermission ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-[13px] text-[#B91C1C]">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error-subtle p-3.5 text-body-md text-on-error-subtle">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p>
               Your active RBAC role lacks <span className="font-mono">salesforce:push</span>{' '}
               permission. Switch to Super Admin or Credentialing Admin to push.
@@ -258,9 +258,9 @@ export function OrgSyncDrawer({
         ) : null}
 
         {validationIssueCount > 0 ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13px] text-[#B45309]">
+          <div className="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning-subtle p-3.5 text-body-md text-on-warning-subtle">
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0"
+              className="mt-0.5 size-4 shrink-0"
               aria-hidden="true"
             />
             <p>
@@ -269,9 +269,9 @@ export function OrgSyncDrawer({
             </p>
           </div>
         ) : (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-[13px] text-[#047857]">
+          <div className="flex items-start gap-2.5 rounded-lg border border-success/30 bg-success-subtle p-3.5 text-body-md text-on-success-subtle">
             <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0"
+              className="mt-0.5 size-4 shrink-0"
               aria-hidden="true"
             />
             <p>
@@ -282,28 +282,28 @@ export function OrgSyncDrawer({
         )}
 
         {/* Routing Tier Decision Box */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="rounded-xl border border-border-subtle bg-surface-subtle/60 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <GitBranch
-                className="h-4 w-4 text-[#0E7490]"
+                className="size-4 text-tertiary"
                 aria-hidden="true"
               />
-              <h4 className="text-[13px] font-semibold text-[#0F172A]">
+              <h4 className="text-body-md font-semibold text-on-surface">
                 Salesforce REST Routing Decision
               </h4>
             </div>
-            <span className="font-mono text-[13px] font-bold tabular-nums text-[#0F172A]">
+            <span className="font-mono text-body-md font-bold tabular-nums text-on-surface">
               {totalSubrequests} Subrequests
             </span>
           </div>
 
-          <p className="mt-1.5 text-[12px] text-[#475569]">
+          <p className="mt-1.5 text-body-sm text-on-surface-muted">
             {usesCompositeGraph ? (
               <>
                 Exceeds 25-subrequest Standard Composite ceiling &mdash;
                 automatically upgraded to{' '}
-                <strong className="font-mono text-[#0E7490]">
+                <strong className="font-mono text-tertiary">
                   /services/data/v59.0/composite/graph
                 </strong>{' '}
                 (up to 500 subrequests, zero redundant Service Location GET
@@ -312,7 +312,7 @@ export function OrgSyncDrawer({
             ) : (
               <>
                 Within 25-subrequest threshold &mdash; using{' '}
-                <strong className="font-mono text-[#155EEF]">
+                <strong className="font-mono text-primary">
                   /services/data/v59.0/composite
                 </strong>{' '}
                 with atomic <span className="font-mono">allOrNone: true</span>.
@@ -320,8 +320,8 @@ export function OrgSyncDrawer({
             )}
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5">
-            <span className="text-[11px] font-medium text-[#64748B]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+            <span className="text-micro font-medium text-on-surface-muted">
               Preview Scale Simulator ({ACCOUNT_SITE_OPTIONS.length} Regional
               Sites max):
             </span>
@@ -329,10 +329,10 @@ export function OrgSyncDrawer({
               <button
                 type="button"
                 onClick={() => setSimulatedMultiSiteCount(0)}
-                className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                className={`rounded px-2 py-0.5 text-micro font-semibold ${
                   simulatedMultiSiteCount === 0
-                    ? 'bg-[#0F172A] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] text-[#475569] border border-[#CBD5E1]'
+                    ? 'bg-secondary text-on-secondary'
+                    : 'bg-surface text-on-surface-muted border border-border'
                 }`}
               >
                 Actual ({formValues.serviceLocations.length})
@@ -340,10 +340,10 @@ export function OrgSyncDrawer({
               <button
                 type="button"
                 onClick={() => setSimulatedMultiSiteCount(5)}
-                className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                className={`rounded px-2 py-0.5 text-micro font-semibold ${
                   simulatedMultiSiteCount === 5
-                    ? 'bg-[#0E7490] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] text-[#475569] border border-[#CBD5E1]'
+                    ? 'bg-tertiary text-on-tertiary'
+                    : 'bg-surface text-on-surface-muted border border-border'
                 }`}
               >
                 +5 Sites (&gt;25 Tier 3)
@@ -354,34 +354,34 @@ export function OrgSyncDrawer({
 
         {/* Subrequest Payload Breakdown */}
         <div>
-          <h4 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#475569]">
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+          <h4 className="mb-2 flex items-center gap-1.5 text-body-sm font-semibold uppercase tracking-wide text-on-surface-muted">
+            <Layers className="size-3.5" aria-hidden="true" />
             Payload Graph Breakdown
           </h4>
-          <div className="overflow-hidden rounded-lg border border-[#E2E8F0]">
-            <table className="w-full text-left text-[12px]">
-              <thead className="bg-[#F8FAFC] text-[#64748B]">
+          <div className="overflow-hidden rounded-lg border border-border-subtle">
+            <table className="w-full text-left text-body-sm">
+              <thead className="bg-surface-subtle text-on-surface-muted">
                 <tr>
                   <th className="px-3 py-2 font-semibold">sObject / Resource</th>
                   <th className="px-3 py-2 font-semibold">Op</th>
                   <th className="px-3 py-2 text-right font-semibold">Calls</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] bg-[#FFFFFF]">
+              <tbody className="divide-y divide-border-subtle bg-surface">
                 {breakdownRows.map((rowItem) => (
                   <tr key={rowItem.objectApiName}>
                     <td className="px-3 py-2">
-                      <p className="font-mono text-[11px] font-semibold text-[#0F172A]">
+                      <p className="font-mono text-micro font-semibold text-on-surface">
                         {rowItem.objectApiName}
                       </p>
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="text-micro text-on-surface-muted">
                         {rowItem.notes}
                       </p>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-[#334155]">
+                    <td className="px-3 py-2 font-mono text-micro text-on-surface-muted">
                       {rowItem.operation}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-[#0F172A]">
+                    <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-on-surface">
                       {rowItem.count}
                     </td>
                   </tr>
@@ -394,8 +394,8 @@ export function OrgSyncDrawer({
         {/* Complete_ChangeLog__c Live Diff Preview */}
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <h4 className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#475569]">
-              <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
+            <h4 className="flex items-center gap-1.5 text-body-sm font-semibold uppercase tracking-wide text-on-surface-muted">
+              <FileDiff className="size-3.5" aria-hidden="true" />
               Complete_ChangeLog__c Preview
             </h4>
             <StatusBadge
@@ -405,7 +405,7 @@ export function OrgSyncDrawer({
               label={isEditAmendment ? 'Post-Publish Amendment' : 'Initial Push'}
             />
           </div>
-          <pre className="max-h-44 overflow-auto rounded-lg border border-[#CBD5E1] bg-[#0F172A] p-3 font-mono text-[11px] leading-relaxed text-[#E2E8F0]">
+          <pre className="max-h-44 overflow-auto rounded-lg border border-border bg-secondary p-3 font-mono text-micro/relaxed text-slate-200">
             {changeLogLines.join('\n')}
           </pre>
         </div>

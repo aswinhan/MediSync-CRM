@@ -50,7 +50,7 @@ export function StatusBadge({
   return (
     <span
       className={[
-        'inline-flex w-fit items-center gap-1.5 rounded-full px-[10px] py-[4px] font-label text-label-md leading-none whitespace-nowrap',
+        'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 font-label text-label-md leading-none whitespace-nowrap',
         badgeStyle.container,
         isTabular ? 'tabular-nums' : '',
         className,
@@ -60,7 +60,7 @@ export function StatusBadge({
     >
       {showDot && (
         <span
-          className={`h-1.5 w-1.5 rounded-full shrink-0 ${badgeStyle.dot}`}
+          className={`size-1.5 rounded-full shrink-0 ${badgeStyle.dot}`}
           aria-hidden="true"
         />
       )}
