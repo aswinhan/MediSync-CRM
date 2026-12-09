@@ -1,0 +1,2420 @@
+{
+  "info": {
+    "_postman_id": "480f6c9c-f74a-5319-8ebb-4431c77eed4a",
+    "name": "MediSync CRM — Enterprise Provider Credentialing & PSV API",
+    "description": "Complete Postman v2.1 collection covering all 57 endpoints across MediSync.Host and all 7 domain modules (IdentityAccess, Practitioner, Organization, Documents, SalesforceIntegration, Submissions, ActivityAudit).\n\n### Quick Start\n1. Import BOTH `MediSync_CRM.postman_collection.json` and `MediSync_CRM.postman_environment.json`.\n2. Select the **MediSync Local Dev** environment (adjust `baseUrl` if Aspire assigned a different HTTPS port).\n3. Run **01 - Auth -> Login (SuperAdmin)** first — Postman automatically stores the `__Host-MediSync.Session` cookie, `__Host-MediSync.Antiforgery` cookie, and `{{csrfToken}}` collection variable, and injects `X-CSRF-TOKEN` automatically onto all `POST`/`PUT`/`PATCH`/`DELETE` requests.\n4. Seeded sample IDs (`practitionerId`, `organizationId`, `documentId`) work immediately out-of-the-box in Development.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Automatically attach X-CSRF-TOKEN on all mutating /api/v1/* requests.",
+          "const method = pm.request.method.toUpperCase();",
+          "if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {",
+          "  const token = pm.collectionVariables.get('csrfToken') || pm.environment.get('csrfToken');",
+          "  if (token && !pm.request.headers.has('X-CSRF-TOKEN')) {",
+          "    pm.request.headers.upsert({ key: 'X-CSRF-TOKEN', value: token });",
+          "  }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Automatically refresh {{csrfToken}} whenever an auth response returns it.",
+          "try {",
+          "  const ct = pm.response.headers.get('Content-Type') || '';",
+          "  if (ct.includes('json') && pm.response.code >= 200 && pm.response.code < 300) {",
+          "    const json = pm.response.json();",
+          "    if (json && json.csrfToken) {",
+          "      pm.collectionVariables.set('csrfToken', json.csrfToken);",
+          "    }",
+          "  }",
+          "} catch (_) {}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "currentUserId",
+      "value": ""
+    },
+    {
+      "key": "roleId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "practitionerId",
+      "value": "aaaa0001-0001-0001-0001-000000000001"
+    },
+    {
+      "key": "practitionerRowVersion",
+      "value": ""
+    },
+    {
+      "key": "organizationId",
+      "value": "bbbb0001-0001-0001-0001-000000000001"
+    },
+    {
+      "key": "organizationRowVersion",
+      "value": ""
+    },
+    {
+      "key": "documentId",
+      "value": "cccc0001-0001-0001-0001-000000000001"
+    },
+    {
+      "key": "orgDocumentId",
+      "value": "dddd0001-0001-0001-0001-000000000001"
+    },
+    {
+      "key": "submissionJobId",
+      "value": ""
+    },
+    {
+      "key": "auditEventId",
+      "value": ""
+    },
+    {
+      "key": "entityType",
+      "value": "practitioner"
+    },
+    {
+      "key": "entityId",
+      "value": "aaaa0001-0001-0001-0001-000000000001"
+    },
+    {
+      "key": "sfProfileId",
+      "value": "a20BZ000001sVvXYAU"
+    },
+    {
+      "key": "environmentKey",
+      "value": "SIT"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health & Diagnostics",
+      "description": "ServiceDefaults liveness & readiness probes.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Checks ASP.NET Core /health readiness probe."
+          },
+          "response": []
+        },
+        {
+          "name": "Aliveness Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alive"
+              ]
+            },
+            "description": "Checks ASP.NET Core /alive liveness probe."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Auth (Database BFF Cookie + CSRF)",
+      "description": "Simplified DB credentials auth backed by Redis ITicketStore cookie + X-CSRF-TOKEN.",
+      "item": [
+        {
+          "name": "Login (SuperAdmin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Signs in using seeded SuperAdmin credentials (aswin@medisync.local / MediSync!Dev2026) and captures csrfToken automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{loginEmail}}\",\n  \"password\": \"{{loginPassword}}\",\n  \"rememberMe\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data.csrfToken) pm.collectionVariables.set('csrfToken', data.csrfToken);",
+                  "if (data.userId) pm.collectionVariables.set('currentUserId', data.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register New User (Defaults to ReadOnlyViewer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Registers a new active user; automatically assigns ONLY ReadOnlyViewer role.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jordan Taylor\",\n  \"email\": \"jordan.taylor@medisync.local\",\n  \"password\": \"MediSync!User2026\",\n  \"confirmPassword\": \"MediSync!User2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.userId) pm.collectionVariables.set('userId', data.userId);",
+                  "if (data.csrfToken) pm.collectionVariables.set('csrfToken', data.csrfToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current Authenticated Session (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Returns active user profile, roles, resolved Permissions[], and refreshes X-CSRF-TOKEN."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.csrfToken) pm.collectionVariables.set('csrfToken', data.csrfToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the Redis session ticket and clears the __Host-MediSync.Session cookie."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Users & RBAC (SuperAdmin / RbacManage)",
+      "description": "Role management, dynamic permission toggles, uniform Users DataTable, and SuperAdmin role promotion.",
+      "item": [
+        {
+          "name": "List All Roles & Permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rbac/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rbac",
+                "roles"
+              ]
+            },
+            "description": "Lists all 6 roles and their assigned permission codes. Auto-captures roleId for CvoSpecialist."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const roles = pm.response.json();",
+                  "if (Array.isArray(roles) && roles.length > 0) {",
+                  "  const spec = roles.find(r => r.name === 'CvoSpecialist') || roles[0];",
+                  "  pm.collectionVariables.set('roleId', spec.roleId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Role Permissions",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rbac/roles/{{roleId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rbac",
+                "roles",
+                "{{roleId}}",
+                "permissions"
+              ]
+            },
+            "description": "Updates permission codes for a role and evicts Redis permission caches.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissionCodes\": [\n    \"practitioner:read\",\n    \"practitioner:create\",\n    \"practitioner:edit-cvo\",\n    \"organization:read\",\n    \"organization:create\",\n    \"organization:edit-cvo\",\n    \"documents:upload\",\n    \"documents:download\",\n    \"salesforce:pull\",\n    \"audit:view\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Query RBAC Users (Uniform DataTable)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rbac/users?page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rbac",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "fullname",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "asc",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Server-side paginated DataTable query supporting search, role, status, sortBy, sortDir, page, pageSize."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const page = pm.response.json();",
+                  "if (page.items && page.items.length > 0) {",
+                  "  const viewer = page.items.find(u => u.roles && u.roles.includes('ReadOnlyViewer')) || page.items[0];",
+                  "  pm.collectionVariables.set('userId', viewer.userId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create RBAC User (Admin Provisioned)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rbac/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rbac",
+                "users"
+              ]
+            },
+            "description": "Directly provisions an enterprise user with an assigned role and temporary password.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"casey.miller@medisync.local\",\n  \"fullName\": \"Casey Miller\",\n  \"roleName\": \"CvoSpecialist\",\n  \"temporaryPassword\": \"MediSync!Temp2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const user = pm.response.json();",
+                  "if (user.userId) pm.collectionVariables.set('userId', user.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update User Role (SuperAdmin Promotion)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rbac/users/{{userId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rbac",
+                "users",
+                "{{userId}}",
+                "role"
+              ]
+            },
+            "description": "Promotes or updates a registered user's role (ReadOnlyViewer -> CvoSpecialist, PsvVerifier, CredentialingAdmin, ComplianceAuditor, SuperAdmin).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"CvoSpecialist\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Activate / Deactivate User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rbac/users/{{userId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rbac",
+                "users",
+                "{{userId}}",
+                "status"
+              ]
+            },
+            "description": "Enables or disables user login access cleanly.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Practitioners (104-Field CVO + PSV)",
+      "description": "Uniform Directory query, hybrid relational + native SQL Server 2025 JSON draft/PSV/complete/amend/soft-delete.",
+      "item": [
+        {
+          "name": "Query Practitioners Directory (Paged)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners?page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "profileStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "psvStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "expiryWindowDays",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "syncStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "displayname",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "asc",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Server-side DataTable query across Name, NPI, TaxIdHash, SF ID, statuses, expiry windows (30/60/90/expired)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Practitioner Draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners"
+              ]
+            },
+            "description": "Creates a new Practitioner profile draft with 104 MDHHS fields and auto-captures practitionerId + RowVersionBase64.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileDocument\": {\n    \"submissionDetails\": {\n      \"submissionDate\": \"2026-12-09\",\n      \"submittedByEmail\": \"aswin@medisync.local\",\n      \"salesforceProfileId\": null\n    },\n    \"practitionerIdentity\": {\n      \"firstName\": \"Claire\",\n      \"middleName\": \"M\",\n      \"lastName\": \"Kowalczyk\",\n      \"preferredName\": \"Dr. Claire Kowalczyk\",\n      \"dateOfBirth\": \"1986-04-14\",\n      \"taxIdRaw\": \"384910244\",\n      \"individualNpi\": \"1487920134\",\n      \"isMedicareProvider\": true,\n      \"medicareNumber\": \"MI8842019\",\n      \"caqhId\": \"15928374\",\n      \"primaryEmail\": \"claire.kowalczyk@michiganbh.org\",\n      \"phoneNumber\": \"313-555-0148\"\n    },\n    \"officeAddress\": {\n      \"street1\": \"400 Renaissance Center, Suite 1200\",\n      \"street2\": null,\n      \"city\": \"Detroit\",\n      \"state\": \"MI\",\n      \"zipCode\": \"48243\",\n      \"county\": \"Wayne\"\n    },\n    \"homeAddress\": {\n      \"street1\": \"1142 Lakepointe St\",\n      \"street2\": null,\n      \"city\": \"Grosse Pointe Park\",\n      \"state\": \"MI\",\n      \"zipCode\": \"48230\",\n      \"county\": \"Wayne\"\n    },\n    \"sameAsOfficeAddress\": false,\n    \"educationRecords\": [\n      {\n        \"degree\": \"MD\",\n        \"collegeName\": \"Wayne State University School of Medicine\",\n        \"collegeAddress\": \"540 E Canfield St, Detroit, MI 48201\",\n        \"graduationDate\": \"2014-05-15\"\n      }\n    ],\n    \"postGraduateMedicalTrainingRecords\": [\n      {\n        \"programName\": \"Psychiatry Residency\",\n        \"institutionName\": \"Michigan Medicine\",\n        \"trainingType\": \"Residency\",\n        \"specialty\": \"Psychiatry\",\n        \"startDate\": \"2014-07-01\",\n        \"endDate\": \"2018-06-30\"\n      }\n    ],\n    \"hospitalAffiliations\": [\n      {\n        \"hospitalName\": \"Henry Ford Behavioral Health Center\",\n        \"hospitalAddress\": \"1 Ford Place, Detroit, MI 48202\",\n        \"category\": \"Active Staff\",\n        \"startDate\": \"2019-01-15\",\n        \"endDate\": null,\n        \"isCurrentAffiliation\": true\n      }\n    ],\n    \"licensesAndCertifications\": [\n      {\n        \"licenseCertificationType\": 0,\n        \"laraLicenseType\": \"Medicine\",\n        \"otherLicenseType\": null,\n        \"boardCertification\": null,\n        \"otherBoardCertification\": null,\n        \"nursingCertification\": null,\n        \"licenseNumber\": \"4301109283\",\n        \"issueDate\": \"2024-01-01\",\n        \"expirationDate\": \"2027-01-31\",\n        \"issuingState\": \"MI\",\n        \"status\": \"Active\",\n        \"documentRef\": {\n          \"documentId\": \"{{documentId}}\",\n          \"fileName\": \"LARA_Medicine_License.pdf\",\n          \"expirationDate\": \"2027-01-31\",\n          \"status\": \"Active\"\n        }\n      }\n    ],\n    \"professionalBackground\": {\n      \"specialties\": [\n        \"Adult Psychiatry\",\n        \"Co-Occurring Disorders\"\n      ],\n      \"otherSpecialty\": null,\n      \"languagesSpoken\": [\n        \"English\",\n        \"Polish\"\n      ],\n      \"culturalCompetencyTrained\": \"Yes\",\n      \"certificateOfLiability\": true,\n      \"certificateOfLiabilityExpirationDate\": \"2027-06-30\",\n      \"certificateOfLiabilityDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"Certificate_Of_Liability.pdf\",\n        \"expirationDate\": \"2027-06-30\",\n        \"status\": \"Active\"\n      },\n      \"currentMalpracticeInsuranceCoverage\": \"Yes\",\n      \"malpracticeExpirationDate\": \"2027-06-30\",\n      \"malpracticeDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"Malpractice_Coverage.pdf\",\n        \"expirationDate\": \"2027-06-30\",\n        \"status\": \"Active\"\n      },\n      \"malpracticeExplanation\": null,\n      \"malpracticeCarrier\": \"Coverys Michigan\",\n      \"malpracticePolicyNumber\": \"CV-994021\",\n      \"malpracticeCoverageAmount\": \"$1,000,000 / $3,000,000\"\n    },\n    \"workHistory\": {\n      \"fiveYearWorkHistory\": true,\n      \"fiveYearWorkHistoryDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"Work_History_CV.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"sixMonthEmploymentGap\": \"No\",\n      \"gapStartDate\": null,\n      \"gapEndDate\": null,\n      \"gapActivity\": null,\n      \"gapReason\": null\n    },\n    \"disclosuresAndAttestations\": {\n      \"canPerformEssentialDuties\": \"Yes\",\n      \"canPerformEssentialDutiesReason\": null,\n      \"lackOfPresentIllegalDrugUse\": \"Yes\",\n      \"lackOfPresentIllegalDrugUseExplanation\": null,\n      \"historyOfLossOfLicense\": \"No\",\n      \"historyOfLossOfLicenseExplanation\": null,\n      \"historyOfFelonyConvictions\": \"No\",\n      \"historyOfFelonyConvictionsExplanation\": null,\n      \"historyOfLossOrLimitationsOfPrivileges\": \"No\",\n      \"historyOfLossOrLimitationsOfPrivilegesExplanation\": null,\n      \"appealNoticeAcknowledged\": true,\n      \"credentialingAcknowledgement\": true,\n      \"attestationSignature\": \"Claire M Kowalczyk, MD\",\n      \"attestationSignedAtUtc\": \"2026-12-09T12:00:00Z\"\n    },\n    \"psvDetails\": {\n      \"psvId\": \"PSV-2026-0091\",\n      \"psvType\": \"Cred\",\n      \"psvRecordStatus\": 2,\n      \"psvCreationDate\": \"2026-12-01\",\n      \"psvCompletionDate\": \"2026-12-09\",\n      \"psvExpirationDate\": \"2028-12-09\",\n      \"primarySourceVerifier\": \"Priya Patel\",\n      \"psvOwner\": \"Aswin Admin\",\n      \"verifierAccreditingOrganization\": \"NCQA\",\n      \"otherAccreditingOrganization\": null,\n      \"ichatBackgroundCheck\": true,\n      \"ichatDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"ICHAT_Clearance.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"workforceBackgroundCheck\": false,\n      \"workforceDocumentRef\": null,\n      \"medicareOptOut\": false,\n      \"medicareOptOutDocumentRef\": null,\n      \"laraUploaded\": true,\n      \"laraLicenseType\": \"Medicine\",\n      \"laraDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"LARA_PSV_Verification.pdf\",\n        \"expirationDate\": \"2027-01-31\",\n        \"status\": \"Active\"\n      },\n      \"officialTranscript\": false,\n      \"officialTranscriptDocumentRef\": null,\n      \"degreeVerification\": false,\n      \"degreeVerificationDocumentRef\": null,\n      \"ecfmg\": false,\n      \"ecfmgDocumentRef\": null,\n      \"amaVerification\": false,\n      \"amaDocumentRef\": null,\n      \"aoaVerification\": false,\n      \"aoaDocumentRef\": null,\n      \"mdhhsSanctionedProviderCheck\": true,\n      \"mdhhsSanctionedDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"MDHHS_Sanctioned_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"officeOfInspectorGeneralCheck\": true,\n      \"oigDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"OIG_LEIE_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"samGovCheck\": true,\n      \"samGovDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"SAM_Gov_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"miPublicSexOffenderRegistryCheck\": true,\n      \"miPsorDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"MI_PSOR_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"nationalSexOffenderRegistryCheck\": true,\n      \"nationalPsorDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"NSOPW_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.id) pm.collectionVariables.set('practitionerId', res.id);",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('practitionerRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Practitioner Detail by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners/{{practitionerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners",
+                "{{practitionerId}}"
+              ]
+            },
+            "description": "Reads full PractitionerProfileDocument, LastPublishedSnapshot, and updates practitionerRowVersion."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('practitionerRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save Practitioner Draft (PATCH + If-Match)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{practitionerRowVersion}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners/{{practitionerId}}/draft?step=3&wizardExit=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners",
+                "{{practitionerId}}",
+                "draft"
+              ],
+              "query": [
+                {
+                  "key": "step",
+                  "value": "3",
+                  "disabled": false
+                },
+                {
+                  "key": "wizardExit",
+                  "value": "false",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Enforces optimistic concurrency via If-Match RowVersionBase64 and records a coalesced DraftCheckpoint in ActivityAudit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileDocument\": {\n    \"submissionDetails\": {\n      \"submissionDate\": \"2026-12-09\",\n      \"submittedByEmail\": \"aswin@medisync.local\",\n      \"salesforceProfileId\": null\n    },\n    \"practitionerIdentity\": {\n      \"firstName\": \"Claire\",\n      \"middleName\": \"M\",\n      \"lastName\": \"Kowalczyk\",\n      \"preferredName\": \"Dr. Claire Kowalczyk\",\n      \"dateOfBirth\": \"1986-04-14\",\n      \"taxIdRaw\": \"384910244\",\n      \"individualNpi\": \"1487920134\",\n      \"isMedicareProvider\": true,\n      \"medicareNumber\": \"MI8842019\",\n      \"caqhId\": \"15928374\",\n      \"primaryEmail\": \"claire.kowalczyk@michiganbh.org\",\n      \"phoneNumber\": \"313-555-0148\"\n    },\n    \"officeAddress\": {\n      \"street1\": \"400 Renaissance Center, Suite 1200\",\n      \"street2\": null,\n      \"city\": \"Detroit\",\n      \"state\": \"MI\",\n      \"zipCode\": \"48243\",\n      \"county\": \"Wayne\"\n    },\n    \"homeAddress\": {\n      \"street1\": \"1142 Lakepointe St\",\n      \"street2\": null,\n      \"city\": \"Grosse Pointe Park\",\n      \"state\": \"MI\",\n      \"zipCode\": \"48230\",\n      \"county\": \"Wayne\"\n    },\n    \"sameAsOfficeAddress\": false,\n    \"educationRecords\": [\n      {\n        \"degree\": \"MD\",\n        \"collegeName\": \"Wayne State University School of Medicine\",\n        \"collegeAddress\": \"540 E Canfield St, Detroit, MI 48201\",\n        \"graduationDate\": \"2014-05-15\"\n      }\n    ],\n    \"postGraduateMedicalTrainingRecords\": [\n      {\n        \"programName\": \"Psychiatry Residency\",\n        \"institutionName\": \"Michigan Medicine\",\n        \"trainingType\": \"Residency\",\n        \"specialty\": \"Psychiatry\",\n        \"startDate\": \"2014-07-01\",\n        \"endDate\": \"2018-06-30\"\n      }\n    ],\n    \"hospitalAffiliations\": [\n      {\n        \"hospitalName\": \"Henry Ford Behavioral Health Center\",\n        \"hospitalAddress\": \"1 Ford Place, Detroit, MI 48202\",\n        \"category\": \"Active Staff\",\n        \"startDate\": \"2019-01-15\",\n        \"endDate\": null,\n        \"isCurrentAffiliation\": true\n      }\n    ],\n    \"licensesAndCertifications\": [\n      {\n        \"licenseCertificationType\": 0,\n        \"laraLicenseType\": \"Medicine\",\n        \"otherLicenseType\": null,\n        \"boardCertification\": null,\n        \"otherBoardCertification\": null,\n        \"nursingCertification\": null,\n        \"licenseNumber\": \"4301109283\",\n        \"issueDate\": \"2024-01-01\",\n        \"expirationDate\": \"2027-01-31\",\n        \"issuingState\": \"MI\",\n        \"status\": \"Active\",\n        \"documentRef\": {\n          \"documentId\": \"{{documentId}}\",\n          \"fileName\": \"LARA_Medicine_License.pdf\",\n          \"expirationDate\": \"2027-01-31\",\n          \"status\": \"Active\"\n        }\n      }\n    ],\n    \"professionalBackground\": {\n      \"specialties\": [\n        \"Adult Psychiatry\",\n        \"Co-Occurring Disorders\"\n      ],\n      \"otherSpecialty\": null,\n      \"languagesSpoken\": [\n        \"English\",\n        \"Polish\"\n      ],\n      \"culturalCompetencyTrained\": \"Yes\",\n      \"certificateOfLiability\": true,\n      \"certificateOfLiabilityExpirationDate\": \"2027-06-30\",\n      \"certificateOfLiabilityDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"Certificate_Of_Liability.pdf\",\n        \"expirationDate\": \"2027-06-30\",\n        \"status\": \"Active\"\n      },\n      \"currentMalpracticeInsuranceCoverage\": \"Yes\",\n      \"malpracticeExpirationDate\": \"2027-06-30\",\n      \"malpracticeDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"Malpractice_Coverage.pdf\",\n        \"expirationDate\": \"2027-06-30\",\n        \"status\": \"Active\"\n      },\n      \"malpracticeExplanation\": null,\n      \"malpracticeCarrier\": \"Coverys Michigan\",\n      \"malpracticePolicyNumber\": \"CV-994021\",\n      \"malpracticeCoverageAmount\": \"$1,000,000 / $3,000,000\"\n    },\n    \"workHistory\": {\n      \"fiveYearWorkHistory\": true,\n      \"fiveYearWorkHistoryDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"Work_History_CV.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"sixMonthEmploymentGap\": \"No\",\n      \"gapStartDate\": null,\n      \"gapEndDate\": null,\n      \"gapActivity\": null,\n      \"gapReason\": null\n    },\n    \"disclosuresAndAttestations\": {\n      \"canPerformEssentialDuties\": \"Yes\",\n      \"canPerformEssentialDutiesReason\": null,\n      \"lackOfPresentIllegalDrugUse\": \"Yes\",\n      \"lackOfPresentIllegalDrugUseExplanation\": null,\n      \"historyOfLossOfLicense\": \"No\",\n      \"historyOfLossOfLicenseExplanation\": null,\n      \"historyOfFelonyConvictions\": \"No\",\n      \"historyOfFelonyConvictionsExplanation\": null,\n      \"historyOfLossOrLimitationsOfPrivileges\": \"No\",\n      \"historyOfLossOrLimitationsOfPrivilegesExplanation\": null,\n      \"appealNoticeAcknowledged\": true,\n      \"credentialingAcknowledgement\": true,\n      \"attestationSignature\": \"Claire M Kowalczyk, MD\",\n      \"attestationSignedAtUtc\": \"2026-12-09T12:00:00Z\"\n    },\n    \"psvDetails\": {\n      \"psvId\": \"PSV-2026-0091\",\n      \"psvType\": \"Cred\",\n      \"psvRecordStatus\": 2,\n      \"psvCreationDate\": \"2026-12-01\",\n      \"psvCompletionDate\": \"2026-12-09\",\n      \"psvExpirationDate\": \"2028-12-09\",\n      \"primarySourceVerifier\": \"Priya Patel\",\n      \"psvOwner\": \"Aswin Admin\",\n      \"verifierAccreditingOrganization\": \"NCQA\",\n      \"otherAccreditingOrganization\": null,\n      \"ichatBackgroundCheck\": true,\n      \"ichatDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"ICHAT_Clearance.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"workforceBackgroundCheck\": false,\n      \"workforceDocumentRef\": null,\n      \"medicareOptOut\": false,\n      \"medicareOptOutDocumentRef\": null,\n      \"laraUploaded\": true,\n      \"laraLicenseType\": \"Medicine\",\n      \"laraDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"LARA_PSV_Verification.pdf\",\n        \"expirationDate\": \"2027-01-31\",\n        \"status\": \"Active\"\n      },\n      \"officialTranscript\": false,\n      \"officialTranscriptDocumentRef\": null,\n      \"degreeVerification\": false,\n      \"degreeVerificationDocumentRef\": null,\n      \"ecfmg\": false,\n      \"ecfmgDocumentRef\": null,\n      \"amaVerification\": false,\n      \"amaDocumentRef\": null,\n      \"aoaVerification\": false,\n      \"aoaDocumentRef\": null,\n      \"mdhhsSanctionedProviderCheck\": true,\n      \"mdhhsSanctionedDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"MDHHS_Sanctioned_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"officeOfInspectorGeneralCheck\": true,\n      \"oigDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"OIG_LEIE_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"samGovCheck\": true,\n      \"samGovDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"SAM_Gov_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"miPublicSexOffenderRegistryCheck\": true,\n      \"miPsorDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"MI_PSOR_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"nationalSexOffenderRegistryCheck\": true,\n      \"nationalPsorDocumentRef\": {\n        \"documentId\": \"{{documentId}}\",\n        \"fileName\": \"NSOPW_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('practitionerRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Practitioner PSV (PATCH + If-Match)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{practitionerRowVersion}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners/{{practitionerId}}/psv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners",
+                "{{practitionerId}}",
+                "psv"
+              ]
+            },
+            "description": "Updates Practitioner Primary Source Verification details (returns 423 Locked if EditLockedInCrm).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"psvDetails\": {\n    \"psvId\": \"PSV-2026-0091\",\n    \"psvType\": \"Cred\",\n    \"psvRecordStatus\": 2,\n    \"psvCreationDate\": \"2026-12-01\",\n    \"psvCompletionDate\": \"2026-12-09\",\n    \"psvExpirationDate\": \"2028-12-09\",\n    \"primarySourceVerifier\": \"Priya Patel\",\n    \"psvOwner\": \"Aswin Admin\",\n    \"verifierAccreditingOrganization\": \"NCQA\",\n    \"otherAccreditingOrganization\": null,\n    \"ichatBackgroundCheck\": true,\n    \"ichatDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"ICHAT_Clearance.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"workforceBackgroundCheck\": false,\n    \"workforceDocumentRef\": null,\n    \"medicareOptOut\": false,\n    \"medicareOptOutDocumentRef\": null,\n    \"laraUploaded\": true,\n    \"laraLicenseType\": \"Medicine\",\n    \"laraDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"LARA_PSV_Verification.pdf\",\n      \"expirationDate\": \"2027-01-31\",\n      \"status\": \"Active\"\n    },\n    \"officialTranscript\": false,\n    \"officialTranscriptDocumentRef\": null,\n    \"degreeVerification\": false,\n    \"degreeVerificationDocumentRef\": null,\n    \"ecfmg\": false,\n    \"ecfmgDocumentRef\": null,\n    \"amaVerification\": false,\n    \"amaDocumentRef\": null,\n    \"aoaVerification\": false,\n    \"aoaDocumentRef\": null,\n    \"mdhhsSanctionedProviderCheck\": true,\n    \"mdhhsSanctionedDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"MDHHS_Sanctioned_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"officeOfInspectorGeneralCheck\": true,\n    \"oigDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"OIG_LEIE_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"samGovCheck\": true,\n    \"samGovDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"SAM_Gov_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"miPublicSexOffenderRegistryCheck\": true,\n    \"miPsorDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"MI_PSOR_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"nationalSexOffenderRegistryCheck\": true,\n    \"nationalPsorDocumentRef\": {\n      \"documentId\": \"{{documentId}}\",\n      \"fileName\": \"NSOPW_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('practitionerRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Practitioner (Strict MDHHS Publish Gate)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners/{{practitionerId}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners",
+                "{{practitionerId}}",
+                "complete"
+              ]
+            },
+            "description": "Runs strict MDHHS validation (1-of-2 Background, 1-of-6 Edu/LARA, 5-of-5 Registry, Disclosures) and transitions to Completed."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('practitionerRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Amend Published Practitioner",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners/{{practitionerId}}/amend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners",
+                "{{practitionerId}}",
+                "amend"
+              ]
+            },
+            "description": "Transitions a Published practitioner to AmendmentDraft so Complete_ChangeLog__c can track edits."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('practitionerRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Soft-Delete Practitioner (Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/practitioners/{{practitionerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "practitioners",
+                "{{practitionerId}}"
+              ]
+            },
+            "description": "Requires Permissions.PractitionerDelete and a non-empty audit reason; sets IsDeleted=true and logs SoftDeleted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Duplicate test profile created during API verification.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Organizations (117-Field CVO + PSV)",
+      "description": "Uniform Directory query, Service Locations + Direct Services + Facilities, Accreditation, Disclosures, and PSV.",
+      "item": [
+        {
+          "name": "Query Organizations Directory (Paged)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations?page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "profileStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "psvStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "expiryWindowDays",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "syncStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "legalorganizationname",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "asc",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Server-side DataTable query returning lightweight OrganizationSummaryDto rows with independent ProfileStatus and PsvStatus."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Organization Draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations"
+              ]
+            },
+            "description": "Creates a new Organization profile draft covering all 117 MDHHS fields and auto-captures organizationId + RowVersionBase64.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileDocument\": {\n    \"submissionDetails\": {\n      \"submissionDate\": \"2026-12-09\",\n      \"submittedByEmail\": \"aswin@medisync.local\",\n      \"salesforceProfileId\": null\n    },\n    \"organizationDetails\": {\n      \"legalOrganizationName\": \"Oakland Regional Behavioral Health Partners\",\n      \"salesforceProfileId\": null,\n      \"taxIdRaw\": \"382910455\",\n      \"organizationNpi\": \"1928374650\",\n      \"groupAffiliation\": \"Oakland Integrated Health\",\n      \"website\": \"https://oaklandbhp.example.org\",\n      \"primaryEmail\": \"credentialing@oaklandbhp.example.org\",\n      \"culturalCompetencyTrained\": true,\n      \"languagesSpoken\": [\n        \"English\",\n        \"Spanish\",\n        \"Arabic\"\n      ],\n      \"medicaidEnrolled\": true,\n      \"medicareEnrolled\": true,\n      \"interpretationServicesOffered\": true,\n      \"isOrganizationAccredited\": true,\n      \"hasSpecialtyKnownFor\": true,\n      \"specialties\": [\n        \"Outpatient Mental Health\",\n        \"Substance Use Disorder\"\n      ],\n      \"specialtyOther\": null,\n      \"officeSecondaryPhone\": \"248-555-0199\",\n      \"officePhone\": \"248-555-0100\",\n      \"officeFax\": \"248-555-0101\"\n    },\n    \"officeAddress\": {\n      \"street1\": \"25500 Meadowbrook Rd, Suite 200\",\n      \"street2\": null,\n      \"city\": \"Novi\",\n      \"state\": \"MI\",\n      \"zipCode\": \"48375\",\n      \"county\": \"Oakland\"\n    },\n    \"credentialingContacts\": [\n      {\n        \"firstName\": \"Sarah\",\n        \"lastName\": \"Jenkins\",\n        \"role\": \"Credentialing Director\",\n        \"email\": \"sjenkins@oaklandbhp.example.org\",\n        \"phone\": \"248-555-0122\",\n        \"isPrimary\": true\n      }\n    ],\n    \"serviceLocations\": [\n      {\n        \"accountSiteId\": \"001t000000OrgSite1\",\n        \"accountSiteLabel\": \"Novi Main Outpatient Center\",\n        \"hoursOfOperation\": \"Mon-Fri 8:00 AM - 6:00 PM\",\n        \"accessibilityAccommodations\": [\n          \"Wheelchair Accessible\",\n          \"ASL Interpreter\"\n        ],\n        \"accessibilityOther\": null,\n        \"licensedFacility\": true,\n        \"facilityLicenseConfirmed\": true,\n        \"facilityLicenseNumber\": \"LARA-SUD-90211\",\n        \"facilityLicenseExpiration\": \"2027-09-30\",\n        \"facilityLicenseStatus\": \"Active\",\n        \"facilityLicenseDocumentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Facility_License.pdf\",\n          \"expirationDate\": \"2027-09-30\",\n          \"status\": \"Active\"\n        },\n        \"directServices\": [\n          {\n            \"serviceListingId\": \"a1Bt000000SvcOutp1\",\n            \"serviceName\": \"Outpatient Behavioral Therapy\",\n            \"isCertification\": true,\n            \"serviceLocationLicenseNumber\": \"SVC-1001\",\n            \"serviceLocationLicenseExpiration\": \"2027-09-30\",\n            \"serviceLocationLicenseStatus\": \"Active\"\n          }\n        ]\n      }\n    ],\n    \"accreditationInfo\": {\n      \"isOrganizationAccredited\": true,\n      \"accreditingBody\": \"CARF\",\n      \"accreditingBodyOther\": null,\n      \"lastAccreditationSurveyDate\": \"2025-05-15\",\n      \"accreditationStartDate\": \"2025-06-01\",\n      \"accreditationEndDate\": \"2028-05-31\",\n      \"proofOfAccreditation\": true,\n      \"proofOfAccreditationExpiration\": \"2028-05-31\",\n      \"proofOfAccreditationStatus\": \"Active\",\n      \"proofOfAccreditationDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"CARF_Accreditation.pdf\",\n        \"expirationDate\": \"2028-05-31\",\n        \"status\": \"Active\"\n      }\n    },\n    \"organizationDocuments\": {\n      \"w9\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_W9.pdf\",\n          \"expirationDate\": \"2027-12-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-12-31\",\n        \"status\": \"Active\"\n      },\n      \"disclosureForm\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Disclosure_Form.pdf\",\n          \"expirationDate\": \"2027-12-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-12-31\",\n        \"status\": \"Active\"\n      },\n      \"professionalLiability\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Prof_Liability.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      },\n      \"commercialLiability\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Commercial_Liability.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      },\n      \"workersCompensation\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Workers_Comp.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      },\n      \"cyberLiabilityApplicable\": true,\n      \"cyberLiability\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Cyber_Liability.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      }\n    },\n    \"organizationDisclosuresAndAttestation\": {\n      \"appealNoticeAcknowledged\": true,\n      \"fiveYearOrgLiabilityClaims\": 0,\n      \"fiveYearOrgLiabilityClaimsExplanation\": null,\n      \"orgAccreditationRevokedOrLimited\": 0,\n      \"orgAccreditationRevokedOrLimitedExplanation\": null,\n      \"actionPendingCurrentAccreditation\": 0,\n      \"actionPendingCurrentAccreditationExplanation\": null,\n      \"actionPendingOrgLicense\": 0,\n      \"actionPendingOrgLicenseExplanation\": null,\n      \"orgMedicaidSanctions\": 0,\n      \"orgMedicaidSanctionsExplanation\": null,\n      \"orgMedicareSanctions\": 0,\n      \"orgMedicareSanctionsExplanation\": null,\n      \"orgInsuranceInitiallyRefused\": 0,\n      \"orgInsuranceInitiallyRefusedExplanation\": null,\n      \"orgDefendantSudPayment50k\": 0,\n      \"orgDefendantSudPayment50kExplanation\": null,\n      \"orgMalpracticeClaimsSud\": 0,\n      \"orgMalpracticeClaimsSudExplanation\": null,\n      \"credentialingAcknowledgement\": true,\n      \"attestationSignature\": \"Sarah Jenkins, Director\",\n      \"attestationDate\": \"2026-12-09\"\n    },\n    \"organizationPsvDetails\": {\n      \"psvId\": \"PSV-ORG-2026-0042\",\n      \"psvType\": \"Cred\",\n      \"psvExpirationDate\": \"2028-12-09\",\n      \"oneHundredEightyDaysPassed\": false,\n      \"psvSubscriptionDeadline\": \"2027-06-07\",\n      \"daysUntilSubscriptionDeadline\": 180,\n      \"psvRecordStatus\": 2,\n      \"psvCreationDate\": \"2026-12-01\",\n      \"psvCompletionDate\": \"2026-12-09\",\n      \"primarySourceVerifier\": \"Priya Patel\",\n      \"psvOwner\": \"Aswin Admin\",\n      \"verifierAccreditingOrganization\": \"CARF\",\n      \"otherAccreditingOrganization\": null,\n      \"mdhhsSanctionedProviderCheck\": true,\n      \"mdhhsSanctionedDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"MDHHS_Org_Sanctioned.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"officeOfInspectorGeneralCheck\": true,\n      \"oigDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"OIG_Org_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"samGovCheck\": true,\n      \"samGovDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"SAM_Org_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"laraUploaded\": true,\n      \"laraLicenseType\": \"Social Worker\",\n      \"laraDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"LARA_Org_License.pdf\",\n        \"expirationDate\": \"2027-09-30\",\n        \"status\": \"Active\"\n      },\n      \"proofOfAccreditationVerified\": true,\n      \"disciplinaryStatusChecked\": true,\n      \"orgLiabilityClaimsVerified\": true,\n      \"onSiteQualityAssessmentCompleted\": false\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.id) pm.collectionVariables.set('organizationId', res.id);",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('organizationRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Organization Detail by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            },
+            "description": "Reads full OrganizationProfileDocument and updates organizationRowVersion."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('organizationRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save Organization Draft (PATCH + If-Match)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{organizationRowVersion}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/draft?step=2&wizardExit=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "{{organizationId}}",
+                "draft"
+              ],
+              "query": [
+                {
+                  "key": "step",
+                  "value": "2",
+                  "disabled": false
+                },
+                {
+                  "key": "wizardExit",
+                  "value": "false",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Enforces optimistic concurrency via If-Match RowVersionBase64 and records a coalesced DraftCheckpoint.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileDocument\": {\n    \"submissionDetails\": {\n      \"submissionDate\": \"2026-12-09\",\n      \"submittedByEmail\": \"aswin@medisync.local\",\n      \"salesforceProfileId\": null\n    },\n    \"organizationDetails\": {\n      \"legalOrganizationName\": \"Oakland Regional Behavioral Health Partners\",\n      \"salesforceProfileId\": null,\n      \"taxIdRaw\": \"382910455\",\n      \"organizationNpi\": \"1928374650\",\n      \"groupAffiliation\": \"Oakland Integrated Health\",\n      \"website\": \"https://oaklandbhp.example.org\",\n      \"primaryEmail\": \"credentialing@oaklandbhp.example.org\",\n      \"culturalCompetencyTrained\": true,\n      \"languagesSpoken\": [\n        \"English\",\n        \"Spanish\",\n        \"Arabic\"\n      ],\n      \"medicaidEnrolled\": true,\n      \"medicareEnrolled\": true,\n      \"interpretationServicesOffered\": true,\n      \"isOrganizationAccredited\": true,\n      \"hasSpecialtyKnownFor\": true,\n      \"specialties\": [\n        \"Outpatient Mental Health\",\n        \"Substance Use Disorder\"\n      ],\n      \"specialtyOther\": null,\n      \"officeSecondaryPhone\": \"248-555-0199\",\n      \"officePhone\": \"248-555-0100\",\n      \"officeFax\": \"248-555-0101\"\n    },\n    \"officeAddress\": {\n      \"street1\": \"25500 Meadowbrook Rd, Suite 200\",\n      \"street2\": null,\n      \"city\": \"Novi\",\n      \"state\": \"MI\",\n      \"zipCode\": \"48375\",\n      \"county\": \"Oakland\"\n    },\n    \"credentialingContacts\": [\n      {\n        \"firstName\": \"Sarah\",\n        \"lastName\": \"Jenkins\",\n        \"role\": \"Credentialing Director\",\n        \"email\": \"sjenkins@oaklandbhp.example.org\",\n        \"phone\": \"248-555-0122\",\n        \"isPrimary\": true\n      }\n    ],\n    \"serviceLocations\": [\n      {\n        \"accountSiteId\": \"001t000000OrgSite1\",\n        \"accountSiteLabel\": \"Novi Main Outpatient Center\",\n        \"hoursOfOperation\": \"Mon-Fri 8:00 AM - 6:00 PM\",\n        \"accessibilityAccommodations\": [\n          \"Wheelchair Accessible\",\n          \"ASL Interpreter\"\n        ],\n        \"accessibilityOther\": null,\n        \"licensedFacility\": true,\n        \"facilityLicenseConfirmed\": true,\n        \"facilityLicenseNumber\": \"LARA-SUD-90211\",\n        \"facilityLicenseExpiration\": \"2027-09-30\",\n        \"facilityLicenseStatus\": \"Active\",\n        \"facilityLicenseDocumentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Facility_License.pdf\",\n          \"expirationDate\": \"2027-09-30\",\n          \"status\": \"Active\"\n        },\n        \"directServices\": [\n          {\n            \"serviceListingId\": \"a1Bt000000SvcOutp1\",\n            \"serviceName\": \"Outpatient Behavioral Therapy\",\n            \"isCertification\": true,\n            \"serviceLocationLicenseNumber\": \"SVC-1001\",\n            \"serviceLocationLicenseExpiration\": \"2027-09-30\",\n            \"serviceLocationLicenseStatus\": \"Active\"\n          }\n        ]\n      }\n    ],\n    \"accreditationInfo\": {\n      \"isOrganizationAccredited\": true,\n      \"accreditingBody\": \"CARF\",\n      \"accreditingBodyOther\": null,\n      \"lastAccreditationSurveyDate\": \"2025-05-15\",\n      \"accreditationStartDate\": \"2025-06-01\",\n      \"accreditationEndDate\": \"2028-05-31\",\n      \"proofOfAccreditation\": true,\n      \"proofOfAccreditationExpiration\": \"2028-05-31\",\n      \"proofOfAccreditationStatus\": \"Active\",\n      \"proofOfAccreditationDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"CARF_Accreditation.pdf\",\n        \"expirationDate\": \"2028-05-31\",\n        \"status\": \"Active\"\n      }\n    },\n    \"organizationDocuments\": {\n      \"w9\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_W9.pdf\",\n          \"expirationDate\": \"2027-12-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-12-31\",\n        \"status\": \"Active\"\n      },\n      \"disclosureForm\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Disclosure_Form.pdf\",\n          \"expirationDate\": \"2027-12-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-12-31\",\n        \"status\": \"Active\"\n      },\n      \"professionalLiability\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Prof_Liability.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      },\n      \"commercialLiability\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Commercial_Liability.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      },\n      \"workersCompensation\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Workers_Comp.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      },\n      \"cyberLiabilityApplicable\": true,\n      \"cyberLiability\": {\n        \"documentRef\": {\n          \"documentId\": \"{{orgDocumentId}}\",\n          \"fileName\": \"Org_Cyber_Liability.pdf\",\n          \"expirationDate\": \"2027-08-31\",\n          \"status\": \"Active\"\n        },\n        \"expirationDate\": \"2027-08-31\",\n        \"status\": \"Active\"\n      }\n    },\n    \"organizationDisclosuresAndAttestation\": {\n      \"appealNoticeAcknowledged\": true,\n      \"fiveYearOrgLiabilityClaims\": 0,\n      \"fiveYearOrgLiabilityClaimsExplanation\": null,\n      \"orgAccreditationRevokedOrLimited\": 0,\n      \"orgAccreditationRevokedOrLimitedExplanation\": null,\n      \"actionPendingCurrentAccreditation\": 0,\n      \"actionPendingCurrentAccreditationExplanation\": null,\n      \"actionPendingOrgLicense\": 0,\n      \"actionPendingOrgLicenseExplanation\": null,\n      \"orgMedicaidSanctions\": 0,\n      \"orgMedicaidSanctionsExplanation\": null,\n      \"orgMedicareSanctions\": 0,\n      \"orgMedicareSanctionsExplanation\": null,\n      \"orgInsuranceInitiallyRefused\": 0,\n      \"orgInsuranceInitiallyRefusedExplanation\": null,\n      \"orgDefendantSudPayment50k\": 0,\n      \"orgDefendantSudPayment50kExplanation\": null,\n      \"orgMalpracticeClaimsSud\": 0,\n      \"orgMalpracticeClaimsSudExplanation\": null,\n      \"credentialingAcknowledgement\": true,\n      \"attestationSignature\": \"Sarah Jenkins, Director\",\n      \"attestationDate\": \"2026-12-09\"\n    },\n    \"organizationPsvDetails\": {\n      \"psvId\": \"PSV-ORG-2026-0042\",\n      \"psvType\": \"Cred\",\n      \"psvExpirationDate\": \"2028-12-09\",\n      \"oneHundredEightyDaysPassed\": false,\n      \"psvSubscriptionDeadline\": \"2027-06-07\",\n      \"daysUntilSubscriptionDeadline\": 180,\n      \"psvRecordStatus\": 2,\n      \"psvCreationDate\": \"2026-12-01\",\n      \"psvCompletionDate\": \"2026-12-09\",\n      \"primarySourceVerifier\": \"Priya Patel\",\n      \"psvOwner\": \"Aswin Admin\",\n      \"verifierAccreditingOrganization\": \"CARF\",\n      \"otherAccreditingOrganization\": null,\n      \"mdhhsSanctionedProviderCheck\": true,\n      \"mdhhsSanctionedDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"MDHHS_Org_Sanctioned.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"officeOfInspectorGeneralCheck\": true,\n      \"oigDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"OIG_Org_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"samGovCheck\": true,\n      \"samGovDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"SAM_Org_Check.pdf\",\n        \"expirationDate\": null,\n        \"status\": \"Active\"\n      },\n      \"laraUploaded\": true,\n      \"laraLicenseType\": \"Social Worker\",\n      \"laraDocumentRef\": {\n        \"documentId\": \"{{orgDocumentId}}\",\n        \"fileName\": \"LARA_Org_License.pdf\",\n        \"expirationDate\": \"2027-09-30\",\n        \"status\": \"Active\"\n      },\n      \"proofOfAccreditationVerified\": true,\n      \"disciplinaryStatusChecked\": true,\n      \"orgLiabilityClaimsVerified\": true,\n      \"onSiteQualityAssessmentCompleted\": false\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('organizationRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Organization PSV (PATCH + If-Match)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{organizationRowVersion}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/psv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "{{organizationId}}",
+                "psv"
+              ]
+            },
+            "description": "Updates Organization PSV section (returns 423 Locked if EditLockedInCrm).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationPsvDetails\": {\n    \"psvId\": \"PSV-ORG-2026-0042\",\n    \"psvType\": \"Cred\",\n    \"psvExpirationDate\": \"2028-12-09\",\n    \"oneHundredEightyDaysPassed\": false,\n    \"psvSubscriptionDeadline\": \"2027-06-07\",\n    \"daysUntilSubscriptionDeadline\": 180,\n    \"psvRecordStatus\": 2,\n    \"psvCreationDate\": \"2026-12-01\",\n    \"psvCompletionDate\": \"2026-12-09\",\n    \"primarySourceVerifier\": \"Priya Patel\",\n    \"psvOwner\": \"Aswin Admin\",\n    \"verifierAccreditingOrganization\": \"CARF\",\n    \"otherAccreditingOrganization\": null,\n    \"mdhhsSanctionedProviderCheck\": true,\n    \"mdhhsSanctionedDocumentRef\": {\n      \"documentId\": \"{{orgDocumentId}}\",\n      \"fileName\": \"MDHHS_Org_Sanctioned.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"officeOfInspectorGeneralCheck\": true,\n    \"oigDocumentRef\": {\n      \"documentId\": \"{{orgDocumentId}}\",\n      \"fileName\": \"OIG_Org_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"samGovCheck\": true,\n    \"samGovDocumentRef\": {\n      \"documentId\": \"{{orgDocumentId}}\",\n      \"fileName\": \"SAM_Org_Check.pdf\",\n      \"expirationDate\": null,\n      \"status\": \"Active\"\n    },\n    \"laraUploaded\": true,\n    \"laraLicenseType\": \"Social Worker\",\n    \"laraDocumentRef\": {\n      \"documentId\": \"{{orgDocumentId}}\",\n      \"fileName\": \"LARA_Org_License.pdf\",\n      \"expirationDate\": \"2027-09-30\",\n      \"status\": \"Active\"\n    },\n    \"proofOfAccreditationVerified\": true,\n    \"disciplinaryStatusChecked\": true,\n    \"orgLiabilityClaimsVerified\": true,\n    \"onSiteQualityAssessmentCompleted\": false\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('organizationRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Organization (Strict MDHHS Publish Gate)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "{{organizationId}}",
+                "complete"
+              ]
+            },
+            "description": "Validates ServiceLocations, DirectServices, 5+1 Docs, 9 Disclosures (3-opt Yes/N/A vs 2-opt Yes), and 3/3 Sanctions."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('organizationRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Amend Published Organization",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/amend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "{{organizationId}}",
+                "amend"
+              ]
+            },
+            "description": "Transitions a Published Organization to AmendmentDraft for Complete_ChangeLog__c diffing."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.rowVersionBase64) pm.collectionVariables.set('organizationRowVersion', res.rowVersionBase64);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Soft-Delete Organization (Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            },
+            "description": "Requires Permissions.OrganizationDelete and a deletion reason; sets IsDeleted=true and logs SoftDeleted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Duplicate test organization profile created during API verification.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Document Vault (Detached Blob + Superseding)",
+      "description": "Centralized Document Vault KPIs, uniform paged grid, PDF upload (%PDF- magic byte check), replacement superseding, stream preview, metadata, archival, and expiring alerts.",
+      "item": [
+        {
+          "name": "Get Document Vault Summary KPIs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "summary"
+              ]
+            },
+            "description": "Returns { totalActivePdfs, totalStoredBytes, expiringWithin30Days, expiringIn60To90Days, expiredCount }."
+          },
+          "response": []
+        },
+        {
+          "name": "Query Document Vault (Paged)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents?page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityType",
+                  "value": "All",
+                  "disabled": true
+                },
+                {
+                  "key": "documentCategory",
+                  "value": "All",
+                  "disabled": true
+                },
+                {
+                  "key": "expirationStatus",
+                  "value": "All",
+                  "disabled": true
+                },
+                {
+                  "key": "syncStatus",
+                  "value": "All",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAtUtc",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Server-side Document Vault DataTable query."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const page = pm.response.json();",
+                  "if (page.items && page.items.length > 0) {",
+                  "  pm.collectionVariables.set('documentId', page.items[0].documentId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload Credentialing PDF (Multipart)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "Select a .pdf file in the 'file' form field (<=15 MB, %PDF- magic bytes checked). ownerEntityType: Practitioner | Organization; ucDocumentType: e.g. LaraLicense, CertificateOfLiability, W9.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "ownerEntityType",
+                  "value": "Practitioner",
+                  "type": "text"
+                },
+                {
+                  "key": "ownerEntityId",
+                  "value": "{{practitionerId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "ucDocumentType",
+                  "value": "LaraLicense",
+                  "type": "text"
+                },
+                {
+                  "key": "childItemKey",
+                  "value": "license-1",
+                  "type": "text"
+                },
+                {
+                  "key": "expirationDate",
+                  "value": "2027-12-31",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.documentId) pm.collectionVariables.set('documentId', res.documentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace / Renew Document PDF (Multipart + Supersede)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{documentId}}/replace",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{documentId}}",
+                "replace"
+              ]
+            },
+            "description": "Uploads a replacement .pdf, marks previous version IsSuperseded=true, and transitions Published owner profiles to AmendmentDraft.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "expirationDate",
+                  "value": "2028-12-31",
+                  "type": "text"
+                },
+                {
+                  "key": "documentStatus",
+                  "value": "Active",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.documentId) pm.collectionVariables.set('documentId', res.documentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stream PDF Preview Inline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{documentId}}/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{documentId}}",
+                "stream"
+              ]
+            },
+            "description": "Streams inline application/pdf and records DocumentPreviewed in ActivityAudit."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Document Metadata (Expiration / Status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{documentId}}/metadata",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{documentId}}",
+                "metadata"
+              ]
+            },
+            "description": "Updates expirationDate and/or documentStatus (0=Active, 1=Expired).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expirationDate\": \"2028-06-30\",\n  \"documentStatus\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Archive Document (Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{documentId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{documentId}}",
+                "archive"
+              ]
+            },
+            "description": "Soft-archives a document with a mandatory reason and logs DocumentArchived.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Superseded test artifact archived after verification.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Expiring Documents (30 / 60 / 90 Days)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/expiring?days=90&includeExpired=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "expiring"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "90",
+                  "disabled": false
+                },
+                {
+                  "key": "includeExpired",
+                  "value": "true",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Returns active non-superseded documents expiring within the specified window or already expired."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Salesforce Integration & Settings (v59.0)",
+      "description": "Preflight tier calculation, 3-Tier Composite/Graph push, Salesforce pull, Service_Listing__c & Account_Site__c lookups, and Admin Environment Settings.",
+      "item": [
+        {
+          "name": "Pre-Flight Push Check (Practitioner)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/preflight/practitioner/{{practitionerId}}?environment=SIT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "preflight",
+                "practitioner",
+                "{{practitionerId}}"
+              ],
+              "query": [
+                {
+                  "key": "environment",
+                  "value": "SIT",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Evaluates strict publish rules, Base64 PDF sizes, subrequest counts, DispatchTier, and Complete_ChangeLog__c preview."
+          },
+          "response": []
+        },
+        {
+          "name": "Push Profile to MDHHS Salesforce",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/push/practitioner/{{practitionerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "push",
+                "practitioner",
+                "{{practitionerId}}"
+              ]
+            },
+            "description": "Executes adaptive Tier 1/2/3 push (entityType can be 'practitioner' or 'organization').",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"push-{{practitionerId}}-001\",\n  \"targetEnvironment\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Pull Credentialing Profile from Salesforce",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/pull/practitioner",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "pull",
+                "practitioner"
+              ]
+            },
+            "description": "Queries Salesforce Credentialing_Profile__c/{Id}, inspects Application_Status__c for EditLock, and syncs local state.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"salesforceProfileId\": \"{{sfProfileId}}\",\n  \"targetEnvironment\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lookup Service Listings (Service_Listing__c)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/lookups/service-listings?refresh=false&environment=SIT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "lookups",
+                "service-listings"
+              ],
+              "query": [
+                {
+                  "key": "refresh",
+                  "value": "false",
+                  "disabled": false
+                },
+                {
+                  "key": "environment",
+                  "value": "SIT",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Returns Redis-cached active certification Service_Listing__c items."
+          },
+          "response": []
+        },
+        {
+          "name": "Lookup Account Sites (Account_Site__c)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/lookups/account-sites/{{sfProfileId}}?environment=SIT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "lookups",
+                "account-sites",
+                "{{sfProfileId}}"
+              ],
+              "query": [
+                {
+                  "key": "environment",
+                  "value": "SIT",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Resolves valid Account_Site__c IDs for an Organization's Service Locations."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Active Salesforce Environment Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/environment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "environment"
+              ]
+            },
+            "description": "Returns active environment and configured endpoints (SuperAdmin / RbacManage)."
+          },
+          "response": []
+        },
+        {
+          "name": "Switch Active Salesforce Environment",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/environment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "environment"
+              ]
+            },
+            "description": "Switches active target environment (0=SIT, 1=UAT, 2=Training, 3=Prod).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"environment\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Salesforce Settings (Masked Secrets)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "settings"
+              ]
+            },
+            "description": "Returns all 4 environments from salesforce.EnvironmentConfigurations with masked ClientSecret values."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Salesforce Environment Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/settings/{{environmentKey}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "settings",
+                "{{environmentKey}}"
+              ]
+            },
+            "description": "Updates URLs, ClientId, Username, IsActiveEnvironment, and optionally rotates encrypted ClientSecret.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"baseUrl\": \"https://mdhhs--sit.sandbox.my.salesforce.com\",\n  \"tokenUrl\": \"https://mdhhs--sit.sandbox.my.salesforce.com/services/oauth2/token\",\n  \"apiVersion\": \"v59.0\",\n  \"clientId\": \"sample-connected-app-client-id\",\n  \"integrationUsername\": \"medisync.integration@mdhhs.mi.gov.sit\",\n  \"isActiveEnvironment\": true,\n  \"newClientSecret\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Test Salesforce Connection (OAuth2 + Limits)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/settings/{{environmentKey}}/test-connection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "settings",
+                "{{environmentKey}}",
+                "test-connection"
+              ]
+            },
+            "description": "Tests grant_type=client_credentials token acquisition and /services/data/v59.0/limits."
+          },
+          "response": []
+        },
+        {
+          "name": "Sync Salesforce Service Catalog & RecordTypes",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/salesforce/settings/sync-catalog",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "salesforce",
+                "settings",
+                "sync-catalog"
+              ]
+            },
+            "description": "Refreshes Service_Listing__c and RecordType metadata into Redis and updates LastCatalogSyncUtc."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Sync Queue & Submissions Outbox",
+      "description": "Dedicated Sync Queue KPIs, ready/failed & history tabs, batch push, and Submissions outbox jobs.",
+      "item": [
+        {
+          "name": "Get Sync Queue Summary KPIs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sync-queue/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sync-queue",
+                "summary"
+              ]
+            },
+            "description": "Returns { readyToSync, syncing, syncedToday, syncFailed }."
+          },
+          "response": []
+        },
+        {
+          "name": "Query Sync Queue (Ready/Failed or History)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sync-queue?tab=ready_and_failed&entityType=All&page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sync-queue"
+              ],
+              "query": [
+                {
+                  "key": "tab",
+                  "value": "ready_and_failed",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityType",
+                  "value": "All",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Supports tab='ready_and_failed' or 'history', entityType='All' | 'Practitioner' | 'Organization'."
+          },
+          "response": []
+        },
+        {
+          "name": "Batch Push Selected Profiles to Salesforce",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sync-queue/batch-push",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sync-queue",
+                "batch-push"
+              ]
+            },
+            "description": "Runs preflight + push for selected profiles (entityType: 0=Practitioner, 1=Organization) and marks synced Document ContentVersions.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"entityType\": 0,\n      \"entityId\": \"{{practitionerId}}\"\n    },\n    {\n      \"entityType\": 1,\n      \"entityId\": \"{{organizationId}}\"\n    }\n  ],\n  \"targetEnvironment\": \"SIT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Query Submission Jobs Outbox",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions?page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "submissions"
+              ],
+              "query": [
+                {
+                  "key": "entityType",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Lists persisted submissions.SubmissionJobs records."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const page = pm.response.json();",
+                  "if (page.items && page.items.length > 0) {",
+                  "  pm.collectionVariables.set('submissionJobId', page.items[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Submission Job Detail by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions/{{submissionJobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "submissions",
+                "{{submissionJobId}}"
+              ]
+            },
+            "description": "Returns full SubmissionJobDto including RequestSummaryJson and SalesforceResponseJson."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 - Activity Audit (HIPAA Immutable Hash-Chain)",
+      "description": "Audit summary KPIs, filterable event log, Before/After + Complete_ChangeLog__c inspector, SHA-256 hash-chain verifier, and CSV export.",
+      "item": [
+        {
+          "name": "Get Activity Audit Summary KPIs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "summary"
+              ]
+            },
+            "description": "Returns 30-day logged events, profiles created/published, Salesforce dispatches & success rate, and admin/RBAC changes."
+          },
+          "response": []
+        },
+        {
+          "name": "Query Activity Audit Events (Paged)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit?page=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityType",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "timestampUtc",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Filterable HIPAA audit query. Non-admins without full AuditView see only their own events."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const page = pm.response.json();",
+                  "if (page.items && page.items.length > 0) {",
+                  "  pm.collectionVariables.set('auditEventId', page.items[0].eventId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Audit Event Detail & Diff Inspector",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/{{auditEventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "{{auditEventId}}"
+              ]
+            },
+            "description": "Returns full Before/After redacted JSON diff array, row hashes, and MDHHS Complete_ChangeLog__c preview."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify SHA-256 Hash-Chain Integrity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/verify-chain",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "verify-chain"
+              ]
+            },
+            "description": "Walks audit.ActivityEvents by SequenceNumber and verifies every CurrentRowHash over PreviousRowHash + canonical payload."
+          },
+          "response": []
+        },
+        {
+          "name": "Export Filtered Audit Log CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityType",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entityId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Streams CSV export of filtered audit records (requires Permissions.AuditExport)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

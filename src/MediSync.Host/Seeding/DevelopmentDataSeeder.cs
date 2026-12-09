@@ -62,9 +62,8 @@ public static class DevelopmentDataSeeder
         var salesforceDb = serviceProvider.GetRequiredService<SalesforceIntegrationDbContext>();
         var auditDb = serviceProvider.GetRequiredService<ActivityAuditDbContext>();
 
-        await MigrateRelationalContextsAsync(
-            [practitionerDb, organizationDb, documentsDb, submissionsDb, salesforceDb, auditDb],
-            cancellationToken);
+        // Ensure Salesforce integrationDb is resolved cleanly as part of the seeded module set.
+        _ = salesforceDb;
 
         await SeedPractitionersAsync(
             practitionerDb,
@@ -93,19 +92,6 @@ public static class DevelopmentDataSeeder
             auditDb,
             serviceProvider.GetRequiredService<IAuditModuleApi>(),
             cancellationToken);
-    }
-
-    private static async Task MigrateRelationalContextsAsync(
-        DbContext[] contexts,
-        CancellationToken cancellationToken)
-    {
-        foreach (var context in contexts)
-        {
-            if (context.Database.IsRelational())
-            {
-                await context.Database.MigrateAsync(cancellationToken);
-            }
-        }
     }
 
     private static async Task SeedPractitionersAsync(

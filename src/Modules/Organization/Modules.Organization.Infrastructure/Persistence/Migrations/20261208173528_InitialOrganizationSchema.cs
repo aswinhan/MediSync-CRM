@@ -89,7 +89,7 @@ namespace Modules.Organization.Infrastructure.Persistence.Migrations
                 CREATE JSON INDEX IX_OrganizationProfiles_DocumentJson
                 ON organization.OrganizationProfiles (ProfileDocument)
                 FOR ('$.AccreditationInfo.AccreditingBody', '$.ServiceLocations', '$.CredentialingContacts', '$.OrganizationDetails.Specialties')
-                WITH (OPTIMIZE_FOR_ARRAY_SEARCH = ON, ONLINE = OFF);
+                WITH (OPTIMIZE_FOR_ARRAY_SEARCH = ON);
                 """);
         }
 

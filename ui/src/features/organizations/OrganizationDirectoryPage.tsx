@@ -1093,7 +1093,7 @@ export function OrganizationDirectoryPage() {
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
               <Edit3 className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
-              <span>Edit Organization</span>
+              <span>Edit Organization Profile</span>
             </button>
 
             <button
@@ -1121,7 +1121,7 @@ export function OrganizationDirectoryPage() {
               className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
               <FileCheck2 className="h-4 w-4 text-tertiary" aria-hidden="true" />
-              <span>Open Org PSV</span>
+              <span>Open PSV Workbench</span>
             </button>
 
             {canViewAudit && (
@@ -1138,7 +1138,7 @@ export function OrganizationDirectoryPage() {
                   className="h-4 w-4 text-on-surface-muted"
                   aria-hidden="true"
                 />
-                <span>Activity Audit</span>
+                <span>View Activity Audit History</span>
               </button>
             )}
 

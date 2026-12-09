@@ -54,7 +54,7 @@ public static class IdentityAccessModuleExtensions
 
         services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
         {
-            options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
+            options.Stores.SchemaVersion = IdentitySchemaVersions.Version1;
             options.User.RequireUniqueEmail = true;
             options.Lockout.AllowedForNewUsers = true;
             options.Lockout.MaxFailedAccessAttempts = 5;
@@ -96,14 +96,20 @@ public static class IdentityAccessModuleExtensions
         return services;
     }
 
-    public static async Task SeedIdentityAccessDevelopmentAsync(
+    public static async Task MigrateIdentityAccessAsync(
         this WebApplication application,
         CancellationToken cancellationToken = default)
     {
         using var scope = application.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>();
         await dbContext.Database.MigrateAsync(cancellationToken);
+    }
 
+    public static async Task SeedIdentityAccessDevelopmentAsync(
+        this WebApplication application,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = application.Services.CreateScope();
         var seeder = scope.ServiceProvider.GetRequiredService<IdentityAccessSeeder>();
         await seeder.SeedAsync(cancellationToken);
     }

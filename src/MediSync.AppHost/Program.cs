@@ -1,6 +1,8 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var sqlServer = builder.AddSqlServer("medisync-sql")
+var sqlPassword = builder.AddParameter("sql-password", secret: true);
+
+var sqlServer = builder.AddSqlServer("medisync-sql", password: sqlPassword, port: 14333)
     .WithImageTag("2025-latest")
     .WithDataVolume("medisync-sql-data")
     .WithLifetime(ContainerLifetime.Persistent);

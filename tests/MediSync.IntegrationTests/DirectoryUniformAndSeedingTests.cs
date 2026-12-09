@@ -1,37 +1,62 @@
 using FluentAssertions;
 using FluentValidation;
+using MediSync.Host.OpenApi;
 using MediSync.Host.Seeding;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.OpenApi;
+using Modules.ActivityAudit.Features;
 using Modules.ActivityAudit.Features.Abstractions;
+using Modules.ActivityAudit.Infrastructure;
 using Modules.ActivityAudit.Infrastructure.Diffing;
 using Modules.ActivityAudit.Infrastructure.Persistence;
 using Modules.ActivityAudit.Infrastructure.Services;
 using Modules.ActivityAudit.PublicApi.Abstractions;
+using Modules.Common.API.Extensions;
 using Modules.Common.Application.Abstractions.Time;
+using Modules.Common.Application.DependencyInjection;
+using Modules.Common.Infrastructure.DependencyInjection;
 using Modules.Common.Infrastructure.Time;
+using Modules.Documents.Features;
 using Modules.Documents.Features.Abstractions;
+using Modules.Documents.Infrastructure;
 using Modules.Documents.Infrastructure.Persistence;
 using Modules.Documents.Infrastructure.Services;
 using Modules.Documents.PublicApi.Abstractions;
+using Modules.IdentityAccess.Features;
+using Modules.IdentityAccess.Infrastructure;
+using Modules.IdentityAccess.Infrastructure.Persistence;
+using Modules.Organization.Features;
 using Modules.Organization.Features.Abstractions;
+using Modules.Organization.Infrastructure;
 using Modules.Organization.Infrastructure.Persistence;
 using Modules.Organization.Infrastructure.Security;
 using Modules.Organization.Infrastructure.Services;
 using Modules.Organization.PublicApi.Abstractions;
 using Modules.Organization.PublicApi.Contracts;
+using Modules.Practitioner.Features;
 using Modules.Practitioner.Features.Abstractions;
+using Modules.Practitioner.Infrastructure;
 using Modules.Practitioner.Infrastructure.Persistence;
 using Modules.Practitioner.Infrastructure.Security;
 using Modules.Practitioner.Infrastructure.Services;
 using Modules.Practitioner.PublicApi.Abstractions;
 using Modules.Practitioner.PublicApi.Contracts;
+using Modules.SalesforceIntegration.Features;
+using Modules.SalesforceIntegration.Infrastructure;
 using Modules.SalesforceIntegration.Infrastructure.Persistence;
+using Modules.Submissions.Features;
+using Modules.Submissions.Infrastructure;
 using Modules.Submissions.Infrastructure.Persistence;
 using NSubstitute;
+using Swashbuckle.AspNetCore.Swagger;
 using Xunit;
 
 namespace MediSync.IntegrationTests;
@@ -162,5 +187,136 @@ public sealed class DirectoryUniformAndSeedingTests
         auditSummary.Value.TotalLoggedEvents30d.Should().Be(5);
         auditSummary.Value.SalesforceDispatchesCount.Should().Be(2);
         auditSummary.Value.SalesforceSuccessRatePercent.Should().Be(100.0);
+    }
+
+    [Fact]
+    public void All_Seven_Module_DbContexts_Should_Have_Migrations_And_Zero_Pending_Model_Changes_At_Runtime()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:MediSyncDb"] =
+                    "Server=(localdb)\\mssqllocaldb;Database=MediSyncDb;Trusted_Connection=True;TrustServerCertificate=True;",
+            })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddCommonApplication();
+        services.AddCommonInfrastructure();
+        services.AddIdentityAccessModule(configuration);
+        services.AddPractitionerModule(configuration);
+        services.AddOrganizationModule(configuration);
+        services.AddDocumentsModule(configuration);
+        services.AddSubmissionsModule(configuration);
+        services.AddSalesforceIntegrationModule(configuration);
+        services.AddActivityAuditModule(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        DbContext[] contexts =
+        [
+            scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>(),
+            scope.ServiceProvider.GetRequiredService<ActivityAuditDbContext>(),
+            scope.ServiceProvider.GetRequiredService<DocumentsDbContext>(),
+            scope.ServiceProvider.GetRequiredService<PractitionerDbContext>(),
+            scope.ServiceProvider.GetRequiredService<OrganizationDbContext>(),
+            scope.ServiceProvider.GetRequiredService<SalesforceIntegrationDbContext>(),
+            scope.ServiceProvider.GetRequiredService<SubmissionsDbContext>(),
+        ];
+
+        foreach (var dbContext in contexts)
+        {
+            dbContext.Database.IsRelational().Should().BeTrue($"{dbContext.GetType().Name} must use SQL Server");
+            dbContext.Database.GetMigrations().Should().NotBeEmpty($"{dbContext.GetType().Name} must discover compiled EF migrations");
+            dbContext.Database.HasPendingModelChanges().Should().BeFalse($"{dbContext.GetType().Name} must match its compiled snapshot at runtime");
+            var historyTable = dbContext.GetService<IHistoryRepository>();
+            historyTable.Should().NotBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_Should_Expose_Csrf_Header_On_Mutating_Protected_Endpoints()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:MediSyncDb"] =
+                    "Server=(localdb)\\mssqllocaldb;Database=MediSyncDb;Trusted_Connection=True;TrustServerCertificate=True;",
+            })
+            .Build();
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddConfiguration(configuration);
+        builder.Services.AddEndpointsApiExplorer();
+        builder.Services.AddSwaggerGen(options =>
+        {
+            options.SwaggerDoc("v1", new() { Title = "MediSync Test", Version = "v1" });
+            options.OperationFilter<CsrfHeaderOperationFilter>();
+        });
+
+        builder.Services.AddCommonApplication();
+        builder.Services.AddCommonInfrastructure();
+        builder.Services.AddIdentityAccessModule(builder.Configuration);
+        builder.Services.AddPractitionerModule(builder.Configuration);
+        builder.Services.AddOrganizationModule(builder.Configuration);
+        builder.Services.AddDocumentsModule(builder.Configuration);
+        builder.Services.AddSubmissionsModule(builder.Configuration);
+        builder.Services.AddSalesforceIntegrationModule(builder.Configuration);
+        builder.Services.AddActivityAuditModule(builder.Configuration);
+        builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
+            IdentityAccessFeaturesAssembly.Reference,
+            PractitionerFeaturesAssembly.Reference,
+            OrganizationFeaturesAssembly.Reference,
+            DocumentsFeaturesAssembly.Reference,
+            SubmissionsFeaturesAssembly.Reference,
+            SalesforceIntegrationFeaturesAssembly.Reference,
+            ActivityAuditFeaturesAssembly.Reference));
+
+        builder.Services.AddApiEndpointsFromAssemblies(
+            IdentityAccessFeaturesAssembly.Reference,
+            PractitionerFeaturesAssembly.Reference,
+            OrganizationFeaturesAssembly.Reference,
+            DocumentsFeaturesAssembly.Reference,
+            SubmissionsFeaturesAssembly.Reference,
+            SalesforceIntegrationFeaturesAssembly.Reference,
+            ActivityAuditFeaturesAssembly.Reference);
+
+        await using var app = builder.Build();
+        app.UseSwagger();
+        var apiGroup = app.MapGroup("/api/v1");
+        app.MapRegisteredApiEndpoints(apiGroup);
+        await app.StartAsync();
+
+        var client = app.GetTestClient();
+        var swaggerJson = await client.GetStringAsync("/swagger/v1/swagger.json");
+        using var jsonDoc = System.Text.Json.JsonDocument.Parse(swaggerJson);
+        var paths = jsonDoc.RootElement.GetProperty("paths");
+
+        paths.TryGetProperty("/api/v1/rbac/users/{userId}/role", out var rolePath).Should().BeTrue();
+        var putOp = rolePath.GetProperty("put");
+        var putParams = putOp.GetProperty("parameters").EnumerateArray().ToArray();
+
+        putParams.Should().Contain(param =>
+            param.GetProperty("name").GetString() == "X-CSRF-TOKEN" &&
+            param.GetProperty("in").GetString() == "header" &&
+            param.GetProperty("schema").GetProperty("type").GetString() == "string");
+
+        var loginPost = paths.GetProperty("/api/v1/auth/login").GetProperty("post");
+        if (loginPost.TryGetProperty("parameters", out var loginParams))
+        {
+            loginParams.EnumerateArray().Should().NotContain(param =>
+                param.GetProperty("name").GetString() == "X-CSRF-TOKEN");
+        }
+
+        var practitionersGet = paths.GetProperty("/api/v1/practitioners").GetProperty("get");
+        if (practitionersGet.TryGetProperty("parameters", out var pracParams))
+        {
+            pracParams.EnumerateArray().Should().NotContain(param =>
+                param.GetProperty("name").GetString() == "X-CSRF-TOKEN");
+        }
     }
 }

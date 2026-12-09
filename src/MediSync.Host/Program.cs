@@ -1,5 +1,6 @@
 using System.Reflection;
-using MediSync.Host.Seeding;
+using MediSync.Host.Extensions;
+using MediSync.Host.OpenApi;
 using Modules.ActivityAudit.Features;
 using Modules.ActivityAudit.Infrastructure;
 using Modules.Common.API.Exceptions;
@@ -47,6 +48,7 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1",
         Description = "MediSync — Enterprise Provider Credentialing & PSV CRM platform API for MDHHS CVO/PSV operations and Salesforce v59.0 sync.",
     });
+    options.OperationFilter<CsrfHeaderOperationFilter>();
 });
 
 builder.Services.AddCommonApplication();
@@ -99,20 +101,9 @@ if (application.Environment.IsDevelopment())
     application.MapOpenApi();
     application.UseSwagger();
     application.UseSwaggerUI();
-
-    try
-    {
-        await application.SeedIdentityAccessDevelopmentAsync();
-        await using var seedScope = application.Services.CreateAsyncScope();
-        await DevelopmentDataSeeder.SeedAsync(seedScope.ServiceProvider, application.Logger);
-    }
-    catch (Exception seedException)
-    {
-        application.Logger.LogWarning(
-            seedException,
-            "Skipped development auto-migration and seeding because backing services are unavailable.");
-    }
 }
+
+await application.InitializeDatabasesAsync();
 
 var apiRouteGroup = application.MapGroup("/api/v1");
 application.MapRegisteredApiEndpoints(apiRouteGroup);

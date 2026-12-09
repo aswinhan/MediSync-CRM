@@ -79,7 +79,7 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                 CREATE JSON INDEX IX_PractitionerProfiles_DocumentJson
                 ON practitioner.PractitionerProfiles (ProfileDocument)
                 FOR ('$.ProfessionalBackground.Specialties', '$.LicensesAndCertifications', '$.PsvDetails.LaraLicenseType', '$.OfficeAddress.County')
-                WITH (OPTIMIZE_FOR_ARRAY_SEARCH = ON, ONLINE = OFF);
+                WITH (OPTIMIZE_FOR_ARRAY_SEARCH = ON);
                 """);
         }
 
