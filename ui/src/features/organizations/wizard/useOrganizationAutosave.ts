@@ -1,174 +1,133 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
-import type { OrganizationProfileRecord } from '../../../data/mockProfiles';
-import { profileStoreActions } from '../../../services/profileStore';
+import { ApiError, extractApiErrorMessage } from '../../../services/apiClient';
 import {
-  AUTOSAVE_STATE,
-  PROFILE_STATUS,
-  PSV_STATUS,
-  SYNC_STATUS,
-  type AutosaveState,
-  type UserRole,
-} from '../../../types/constants';
+  credentialingApi,
+  type BackendOrganizationDetailDto,
+} from '../../../services/credentialingApi';
+import { AUTOSAVE_STATE, type AutosaveState } from '../../../types/constants';
 import {
-  computeOrganizationStepCompletion,
-  deriveAccreditationBadge,
-  type OrganizationWizardFormValues,
-} from './organizationSchema';
-
-function buildOrganizationSummary(
-  values: OrganizationWizardFormValues,
-): OrganizationProfileRecord {
-  const digitsEin = values.taxId.replace(/\D/g, '');
-  const formattedClearEin =
-    digitsEin.length === 9
-      ? `${digitsEin.slice(0, 2)}-${digitsEin.slice(2)}`
-      : digitsEin || '00-0000000';
-  const lastFourEin = digitsEin.slice(-4) || '0000';
-  const primaryContact =
-    values.contacts.find((contactItem) => contactItem.isPrimary) ??
-    values.contacts[0];
-  const contactName = primaryContact
-    ? `${primaryContact.firstName} ${primaryContact.lastName}`.trim() ||
-      'Primary Contact'
-    : 'Primary Contact';
-
-  const totalServices = values.serviceLocations.reduce(
-    (runningCount, locationItem) =>
-      runningCount +
-      locationItem.directServices.filter((svc) => Boolean(svc.serviceName))
-        .length,
-    0,
-  );
-
-  const docCount = [
-    values.w9Document.pdfDocument,
-    values.disclosureFormDocument.pdfDocument,
-    values.professionalLiabilityDocument.pdfDocument,
-    values.commercialLiabilityDocument.pdfDocument,
-    values.workersCompDocument.pdfDocument,
-    values.cyberLiabilityApplicable
-      ? values.cyberLiabilityDocument.pdfDocument
-      : values.w9Document.pdfDocument,
-  ].filter(Boolean).length;
-
-  const { completedStepsCount } = computeOrganizationStepCompletion(values);
-  const accreditationMeta = deriveAccreditationBadge(values);
-
-  return {
-    id: values.recordId,
-    organizationName:
-      values.legalOrganizationName.trim() || 'Untitled Organization Draft',
-    primaryContactName: contactName,
-    primaryContactTitle: primaryContact?.role || 'Credentialing Contact',
-    cityCounty:
-      [values.officeAddress.city, values.officeAddress.county]
-        .filter(Boolean)
-        .join(' / ') || 'Michigan',
-    einClear: formattedClearEin,
-    einMasked: `••-•••${lastFourEin}`,
-    orgNpi: values.orgNpi.replace(/\D/g, '') || '0000000000',
-    siteCount: Math.max(1, values.serviceLocations.length),
-    directServiceCount: totalServices,
-    siteNamesSummary: `${values.serviceLocations.length} configured site(s)`,
-    isLicensedFacility: values.serviceLocations.some(
-      (locationItem) => locationItem.isLicensedFacility,
-    ),
-    accreditationBody: accreditationMeta.accreditationBody,
-    accreditationBadgeLabel: accreditationMeta.accreditationBadgeLabel,
-    requiredDocsActiveCount: docCount,
-    requiredDocsTotalCount: 6,
-    requiredDocsSummary: `${docCount}/6 ${docCount === 6 ? 'Active' : 'Pending'}`,
-    expirationRisk: accreditationMeta.expirationRisk,
-    completedSteps: completedStepsCount,
-    totalSteps: 6,
-    profileStatus: values.profileStatus,
-    psvStatus:
-      values.psvStatusField === 'Complete'
-        ? PSV_STATUS.COMPLETE
-        : values.psvRecordStatus,
-    syncStatus: values.syncStatus,
-    salesforceProfileId: values.salesforceProfileId.trim() || undefined,
-    lastSyncedLabel:
-      values.syncStatus === SYNC_STATUS.SYNCED ? 'Synced • Just now' : undefined,
-    updatedAgoLabel: 'Just now',
-  };
-}
+  mapFormValuesToBackendOrganizationDoc,
+  mapFormValuesToBackendOrganizationPsv,
+} from './organizationApiMapper';
+import type { OrganizationWizardFormValues } from './organizationSchema';
 
 export interface UseOrganizationAutosaveOptions {
   formMethods: UseFormReturn<OrganizationWizardFormValues>;
-  actorName: string;
-  actorRole: UserRole;
-  isNewRecord: boolean;
+  profileId: string | null;
+  activeStepNumber: number;
+  isHydrated: boolean;
+  isEditLocked: boolean;
+  getCurrentEtag: () => string;
+  onSyncResponse: (detail: BackendOrganizationDetailDto, etag: string | null) => void;
+  onConcurrencyConflict: (message: string) => void;
+  onEditLocked: (message: string) => void;
 }
 
 export function useOrganizationAutosave({
   formMethods,
-  actorName,
-  actorRole,
-  isNewRecord,
+  profileId,
+  activeStepNumber,
+  isHydrated,
+  isEditLocked,
+  getCurrentEtag,
+  onSyncResponse,
+  onConcurrencyConflict,
+  onEditLocked,
 }: UseOrganizationAutosaveOptions) {
   const [autosaveState, setAutosaveState] = useState<AutosaveState>(
     AUTOSAVE_STATE.SAVED,
   );
   const [autosaveTimestampLabel, setAutosaveTimestampLabel] = useState<string>(
-    isNewRecord ? 'Draft ready' : 'Auto-saved just now',
+    'Auto-saved just now',
   );
 
   const watchedValues = useWatch({ control: formMethods.control });
-  const hasMountedRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
-  const hasCreatedSummaryRef = useRef<boolean>(!isNewRecord);
+  const isSavingRef = useRef<boolean>(false);
 
   const persistDraftNow = useCallback(
-    (
-      explicitStatusOverride?: (typeof PROFILE_STATUS)[keyof typeof PROFILE_STATUS],
-    ) => {
-      const currentValues = formMethods.getValues();
-      const nextValues: OrganizationWizardFormValues = explicitStatusOverride
-        ? { ...currentValues, profileStatus: explicitStatusOverride }
-        : currentValues;
-
-      if (explicitStatusOverride) {
-        formMethods.setValue('profileStatus', explicitStatusOverride, {
-          shouldDirty: false,
-        });
+    async (options?: { wizardExit?: boolean; forcePsv?: boolean }): Promise<boolean> => {
+      if (!profileId || !isHydrated) {
+        return false;
+      }
+      if (isSavingRef.current) {
+        return true;
       }
 
-      profileStoreActions.saveOrganizationDraft(nextValues.recordId, nextValues);
+      isSavingRef.current = true;
+      setAutosaveState(AUTOSAVE_STATE.SAVING);
 
-      const hasMinimumIdentifier = Boolean(
-        nextValues.legalOrganizationName.trim() ||
-          nextValues.taxId.trim() ||
-          hasCreatedSummaryRef.current,
-      );
+      try {
+        const currentValues = formMethods.getValues();
+        const currentEtag = getCurrentEtag();
+        const isPsvSave = options?.forcePsv || activeStepNumber === 5;
 
-      if (hasMinimumIdentifier) {
-        hasCreatedSummaryRef.current = true;
-        profileStoreActions.upsertOrganization(
-          buildOrganizationSummary(nextValues),
-          actorName,
-          actorRole,
-        );
+        const response = isPsvSave
+          ? await credentialingApi.patchOrganizationPsv(
+              profileId,
+              mapFormValuesToBackendOrganizationPsv(currentValues),
+              { ifMatch: currentEtag || undefined },
+            )
+          : await credentialingApi.patchOrganizationDraft(
+              profileId,
+              mapFormValuesToBackendOrganizationDoc(currentValues),
+              {
+                ifMatch: currentEtag || undefined,
+                step: activeStepNumber,
+                wizardExit: options?.wizardExit ?? false,
+              },
+            );
+
+        onSyncResponse(response.data, response.etag);
+        setAutosaveState(AUTOSAVE_STATE.SAVED);
+        setAutosaveTimestampLabel('Auto-saved just now');
+        return true;
+      } catch (error) {
+        setAutosaveState(AUTOSAVE_STATE.ERROR);
+        if (error instanceof ApiError) {
+          if (error.status === 409) {
+            onConcurrencyConflict(
+              extractApiErrorMessage(
+                error,
+                'This organization profile was modified by another user. Reload the latest version before saving.',
+              ),
+            );
+            return false;
+          }
+          if (error.status === 423) {
+            onEditLocked(
+              extractApiErrorMessage(
+                error,
+                'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
+              ),
+            );
+            return false;
+          }
+        }
+        setAutosaveTimestampLabel('Autosave failed');
+        return false;
+      } finally {
+        isSavingRef.current = false;
       }
-
-      const timeLabel = new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      setAutosaveState(AUTOSAVE_STATE.SAVED);
-      setAutosaveTimestampLabel(`Auto-saved at ${timeLabel}`);
     },
-    [actorName, actorRole, formMethods],
+    [
+      profileId,
+      isHydrated,
+      formMethods,
+      getCurrentEtag,
+      activeStepNumber,
+      onSyncResponse,
+      onConcurrencyConflict,
+      onEditLocked,
+    ],
   );
 
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
+    if (!isHydrated || !profileId || !formMethods.formState.isDirty) {
       return;
     }
-
-    if (!formMethods.formState.isDirty) {
+    if (activeStepNumber === 5 && isEditLocked) {
       return;
     }
 
@@ -177,7 +136,7 @@ export function useOrganizationAutosave({
     }
 
     debounceTimerRef.current = window.setTimeout(() => {
-      persistDraftNow();
+      void persistDraftNow();
     }, 2000);
 
     return () => {
@@ -185,7 +144,15 @@ export function useOrganizationAutosave({
         window.clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [watchedValues, formMethods.formState.isDirty, persistDraftNow]);
+  }, [
+    watchedValues,
+    formMethods.formState.isDirty,
+    isHydrated,
+    profileId,
+    activeStepNumber,
+    isEditLocked,
+    persistDraftNow,
+  ]);
 
   return {
     autosaveState,

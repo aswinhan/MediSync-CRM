@@ -3,14 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   columnVisibilityFeature,
   createColumnHelper,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  rowPaginationFeature,
   rowSelectionFeature,
   rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  sortFn_text,
   tableFeatures,
   useTable,
   type ColumnVisibilityState,
@@ -27,10 +21,9 @@ import {
   Columns3,
   Download,
   Edit3,
-  Eye,
-  EyeOff,
   FileCheck2,
   History,
+  Loader2,
   Lock,
   MoreVertical,
   Search,
@@ -50,15 +43,16 @@ import {
   CustomSelect,
   StatusBadge,
 } from '../../components/ui';
+import { EXPIRATION_RISK } from '../../data/mockProfiles';
+import { extractApiErrorMessage } from '../../services/apiClient';
 import {
-  EXPIRATION_RISK,
-  type ExpirationRisk,
-  type PractitionerProfileRecord,
-} from '../../data/mockProfiles';
-import {
-  profileStoreActions,
-  useProfileStore,
-} from '../../services/profileStore';
+  credentialingApi,
+  formatRelativeTimeFromUtc,
+  normalizeProfileStatusLabel,
+  normalizePsvStatusLabel,
+  normalizeSyncStatusLabel,
+  type BackendPractitionerSummaryDto,
+} from '../../services/credentialingApi';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -75,24 +69,36 @@ import {
 } from '../../types/constants';
 import { exportRecordsAsCsv, exportRecordsAsJson } from '../../utils/exportHelpers';
 import { PERMISSION_KEY, useAuth } from '../auth';
+import { mapFormValuesToBackendPractitionerDoc } from './wizard/practitionerApiMapper';
+import { createEmptyPractitionerDraft } from './wizard/practitionerSchema';
+
+interface PractitionerDirectoryRow {
+  id: string;
+  fullName: string;
+  email: string;
+  npi: string;
+  taxIdLast4: string;
+  completionPercentage: number;
+  completedSteps: number;
+  totalSteps: number;
+  profileStatus: ProfileStatus;
+  psvStatus: PsvStatus;
+  syncStatus: SyncStatus;
+  editLocked: boolean;
+  salesforceProfileId: string | null;
+  lastSyncedLabel: string | undefined;
+  nearestDocumentExpiryUtc: string | null;
+}
 
 const practitionerTableFeatures = tableFeatures({
   columnVisibilityFeature,
   rowSelectionFeature,
   rowSortingFeature,
-  rowPaginationFeature,
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    text: sortFn_text,
-    basic: sortFn_basic,
-  },
 });
 
 const columnHelper = createColumnHelper<
   typeof practitionerTableFeatures,
-  PractitionerProfileRecord
+  PractitionerDirectoryRow
 >();
 
 interface ActiveFilterPill {
@@ -102,7 +108,7 @@ interface ActiveFilterPill {
 }
 
 interface OverflowMenuState {
-  record: PractitionerProfileRecord;
+  record: PractitionerDirectoryRow;
   anchorEl: HTMLButtonElement;
 }
 
@@ -131,6 +137,15 @@ const COLUMN_LABEL_MAP: Record<string, string> = {
   profileStatus: 'Profile Status',
   psvStatus: 'PSV Status',
   syncStatus: 'Salesforce Sync',
+};
+
+const SORT_FIELD_MAP: Record<string, string> = {
+  fullName: 'displayname',
+  npi: 'npinumber',
+  completedSteps: 'completionpercentage',
+  profileStatus: 'profilestatus',
+  psvStatus: 'psvstatus',
+  syncStatus: 'syncstatus',
 };
 
 const PROFILE_STATUS_FILTER_OPTIONS = [
@@ -167,19 +182,51 @@ const SYNC_FILTER_OPTIONS = [
   { value: SYNC_STATUS.EDIT_LOCKED, label: 'Edit Locked' },
 ] as const;
 
+function mapSummaryDtoToRow(
+  dto: BackendPractitionerSummaryDto,
+): PractitionerDirectoryRow {
+  const pct = Math.min(100, Math.max(0, dto.completionPercentage));
+  const completedSteps = Math.max(1, Math.min(6, Math.round((pct / 100) * 6) || 1));
+  const syncStatus = normalizeSyncStatusLabel(dto.syncStatus);
+  return {
+    id: dto.id,
+    fullName: dto.displayName || 'Untitled Practitioner Draft',
+    email: dto.email || '—',
+    npi: dto.npiNumber || 'Pending',
+    taxIdLast4: dto.taxIdLast4 || '0000',
+    completionPercentage: pct,
+    completedSteps,
+    totalSteps: 6,
+    profileStatus: normalizeProfileStatusLabel(dto.profileStatus),
+    psvStatus: normalizePsvStatusLabel(dto.psvStatus),
+    syncStatus,
+    editLocked: syncStatus === SYNC_STATUS.EDIT_LOCKED,
+    salesforceProfileId: dto.salesforceProfileId,
+    lastSyncedLabel: dto.lastSyncedAtUtc
+      ? `Synced • ${formatRelativeTimeFromUtc(dto.lastSyncedAtUtc)}`
+      : undefined,
+    nearestDocumentExpiryUtc: dto.nearestDocumentExpiryUtc,
+  };
+}
+
 export function PractitionerDirectoryPage() {
   const navigate = useNavigate();
   const { user, hasPermission, hasAnyPermission } = useAuth();
-  const { practitioners } = useProfileStore();
+
+  const [rowsData, setRowsData] = useState<PractitionerDirectoryRow[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [errorBanner, setErrorBanner] = useState<string>('');
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [showFiltersRow, setShowFiltersRow] = useState<boolean>(true);
   const [profileStatusFilter, setProfileStatusFilter] = useState<string>('');
   const [psvStatusFilter, setPsvStatusFilter] = useState<string>('');
   const [expiryRiskFilter, setExpiryRiskFilter] = useState<string>('');
   const [syncStatusFilter, setSyncStatusFilter] = useState<string>('');
 
-  const [revealedTaxIds, setRevealedTaxIds] = useState<Record<string, boolean>>({});
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'fullName', desc: false },
   ]);
@@ -195,7 +242,7 @@ export function PractitionerDirectoryPage() {
   const [isExportPopoverOpen, setIsExportPopoverOpen] = useState<boolean>(false);
   const [isPullModalOpen, setIsPullModalOpen] = useState<boolean>(false);
   const [deleteTarget, setDeleteTarget] =
-    useState<PractitionerProfileRecord | null>(null);
+    useState<PractitionerDirectoryRow | null>(null);
   const [overflowMenu, setOverflowMenu] = useState<OverflowMenuState | null>(
     null,
   );
@@ -215,91 +262,69 @@ export function PractitionerDirectoryPage() {
   const canViewAudit = hasPermission(PERMISSION_KEY.AUDIT_VIEW);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     if (!toastMessage) {
       return;
     }
     const timerId = window.setTimeout(() => {
       setToastMessage('');
-    }, 3500);
+    }, 4000);
     return () => {
       window.clearTimeout(timerId);
     };
   }, [toastMessage]);
 
-  const filteredPractitioners = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLowerCase();
+  const fetchPractitioners = useCallback(async () => {
+    setIsLoading(true);
+    setErrorBanner('');
+    try {
+      const primarySort = sorting[0];
+      const sortBy = primarySort
+        ? (SORT_FIELD_MAP[primarySort.id] ?? 'displayname')
+        : 'displayname';
+      const sortDir: 'asc' | 'desc' = primarySort?.desc ? 'desc' : 'asc';
 
-    return practitioners.filter((recordItem) => {
-      if (normalizedSearch) {
-        const searchableFields = [
-          recordItem.fullName,
-          recordItem.email,
-          recordItem.npi,
-          recordItem.taxIdClear,
-          recordItem.taxIdMasked,
-          recordItem.laraLicenseNumber,
-          recordItem.salesforceProfileId ?? '',
-          recordItem.specialty,
-        ];
-        const matchesSearch = searchableFields.some((fieldText) =>
-          fieldText.toLowerCase().includes(normalizedSearch),
-        );
-        if (!matchesSearch) {
-          return false;
-        }
-      }
+      const response = await credentialingApi.listPractitioners({
+        search: debouncedSearch,
+        profileStatus: profileStatusFilter,
+        psvStatus: psvStatusFilter,
+        expiryWindowDays: expiryRiskFilter,
+        syncStatus: syncStatusFilter,
+        sortBy,
+        sortDir,
+        page: pagination.pageIndex + 1,
+        pageSize: pagination.pageSize,
+      });
 
-      if (
-        profileStatusFilter &&
-        recordItem.profileStatus !== profileStatusFilter
-      ) {
-        return false;
-      }
-
-      if (psvStatusFilter && recordItem.psvStatus !== psvStatusFilter) {
-        return false;
-      }
-
-      if (expiryRiskFilter) {
-        const riskValue: ExpirationRisk = recordItem.expirationRisk;
-        if (expiryRiskFilter === EXPIRATION_RISK.WITHIN_30D) {
-          if (riskValue !== EXPIRATION_RISK.WITHIN_30D) {
-            return false;
-          }
-        } else if (expiryRiskFilter === EXPIRATION_RISK.WITHIN_60D) {
-          if (
-            riskValue !== EXPIRATION_RISK.WITHIN_30D &&
-            riskValue !== EXPIRATION_RISK.WITHIN_60D
-          ) {
-            return false;
-          }
-        } else if (expiryRiskFilter === EXPIRATION_RISK.WITHIN_90D) {
-          if (
-            riskValue !== EXPIRATION_RISK.WITHIN_30D &&
-            riskValue !== EXPIRATION_RISK.WITHIN_60D &&
-            riskValue !== EXPIRATION_RISK.WITHIN_90D
-          ) {
-            return false;
-          }
-        } else if (riskValue !== expiryRiskFilter) {
-          return false;
-        }
-      }
-
-      if (syncStatusFilter && recordItem.syncStatus !== syncStatusFilter) {
-        return false;
-      }
-
-      return true;
-    });
+      setRowsData(response.items.map(mapSummaryDtoToRow));
+      setTotalCount(response.totalCount);
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Unable to load practitioners.'),
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }, [
-    practitioners,
-    searchQuery,
+    debouncedSearch,
     profileStatusFilter,
     psvStatusFilter,
     expiryRiskFilter,
     syncStatusFilter,
+    sorting,
+    pagination.pageIndex,
+    pagination.pageSize,
   ]);
+
+  useEffect(() => {
+    void fetchPractitioners();
+  }, [fetchPractitioners]);
 
   const activeFilterPills: ActiveFilterPill[] = [];
   if (searchQuery.trim()) {
@@ -340,6 +365,7 @@ export function PractitionerDirectoryPage() {
 
   function handleClearAllFilters() {
     setSearchQuery('');
+    setDebouncedSearch('');
     setProfileStatusFilter('');
     setPsvStatusFilter('');
     setExpiryRiskFilter('');
@@ -347,356 +373,351 @@ export function PractitionerDirectoryPage() {
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
   }
 
-  function toggleRevealTaxId(practitionerId: string) {
-    setRevealedTaxIds((previousMap) => ({
-      ...previousMap,
-      [practitionerId]: !previousMap[practitionerId],
-    }));
-  }
-
   const handlePushToSalesforce = useCallback(
-    (record: PractitionerProfileRecord) => {
+    async (record: PractitionerDirectoryRow) => {
       if (!canPushSalesforce) {
         return;
       }
-      profileStoreActions.pushPractitionerToSalesforce(
-        record.id,
-        user?.fullName ?? 'Aswin Admin',
-        user?.role ?? 'Super Admin',
-      );
-      setToastMessage(`Pushed ${record.fullName} to MDHHS Salesforce.`);
+      try {
+        const result = await credentialingApi.pushToSalesforce(
+          'Practitioner',
+          record.id,
+        );
+        setToastMessage(
+          result.succeeded
+            ? `Pushed ${record.fullName} to MDHHS Salesforce.`
+            : result.statusMessage || `Sync failed for ${record.fullName}.`,
+        );
+        await fetchPractitioners();
+      } catch (error) {
+        setToastMessage(
+          extractApiErrorMessage(error, `Salesforce push failed for ${record.fullName}.`),
+        );
+      }
     },
-    [canPushSalesforce, user?.fullName, user?.role],
+    [canPushSalesforce, fetchPractitioners],
   );
 
-  function handlePullFromSalesforce(salesforceId: string) {
-    const result = profileStoreActions.pullFromSalesforceById(
-      salesforceId,
-      ENTITY_TYPE.PRACTITIONER,
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage(
-      result.alreadyExisted
-        ? `Refreshed ${result.displayName} from Salesforce.`
-        : `Imported ${result.displayName} from Salesforce.`,
-    );
+  async function handlePullFromSalesforce(salesforceId: string) {
+    try {
+      const response = await credentialingApi.pullFromSalesforce(
+        'Practitioner',
+        salesforceId,
+      );
+      setToastMessage(
+        `Pulled ${response.providerName ?? response.salesforceProfileId} (${response.applicationStatus}) from ${response.environment}.`,
+      );
+      await fetchPractitioners();
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(
+          error,
+          `Failed to pull Salesforce profile ${salesforceId}.`,
+        ),
+      );
+    }
   }
 
-  function handleConfirmDelete(deletionReason: string) {
+  async function handleCreateNewPractitioner() {
+    if (isCreating) return;
+    setIsCreating(true);
+    setErrorBanner('');
+    try {
+      const initialForm = createEmptyPractitionerDraft();
+      initialForm.email = user?.email ?? '';
+      initialForm.psvOwner = user?.fullName ?? 'Aswin Admin';
+      const created = await credentialingApi.createPractitioner(
+        mapFormValuesToBackendPractitionerDoc(initialForm),
+      );
+      navigate(`/practitioners/${created.data.id}/edit`);
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Failed to create practitioner draft.'),
+      );
+      setIsCreating(false);
+    }
+  }
+
+  async function handleConfirmDelete(deletionReason: string) {
     if (!deleteTarget) {
       return;
     }
-    profileStoreActions.deletePractitioner(
-      deleteTarget.id,
-      deletionReason,
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage(`Deleted ${deleteTarget.fullName} (logged to Activity Audit).`);
-    setDeleteTarget(null);
+    const targetName = deleteTarget.fullName;
+    try {
+      await credentialingApi.deletePractitioner(deleteTarget.id, deletionReason);
+      setDeleteTarget(null);
+      setToastMessage(`Deleted ${targetName} (logged to Activity Audit).`);
+      await fetchPractitioners();
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, `Unable to delete ${targetName}.`),
+      );
+      setDeleteTarget(null);
+    }
   }
 
   function handleExportCsv() {
-    exportRecordsAsCsv('medisync-practitioners.csv', filteredPractitioners, [
+    exportRecordsAsCsv('medisync-practitioners.csv', rowsData, [
       { key: 'fullName', header: 'Practitioner Name' },
       { key: 'email', header: 'Email' },
       { key: 'npi', header: 'NPI' },
-      { key: 'specialty', header: 'Specialty' },
-      { key: 'credentialTitle', header: 'Credential' },
-      { key: 'laraLicenseNumber', header: 'LARA License' },
-      { key: 'laraExpirationDate', header: 'LARA Expiration' },
+      { key: 'taxIdLast4', header: 'Tax ID Last 4' },
+      { key: 'completionPercentage', header: 'Completion %' },
       { key: 'profileStatus', header: 'Profile Status' },
       { key: 'psvStatus', header: 'PSV Status' },
       { key: 'syncStatus', header: 'Salesforce Sync' },
       { key: 'salesforceProfileId', header: 'Salesforce Profile ID' },
     ]);
     setIsExportPopoverOpen(false);
-    setToastMessage(
-      `Exported ${filteredPractitioners.length} practitioner records to CSV.`,
-    );
+    setToastMessage(`Exported ${rowsData.length} practitioner records to CSV.`);
   }
 
   function handleExportJson() {
-    exportRecordsAsJson('medisync-practitioners.json', filteredPractitioners);
+    exportRecordsAsJson('medisync-practitioners.json', rowsData);
     setIsExportPopoverOpen(false);
-    setToastMessage(
-      `Exported ${filteredPractitioners.length} practitioner records to JSON.`,
-    );
+    setToastMessage(`Exported ${rowsData.length} practitioner records to JSON.`);
   }
 
   const columns = useMemo(
     () =>
       columnHelper.columns([
-      columnHelper.display({
-        id: 'select',
-        enableHiding: false,
-        header: ({ table }) => (
-          <CustomCheckbox
-            aria-label="Select all practitioners"
-            checked={table.getIsAllRowsSelected()}
-            indeterminate={
-              table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
-            }
-            onChange={table.getToggleAllRowsSelectedHandler()}
-          />
-        ),
-        cell: ({ row }) => (
-          <CustomCheckbox
-            aria-label={`Select ${row.original.fullName}`}
-            checked={row.getIsSelected()}
-            onChange={row.getToggleSelectedHandler()}
-          />
-        ),
-      }),
-      columnHelper.accessor('fullName', {
-        header: 'Practitioner',
-        cell: ({ row }) => {
-          const record = row.original;
-          return (
-            <div className="flex flex-col">
-              <div className="flex items-center gap-xs">
-                <span className="font-label text-label-lg text-on-surface">
-                  {record.fullName}
-                </span>
-                {record.editLocked && (
-                  <span
-                    title="MDHHS Edit-Locked: Pending Provider Edits"
-                    className="size-2 rounded-full bg-warning shrink-0"
-                  />
-                )}
-              </div>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                {record.email}
-              </span>
-            </div>
-          );
-        },
-      }),
-      columnHelper.accessor('npi', {
-        header: 'NPI & Tax ID',
-        cell: ({ row }) => {
-          const record = row.original;
-          const isRevealed = Boolean(revealedTaxIds[record.id]);
-          return (
-            <div className="flex flex-col gap-xs tabular-nums">
-              <span className="mono-id text-label-sm text-on-surface">
-                NPI: {record.npi}
-              </span>
-              <div className="flex items-center gap-xs">
-                <span className="mono-id text-label-sm text-on-surface-muted">
-                  {isRevealed ? record.taxIdClear : record.taxIdMasked}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => toggleRevealTaxId(record.id)}
-                  aria-label={
-                    isRevealed
-                      ? `Hide Tax ID for ${record.fullName}`
-                      : `Reveal Tax ID for ${record.fullName}`
-                  }
-                  className="text-on-surface-muted hover:text-on-surface flex items-center"
-                >
-                  {isRevealed ? (
-                    <EyeOff className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Eye className="size-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-          );
-        },
-      }),
-      columnHelper.accessor('completedSteps', {
-        header: 'Progress',
-        cell: ({ row }) => {
-          const record = row.original;
-          const percentage = Math.round(
-            (record.completedSteps / record.totalSteps) * 100,
-          );
-          const barColor =
-            record.syncStatus === SYNC_STATUS.FAILED
-              ? 'bg-error'
-              : record.completedSteps === record.totalSteps
-                ? 'bg-success'
-                : 'bg-primary';
-          return (
-            <div className="flex flex-col gap-xs w-23">
-              <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-                {record.completedSteps}/{record.totalSteps}
-                {record.profileStatus === PROFILE_STATUS.DRAFT ? ' Draft' : ''}
-              </span>
-              <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${barColor}`}
-                  style={{ width: `${percentage}%` }}
-                />
-              </div>
-            </div>
-          );
-        },
-      }),
-      columnHelper.accessor('profileStatus', {
-        header: 'Profile Status',
-        cell: ({ row }) => (
-          <StatusBadge
-            variant={PROFILE_STATUS_BADGE_MAP[row.original.profileStatus]}
-            label={row.original.profileStatus}
-          />
-        ),
-      }),
-      columnHelper.accessor('psvStatus', {
-        header: 'PSV Status',
-        cell: ({ row }) => {
-          const record = row.original;
-          if (record.psvWindowDaysLeft !== undefined) {
-            return (
-              <StatusBadge
-                variant={BADGE_VARIANT.DRAFT}
-                label={`180d Window: ${record.psvWindowDaysLeft}d left`}
-                isTabular
-              />
-            );
-          }
-          return (
-            <StatusBadge
-              variant={PSV_STATUS_BADGE_MAP[record.psvStatus]}
-              label={record.psvStatus}
+        columnHelper.display({
+          id: 'select',
+          enableHiding: false,
+          header: ({ table }) => (
+            <CustomCheckbox
+              aria-label="Select all practitioners"
+              checked={table.getIsAllRowsSelected()}
+              indeterminate={
+                table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
+              }
+              onChange={table.getToggleAllRowsSelectedHandler()}
             />
-          );
-        },
-      }),
-      columnHelper.accessor('syncStatus', {
-        header: 'Salesforce Sync',
-        cell: ({ row }) => {
-          const record = row.original;
-          const syncStatus: SyncStatus = record.syncStatus;
-
-          if (syncStatus === SYNC_STATUS.SYNCED) {
+          ),
+          cell: ({ row }) => (
+            <CustomCheckbox
+              aria-label={`Select ${row.original.fullName}`}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+            />
+          ),
+        }),
+        columnHelper.accessor('fullName', {
+          header: 'Practitioner',
+          cell: ({ row }) => {
+            const record = row.original;
             return (
               <div className="flex flex-col">
-                <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
-                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  <span>{record.lastSyncedLabel ?? 'Synced'}</span>
-                </span>
-                {record.salesforceProfileId && (
-                  <span className="mono-id text-label-sm text-on-surface-muted">
-                    {record.salesforceProfileId}
+                <div className="flex items-center gap-xs">
+                  <span className="font-label text-label-lg text-on-surface">
+                    {record.fullName}
                   </span>
-                )}
+                  {record.editLocked && (
+                    <span
+                      title="MDHHS Edit-Locked: Pending Provider Edits"
+                      className="size-2 rounded-full bg-warning shrink-0"
+                    />
+                  )}
+                </div>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  {record.email}
+                </span>
               </div>
             );
-          }
-
-          if (syncStatus === SYNC_STATUS.FAILED) {
+          },
+        }),
+        columnHelper.accessor('npi', {
+          header: 'NPI & Tax ID',
+          cell: ({ row }) => {
+            const record = row.original;
             return (
-              <button
-                type="button"
-                disabled={!canPushSalesforce}
-                onClick={() => handlePushToSalesforce(record)}
-                className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-subtle text-on-error-subtle font-label text-label-md hover:opacity-90 disabled:opacity-60"
-              >
-                <span>Failed — Retry</span>
-              </button>
+              <div className="flex flex-col gap-xs tabular-nums">
+                <span className="mono-id text-label-sm text-on-surface">
+                  NPI: {record.npi}
+                </span>
+                <span className="mono-id text-label-sm text-on-surface-muted">
+                  •••-••-{record.taxIdLast4}
+                </span>
+              </div>
             );
-          }
-
-          if (syncStatus === SYNC_STATUS.EDIT_LOCKED) {
+          },
+        }),
+        columnHelper.accessor('completedSteps', {
+          header: 'Progress',
+          cell: ({ row }) => {
+            const record = row.original;
+            const percentage = record.completionPercentage;
+            const barColor =
+              record.syncStatus === SYNC_STATUS.FAILED
+                ? 'bg-error'
+                : percentage === 100
+                  ? 'bg-success'
+                  : 'bg-primary';
             return (
-              <StatusBadge
-                variant={BADGE_VARIANT.NEUTRAL}
-                label="Edit Locked"
-                icon={<Lock className="size-3.5" aria-hidden="true" />}
-              />
+              <div className="flex flex-col gap-xs w-23">
+                <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+                  {record.completedSteps}/{record.totalSteps} • {percentage}%
+                </span>
+                <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${barColor}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </div>
             );
-          }
+          },
+        }),
+        columnHelper.accessor('profileStatus', {
+          header: 'Profile Status',
+          cell: ({ row }) => (
+            <StatusBadge
+              variant={PROFILE_STATUS_BADGE_MAP[row.original.profileStatus]}
+              label={row.original.profileStatus}
+            />
+          ),
+        }),
+        columnHelper.accessor('psvStatus', {
+          header: 'PSV Status',
+          cell: ({ row }) => (
+            <StatusBadge
+              variant={PSV_STATUS_BADGE_MAP[row.original.psvStatus]}
+              label={row.original.psvStatus}
+            />
+          ),
+        }),
+        columnHelper.accessor('syncStatus', {
+          header: 'Salesforce Sync',
+          cell: ({ row }) => {
+            const record = row.original;
+            const syncStatus: SyncStatus = record.syncStatus;
 
-          if (
-            record.completedSteps === record.totalSteps &&
-            record.psvStatus === PSV_STATUS.COMPLETE &&
-            canPushSalesforce
-          ) {
+            if (syncStatus === SYNC_STATUS.SYNCED) {
+              return (
+                <div className="flex flex-col">
+                  <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    <span>{record.lastSyncedLabel ?? 'Synced'}</span>
+                  </span>
+                  {record.salesforceProfileId && (
+                    <span className="mono-id text-label-sm text-on-surface-muted">
+                      {record.salesforceProfileId}
+                    </span>
+                  )}
+                </div>
+              );
+            }
+
+            if (syncStatus === SYNC_STATUS.FAILED) {
+              return (
+                <button
+                  type="button"
+                  disabled={!canPushSalesforce}
+                  onClick={() => void handlePushToSalesforce(record)}
+                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-subtle text-on-error-subtle font-label text-label-md hover:opacity-90 disabled:opacity-60"
+                >
+                  <span>Failed — Retry</span>
+                </button>
+              );
+            }
+
+            if (syncStatus === SYNC_STATUS.EDIT_LOCKED) {
+              return (
+                <StatusBadge
+                  variant={BADGE_VARIANT.NEUTRAL}
+                  label="Edit Locked"
+                  icon={<Lock className="size-3.5" aria-hidden="true" />}
+                />
+              );
+            }
+
+            if (
+              record.profileStatus === PROFILE_STATUS.COMPLETED &&
+              record.psvStatus === PSV_STATUS.COMPLETE &&
+              canPushSalesforce
+            ) {
+              return (
+                <button
+                  type="button"
+                  onClick={() => void handlePushToSalesforce(record)}
+                  className="h-8 px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
+                >
+                  Ready to Push
+                </button>
+              );
+            }
+
             return (
-              <button
-                type="button"
-                onClick={() => handlePushToSalesforce(record)}
-                className="h-8 px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
-              >
-                Ready to Push
-              </button>
+              <span className="font-body text-body-sm text-on-surface-muted">
+                Not Synced
+              </span>
             );
-          }
+          },
+        }),
+        columnHelper.display({
+          id: 'actions',
+          enableHiding: false,
+          header: () => <span className="block text-right">Actions</span>,
+          cell: ({ row }) => {
+            const record = row.original;
 
-          return (
-            <span className="font-body text-body-sm text-on-surface-muted">
-              Not Synced
-            </span>
-          );
-        },
-      }),
-      columnHelper.display({
-        id: 'actions',
-        enableHiding: false,
-        header: () => <span className="block text-right">Actions</span>,
-        cell: ({ row }) => {
-          const record = row.original;
+            return (
+              <div className="flex items-center justify-end gap-xs">
+                <Button
+                  variant={BUTTON_VARIANT.SECONDARY}
+                  size={BUTTON_SIZE.SM}
+                  disabled={!canEdit}
+                  onClick={() => navigate(`/practitioners/${record.id}/edit`)}
+                >
+                  Edit
+                </Button>
 
-          return (
-            <div className="flex items-center justify-end gap-xs">
-              <Button
-                variant={BUTTON_VARIANT.SECONDARY}
-                size={BUTTON_SIZE.SM}
-                disabled={!canEdit}
-                onClick={() => navigate(`/practitioners/${record.id}/edit`)}
-              >
-                Edit
-              </Button>
-
-              <button
-                type="button"
-                aria-label={`More actions for ${record.fullName}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  const buttonEl = event.currentTarget;
-                  setOverflowMenu((prev) =>
-                    prev?.record.id === record.id
-                      ? null
-                      : { record, anchorEl: buttonEl },
-                  );
-                }}
-                className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
-              >
-                <MoreVertical className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-          );
-        },
-      }),
-    ]),
-    [canEdit, handlePushToSalesforce, canPushSalesforce, navigate, revealedTaxIds],
+                <button
+                  type="button"
+                  aria-label={`More actions for ${record.fullName}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    const buttonEl = event.currentTarget;
+                    setOverflowMenu((prev) =>
+                      prev?.record.id === record.id
+                        ? null
+                        : { record, anchorEl: buttonEl },
+                    );
+                  }}
+                  className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
+                >
+                  <MoreVertical className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          },
+        }),
+      ]),
+    [canEdit, handlePushToSalesforce, canPushSalesforce, navigate],
   );
 
   const table = useTable({
     features: practitionerTableFeatures,
     columns,
-    data: filteredPractitioners,
+    data: rowsData,
     getRowId: (recordItem) => recordItem.id,
+    manualSorting: true,
     state: {
       sorting,
-      pagination,
       columnVisibility,
       rowSelection,
     },
-    onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
   });
 
-  const currentPageIndex = table.state.pagination.pageIndex;
-  const currentPageSize = table.state.pagination.pageSize;
-  const totalPageCount = table.getPageCount();
+  const currentPageIndex = pagination.pageIndex;
+  const currentPageSize = pagination.pageSize;
+  const totalPageCount = Math.max(1, Math.ceil(totalCount / currentPageSize));
   const paginatedRows = table.getRowModel().rows;
 
   return (
@@ -710,7 +731,7 @@ export function PractitionerDirectoryPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.INFO}
-              label={`${practitioners.length} records`}
+              label={`${totalCount} records`}
               isTabular
             />
           </div>
@@ -737,13 +758,27 @@ export function PractitionerDirectoryPage() {
 
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
-            disabled={!canCreate}
-            onClick={() => navigate(ROUTE_PATH.PRACTITIONER_NEW)}
+            disabled={!canCreate || isCreating}
+            leftIcon={
+              isCreating ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : undefined
+            }
+            onClick={() => void handleCreateNewPractitioner()}
           >
-            + Add Practitioner
+            {isCreating ? 'Creating...' : '+ Add Practitioner'}
           </Button>
         </div>
       </div>
+
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-error/40 bg-error-subtle px-md py-sm font-body text-body-sm text-on-error-subtle"
+        >
+          {errorBanner}
+        </div>
+      ) : null}
 
       {/* Advanced Search & Filter Toolbar */}
       <section
@@ -857,14 +892,14 @@ export function PractitionerDirectoryPage() {
                   onClick={handleExportCsv}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered CSV
+                  Export Current Page CSV
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered JSON
+                  Export Current Page JSON
                 </button>
               </AnchoredPortalMenu>
             </div>
@@ -945,8 +980,7 @@ export function PractitionerDirectoryPage() {
           </div>
 
           <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {filteredPractitioners.length} of {practitioners.length}{' '}
-            matching profiles
+            Showing {rowsData.length} of {totalCount} matching profiles
           </span>
         </div>
       </section>
@@ -1010,7 +1044,16 @@ export function PractitionerDirectoryPage() {
             </thead>
 
             <tbody className="divide-y divide-border-subtle">
-              {paginatedRows.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td
+                    colSpan={table.getVisibleLeafColumns().length}
+                    className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted"
+                  >
+                    Loading practitioners...
+                  </td>
+                </tr>
+              ) : paginatedRows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={table.getVisibleLeafColumns().length}
@@ -1049,13 +1092,14 @@ export function PractitionerDirectoryPage() {
         <DataTablePagination
           pageIndex={currentPageIndex}
           pageSize={currentPageSize}
-          totalFilteredCount={filteredPractitioners.length}
+          totalFilteredCount={totalCount}
           pageCount={totalPageCount}
-          onPageIndexChange={(nextPageIndex) => table.setPageIndex(nextPageIndex)}
-          onPageSizeChange={(nextPageSize) => {
-            table.setPageSize(nextPageSize);
-            table.setPageIndex(0);
-          }}
+          onPageIndexChange={(nextPageIndex) =>
+            setPagination((prev) => ({ ...prev, pageIndex: nextPageIndex }))
+          }
+          onPageSizeChange={(nextPageSize) =>
+            setPagination({ pageIndex: 0, pageSize: nextPageSize })
+          }
         />
       </section>
 
@@ -1147,13 +1191,13 @@ export function PractitionerDirectoryPage() {
         isOpen={isPullModalOpen}
         entityType={ENTITY_TYPE.PRACTITIONER}
         onClose={() => setIsPullModalOpen(false)}
-        onPullSubmit={handlePullFromSalesforce}
+        onPullSubmit={(salesforceId) => void handlePullFromSalesforce(salesforceId)}
       />
 
       <ConfirmDeleteModal
         isOpen={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={(reason) => void handleConfirmDelete(reason)}
         entityLabel={deleteTarget?.fullName ?? ''}
         entityIdentifier={
           deleteTarget ? `NPI ${deleteTarget.npi}` : undefined

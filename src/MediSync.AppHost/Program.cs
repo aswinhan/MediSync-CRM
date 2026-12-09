@@ -16,7 +16,7 @@ var storageAccount = builder.AddAzureStorage("medisync-storage")
 
 var documentsContainer = storageAccount.AddBlobContainer("credentialing-documents");
 
-var apiService = builder.AddProject<Projects.MediSync_Host>("medisync-api")
+var apiService = builder.AddDotnetProject("medisync-api", "../MediSync.Host/MediSync.Host.csproj")
     .WithReference(mediSyncDatabase)
     .WithReference(redisCache)
     .WithReference(documentsContainer)
@@ -27,7 +27,10 @@ var apiService = builder.AddProject<Projects.MediSync_Host>("medisync-api")
 // Path is relative to src/MediSync.AppHost -> repository root ui/ Vite frontend.
 builder.AddViteApp("medisync-ui", "../../ui")
     .WithReference(apiService)
-    .WithHttpEndpoint(env: "PORT", port: 5173)
+    .WithEndpoint("http", endpoint =>
+    {
+        endpoint.Port = 5173;
+    })
     .WithExternalHttpEndpoints()
     .WaitFor(apiService);
 

@@ -1,143 +1,133 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
-import { EXPIRATION_RISK, type PractitionerProfileRecord } from '../../../data/mockProfiles';
-import { profileStoreActions } from '../../../services/profileStore';
+import { ApiError, extractApiErrorMessage } from '../../../services/apiClient';
 import {
-  AUTOSAVE_STATE,
-  PROFILE_STATUS,
-  PSV_STATUS,
-  SYNC_STATUS,
-  type AutosaveState,
-  type UserRole,
-} from '../../../types/constants';
+  credentialingApi,
+  type BackendPractitionerDetailDto,
+} from '../../../services/credentialingApi';
+import { AUTOSAVE_STATE, type AutosaveState } from '../../../types/constants';
 import {
-  computePractitionerStepCompletion,
-  type PractitionerWizardFormValues,
-} from './practitionerSchema';
-
-function buildSummaryFromWizardValues(
-  values: PractitionerWizardFormValues,
-): PractitionerProfileRecord {
-  const fullName =
-    [values.firstName.trim(), values.lastName.trim()]
-      .filter(Boolean)
-      .join(' ') || 'Untitled Practitioner Draft';
-
-  const digitsTaxId = values.taxId.replace(/\D/g, '');
-  const formattedClearTax =
-    digitsTaxId.length === 9
-      ? `${digitsTaxId.slice(0, 3)}-${digitsTaxId.slice(3, 5)}-${digitsTaxId.slice(5)}`
-      : digitsTaxId || '000-00-0000';
-  const lastFourTax = digitsTaxId.slice(-4) || '0000';
-  const primaryLicense = values.licenses[0];
-  const primarySpecialty =
-    values.specialties[0] ||
-    primaryLicense?.laraLicenseType ||
-    'Behavioral Health';
-
-  const { completedStepsCount } = computePractitionerStepCompletion(values);
-
-  return {
-    id: values.recordId,
-    fullName,
-    email: values.email.trim() || 'pending@mdhhs-cvo.org',
-    npi: values.npi.replace(/\D/g, '') || '0000000000',
-    taxIdClear: formattedClearTax,
-    taxIdMasked: `•••-••-${lastFourTax}`,
-    specialty: primarySpecialty,
-    credentialTitle: values.educationRecords[0]?.degree || 'LMSW',
-    laraLicenseNumber: '6801000000',
-    laraExpirationDate: primaryLicense?.expirationDate || '2028-01-01',
-    expirationRisk: EXPIRATION_RISK.NONE,
-    completedSteps: completedStepsCount,
-    totalSteps: 6,
-    profileStatus: values.profileStatus,
-    psvStatus:
-      values.psvStatusField === 'Complete'
-        ? PSV_STATUS.COMPLETE
-        : values.psvRecordStatus,
-    syncStatus: values.syncStatus,
-    salesforceProfileId: values.salesforceProfileId.trim() || undefined,
-    lastSyncedLabel:
-      values.syncStatus === SYNC_STATUS.SYNCED ? 'Synced • Just now' : undefined,
-    updatedAgoLabel: 'Just now',
-  };
-}
+  mapFormValuesToBackendPractitionerDoc,
+  mapFormValuesToBackendPractitionerPsv,
+} from './practitionerApiMapper';
+import type { PractitionerWizardFormValues } from './practitionerSchema';
 
 export interface UsePractitionerAutosaveOptions {
   formMethods: UseFormReturn<PractitionerWizardFormValues>;
-  actorName: string;
-  actorRole: UserRole;
-  isNewRecord: boolean;
+  profileId: string | null;
+  activeStepNumber: number;
+  isHydrated: boolean;
+  isEditLocked: boolean;
+  getCurrentEtag: () => string;
+  onSyncResponse: (detail: BackendPractitionerDetailDto, etag: string | null) => void;
+  onConcurrencyConflict: (message: string) => void;
+  onEditLocked: (message: string) => void;
 }
 
 export function usePractitionerAutosave({
   formMethods,
-  actorName,
-  actorRole,
-  isNewRecord,
+  profileId,
+  activeStepNumber,
+  isHydrated,
+  isEditLocked,
+  getCurrentEtag,
+  onSyncResponse,
+  onConcurrencyConflict,
+  onEditLocked,
 }: UsePractitionerAutosaveOptions) {
   const [autosaveState, setAutosaveState] = useState<AutosaveState>(
     AUTOSAVE_STATE.SAVED,
   );
   const [autosaveTimestampLabel, setAutosaveTimestampLabel] = useState<string>(
-    isNewRecord ? 'Draft ready' : 'Auto-saved just now',
+    'Auto-saved just now',
   );
 
   const watchedValues = useWatch({ control: formMethods.control });
-  const hasMountedRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
-  const hasCreatedSummaryRef = useRef<boolean>(!isNewRecord);
+  const isSavingRef = useRef<boolean>(false);
 
   const persistDraftNow = useCallback(
-    (explicitStatusOverride?: typeof PROFILE_STATUS[keyof typeof PROFILE_STATUS]) => {
-      const currentValues = formMethods.getValues();
-      const nextValues: PractitionerWizardFormValues = explicitStatusOverride
-        ? { ...currentValues, profileStatus: explicitStatusOverride }
-        : currentValues;
-
-      if (explicitStatusOverride) {
-        formMethods.setValue('profileStatus', explicitStatusOverride, {
-          shouldDirty: false,
-        });
+    async (options?: { wizardExit?: boolean; forcePsv?: boolean }): Promise<boolean> => {
+      if (!profileId || !isHydrated) {
+        return false;
+      }
+      if (isSavingRef.current) {
+        return true;
       }
 
+      isSavingRef.current = true;
       setAutosaveState(AUTOSAVE_STATE.SAVING);
-      profileStoreActions.savePractitionerDraft(nextValues.recordId, nextValues);
 
-      const hasMinimumIdentifier = Boolean(
-        nextValues.firstName.trim() ||
-          nextValues.lastName.trim() ||
-          nextValues.npi.trim() ||
-          hasCreatedSummaryRef.current,
-      );
+      try {
+        const currentValues = formMethods.getValues();
+        const currentEtag = getCurrentEtag();
+        const isPsvSave = options?.forcePsv || activeStepNumber === 5;
 
-      if (hasMinimumIdentifier) {
-        hasCreatedSummaryRef.current = true;
-        profileStoreActions.upsertPractitioner(
-          buildSummaryFromWizardValues(nextValues),
-          actorName,
-          actorRole,
-        );
+        const response = isPsvSave
+          ? await credentialingApi.patchPractitionerPsv(
+              profileId,
+              mapFormValuesToBackendPractitionerPsv(currentValues),
+              { ifMatch: currentEtag || undefined },
+            )
+          : await credentialingApi.patchPractitionerDraft(
+              profileId,
+              mapFormValuesToBackendPractitionerDoc(currentValues),
+              {
+                ifMatch: currentEtag || undefined,
+                step: activeStepNumber,
+                wizardExit: options?.wizardExit ?? false,
+              },
+            );
+
+        onSyncResponse(response.data, response.etag);
+        setAutosaveState(AUTOSAVE_STATE.SAVED);
+        setAutosaveTimestampLabel('Auto-saved just now');
+        return true;
+      } catch (error) {
+        setAutosaveState(AUTOSAVE_STATE.ERROR);
+        if (error instanceof ApiError) {
+          if (error.status === 409) {
+            onConcurrencyConflict(
+              extractApiErrorMessage(
+                error,
+                'This practitioner profile was modified by another user. Reload the latest version before saving.',
+              ),
+            );
+            return false;
+          }
+          if (error.status === 423) {
+            onEditLocked(
+              extractApiErrorMessage(
+                error,
+                'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
+              ),
+            );
+            return false;
+          }
+        }
+        setAutosaveTimestampLabel('Autosave failed');
+        return false;
+      } finally {
+        isSavingRef.current = false;
       }
-
-      const timeLabel = new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      setAutosaveState(AUTOSAVE_STATE.SAVED);
-      setAutosaveTimestampLabel(`Auto-saved at ${timeLabel}`);
     },
-    [actorName, actorRole, formMethods],
+    [
+      profileId,
+      isHydrated,
+      formMethods,
+      getCurrentEtag,
+      activeStepNumber,
+      onSyncResponse,
+      onConcurrencyConflict,
+      onEditLocked,
+    ],
   );
 
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
+    if (!isHydrated || !profileId || !formMethods.formState.isDirty) {
       return;
     }
-
-    if (!formMethods.formState.isDirty) {
+    if (activeStepNumber === 5 && isEditLocked) {
       return;
     }
 
@@ -146,7 +136,7 @@ export function usePractitionerAutosave({
     }
 
     debounceTimerRef.current = window.setTimeout(() => {
-      persistDraftNow();
+      void persistDraftNow();
     }, 2000);
 
     return () => {
@@ -154,7 +144,15 @@ export function usePractitionerAutosave({
         window.clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [watchedValues, formMethods.formState.isDirty, persistDraftNow]);
+  }, [
+    watchedValues,
+    formMethods.formState.isDirty,
+    isHydrated,
+    profileId,
+    activeStepNumber,
+    isEditLocked,
+    persistDraftNow,
+  ]);
 
   return {
     autosaveState,

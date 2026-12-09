@@ -66,7 +66,13 @@ const ORG_MANDATORY_SANCTIONS: readonly SanctionSpec[] = [
   },
 ];
 
-export function Step5OrgPsv() {
+export interface Step5OrgPsvProps {
+  editLockBannerMessage?: string;
+}
+
+export function Step5OrgPsv({
+  editLockBannerMessage,
+}: Step5OrgPsvProps = {}) {
   const {
     register,
     control,
@@ -151,6 +157,23 @@ export function Step5OrgPsv() {
 
   return (
     <div className="space-y-4">
+      {editLockBannerMessage ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-error/40 bg-error-subtle p-md flex items-start gap-sm"
+        >
+          <Lock className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="flex flex-col gap-xs">
+            <p className="font-label text-label-lg text-on-error-subtle">
+              Edit-Locked in MDHHS Salesforce (423 Locked)
+            </p>
+            <p className="font-body text-body-sm text-on-error-subtle">
+              {editLockBannerMessage}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {/* Disabled Formula Telemetry Strip */}
       <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4 xl:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

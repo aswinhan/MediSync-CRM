@@ -45,6 +45,7 @@ export const attachedPdfSchema = z
     fileName: z.string(),
     fileSizeBytes: z.number(),
     previewUrl: z.string().optional(),
+    documentId: z.string().optional(),
   })
   .nullable();
 
@@ -1226,4 +1227,11 @@ export function computePractitionerStepCompletion(
   );
 
   return { completedStepsCount, stepCompletionFlags: flags };
+}
+
+export function createEmptyPractitionerDraft(
+  recordId?: string,
+): PractitionerWizardFormValues {
+  const defaults = createDefaultPractitionerValues();
+  return recordId ? { ...defaults, recordId } : defaults;
 }

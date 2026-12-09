@@ -1,30 +1,36 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import {
   WizardShellLayout,
   type WizardStepDescriptor,
 } from '../../../layouts';
+import { ApiError, extractApiErrorMessage } from '../../../services/apiClient';
 import {
-  profileStoreActions,
-  useProfileStore,
-} from '../../../services/profileStore';
+  credentialingApi,
+  type BackendOrganizationDetailDto,
+} from '../../../services/credentialingApi';
 import {
   BUTTON_VARIANT,
   PROFILE_STATUS,
   ROUTE_PATH,
   SYNC_STATUS,
-  USER_ROLE,
   WIZARD_STEP_STATE,
 } from '../../../types/constants';
 import { PERMISSION_KEY, useAuth } from '../../auth';
 import { OrgSyncDrawer } from './OrgSyncDrawer';
 import {
+  mapBackendOrganizationToFormValues,
+  mapFormValuesToBackendOrganizationDoc,
+  mapOrganizationServerValidationErrors,
+  type MappedOrgServerValidationIssue,
+} from './organizationApiMapper';
+import {
   computeOrganizationStepCompletion,
-  createDefaultOrganizationValues,
+  createEmptyOrganizationDraft,
   organizationDraftSchema,
   organizationPublishSchema,
   type OrganizationWizardFormValues,
@@ -55,9 +61,7 @@ export function OrganizationWizardPage() {
   const { id: routeRecordId } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, hasPermission } = useAuth();
-  const { organizations } = useProfileStore();
 
-  const isNewRecord = !routeRecordId;
   const initialStepParam = Number(searchParams.get('step') ?? '1');
   const [activeStepNumber, setActiveStepNumber] = useState<number>(
     Number.isFinite(initialStepParam) &&
@@ -66,50 +70,125 @@ export function OrganizationWizardPage() {
       ? initialStepParam
       : 1,
   );
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(
+    routeRecordId ?? null,
+  );
+  const [isHydrated, setIsHydrated] = useState<boolean>(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true);
+  const [loadErrorMessage, setLoadErrorMessage] = useState<string>('');
+  const [concurrencyConflictMessage, setConcurrencyConflictMessage] =
+    useState<string>('');
+  const [editLockMessage, setEditLockMessage] = useState<string>('');
+  const [serverValidationErrors, setServerValidationErrors] = useState<
+    MappedOrgServerValidationIssue[]
+  >([]);
+  const [isActionSubmitting, setIsActionSubmitting] = useState<boolean>(false);
   const [isSyncDrawerOpen, setIsSyncDrawerOpen] = useState<boolean>(false);
   const [wizardToast, setWizardToast] = useState<string>('');
+  const [baselineSnapshot, setBaselineSnapshot] =
+    useState<OrganizationWizardFormValues | null>(null);
 
-  const existingSummary = useMemo(
-    () =>
-      routeRecordId
-        ? organizations.find((item) => item.id === routeRecordId)
-        : undefined,
-    [organizations, routeRecordId],
-  );
+  const currentEtagRef = useRef<string>('');
+  const createdDraftOnceRef = useRef<boolean>(false);
 
-  const initialFormValues = useMemo<OrganizationWizardFormValues>(() => {
-    if (routeRecordId) {
-      const savedDraft =
-        profileStoreActions.readOrganizationDraft<OrganizationWizardFormValues>(
-          routeRecordId,
-        );
-      if (savedDraft) {
-        return savedDraft;
-      }
-    }
-    return createDefaultOrganizationValues(existingSummary);
-  }, [existingSummary, routeRecordId]);
-
-  const [baselineSnapshot] = useState<OrganizationWizardFormValues | null>(() =>
-    existingSummary ? initialFormValues : null,
-  );
-
-  const formMethods = useForm({
+  const formMethods = useForm<OrganizationWizardFormValues>({
     resolver: zodResolver(organizationDraftSchema),
-    defaultValues: initialFormValues,
+    defaultValues: createEmptyOrganizationDraft(routeRecordId),
     mode: 'onBlur',
   });
 
-  const actorName = user?.fullName ?? 'Aswin Admin';
-  const actorRole = user?.role ?? USER_ROLE.SUPER_ADMIN;
   const canPushSalesforce = hasPermission(PERMISSION_KEY.SALESFORCE_PUSH);
+
+  const applyBackendDetail = useCallback(
+    (detail: BackendOrganizationDetailDto, etag: string | null) => {
+      const nextEtag = etag ?? detail.rowVersionBase64;
+      if (nextEtag) {
+        currentEtagRef.current = nextEtag;
+      }
+      const mappedValues = mapBackendOrganizationToFormValues(detail);
+      formMethods.reset(mappedValues);
+      setBaselineSnapshot((prev) => prev ?? mappedValues);
+      if (mappedValues.syncStatus === SYNC_STATUS.EDIT_LOCKED) {
+        setEditLockMessage(
+          'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
+        );
+      } else {
+        setEditLockMessage('');
+      }
+    },
+    [formMethods],
+  );
+
+  const loadOrCreateProfile = useCallback(async () => {
+    setIsLoadingProfile(true);
+    setLoadErrorMessage('');
+    setConcurrencyConflictMessage('');
+
+    try {
+      if (routeRecordId) {
+        const res = await credentialingApi.getOrganization(routeRecordId);
+        setActiveProfileId(res.data.id);
+        applyBackendDetail(res.data, res.etag);
+        setIsHydrated(true);
+      } else if (!createdDraftOnceRef.current) {
+        createdDraftOnceRef.current = true;
+        const initialDraft = createEmptyOrganizationDraft();
+        initialDraft.primaryEmail = user?.email ?? '';
+        initialDraft.psvOwner = user?.fullName ?? 'Aswin Admin';
+        const res = await credentialingApi.createOrganization(
+          mapFormValuesToBackendOrganizationDoc(initialDraft),
+        );
+        setActiveProfileId(res.data.id);
+        applyBackendDetail(res.data, res.etag);
+        setIsHydrated(true);
+        navigate(
+          `/organizations/${res.data.id}/edit?step=${activeStepNumber}`,
+          { replace: true },
+        );
+      }
+    } catch (error) {
+      setLoadErrorMessage(
+        extractApiErrorMessage(error, 'Failed to load organization profile.'),
+      );
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  }, [
+    routeRecordId,
+    applyBackendDetail,
+    user?.email,
+    user?.fullName,
+    navigate,
+    activeStepNumber,
+  ]);
+
+  useEffect(() => {
+    void loadOrCreateProfile();
+  }, [loadOrCreateProfile]);
+
+  const handleSyncResponse = useCallback(
+    (detail: BackendOrganizationDetailDto, etag: string | null) => {
+      const nextEtag = etag ?? detail.rowVersionBase64;
+      if (nextEtag) {
+        currentEtagRef.current = nextEtag;
+      }
+      formMethods.setValue('recordId', detail.id, { shouldDirty: false });
+      formMethods.reset(formMethods.getValues(), { keepValues: true });
+    },
+    [formMethods],
+  );
 
   const { autosaveState, autosaveTimestampLabel, persistDraftNow } =
     useOrganizationAutosave({
       formMethods,
-      actorName,
-      actorRole,
-      isNewRecord,
+      profileId: activeProfileId,
+      activeStepNumber,
+      isHydrated,
+      isEditLocked: Boolean(editLockMessage),
+      getCurrentEtag: () => currentEtagRef.current,
+      onSyncResponse: handleSyncResponse,
+      onConcurrencyConflict: (message) => setConcurrencyConflictMessage(message),
+      onEditLocked: (message) => setEditLockMessage(message),
     });
 
   const watchedValues = useWatch({
@@ -154,49 +233,106 @@ export function OrganizationWizardPage() {
   const entityTitle =
     watchedValues.legalOrganizationName?.trim() || 'New Organization Draft';
 
-  const isEditAmendment = Boolean(
-    existingSummary &&
-      existingSummary.profileStatus === PROFILE_STATUS.PUBLISHED,
-  );
+  const isEditAmendment =
+    watchedValues.profileStatus === PROFILE_STATUS.PUBLISHED ||
+    watchedValues.profileStatus === PROFILE_STATUS.AMENDMENT_DRAFT;
 
-  function handleStepSwitch(nextStepNumber: number) {
-    persistDraftNow();
+  async function handleStepSwitch(nextStepNumber: number) {
+    if (isHydrated && activeProfileId) {
+      await persistDraftNow();
+    }
     setActiveStepNumber(nextStepNumber);
     setSearchParams({ step: String(nextStepNumber) }, { replace: true });
   }
 
-  function handleSaveDraftAndExit() {
-    persistDraftNow(PROFILE_STATUS.DRAFT);
+  async function handleSaveDraftAndExit() {
+    if (isHydrated && activeProfileId) {
+      await persistDraftNow({ wizardExit: true });
+    }
     navigate(ROUTE_PATH.ORGANIZATIONS);
   }
 
-  function handleMarkCompleted() {
-    persistDraftNow(PROFILE_STATUS.COMPLETED);
-    setWizardToast('Organization profile marked Completed.');
+  async function handleMarkCompleted() {
+    if (!activeProfileId) return;
+    setIsActionSubmitting(true);
+    setServerValidationErrors([]);
+    try {
+      const saved = await persistDraftNow();
+      if (!saved) {
+        setIsActionSubmitting(false);
+        return;
+      }
+      const completed = await credentialingApi.completeOrganization(
+        activeProfileId,
+      );
+      applyBackendDetail(completed.data, completed.etag);
+      setWizardToast('Organization profile marked Completed.');
+    } catch (error) {
+      if (error instanceof ApiError && error.errors) {
+        const mapped = mapOrganizationServerValidationErrors(error.errors);
+        setServerValidationErrors(mapped);
+        for (const item of mapped) {
+          if (item.fieldPath) {
+            formMethods.setError(item.fieldPath, {
+              type: 'server',
+              message: item.message,
+            });
+          }
+        }
+        setWizardToast(
+          `Validation failed (${mapped.length} issue(s)). Review highlighted steps.`,
+        );
+      } else {
+        setWizardToast(
+          extractApiErrorMessage(
+            error,
+            'Unable to mark organization profile Completed.',
+          ),
+        );
+      }
+    } finally {
+      setIsActionSubmitting(false);
+    }
   }
 
-  function handlePushToSalesforce() {
-    const currentId = formMethods.getValues('recordId');
-    if (!formMethods.getValues('salesforceProfileId').trim()) {
-      formMethods.setValue(
-        'salesforceProfileId',
-        `001t000000${Math.floor(100000 + Math.random() * 899999)}AAE`,
-        { shouldDirty: true },
+  async function handleAmendProfile() {
+    if (!activeProfileId) return;
+    setIsActionSubmitting(true);
+    try {
+      const amended = await credentialingApi.amendOrganization(activeProfileId);
+      applyBackendDetail(amended.data, amended.etag);
+      setWizardToast('Post-publish amendment draft initiated.');
+    } catch (error) {
+      setWizardToast(
+        extractApiErrorMessage(error, 'Failed to initiate amendment draft.'),
       );
+    } finally {
+      setIsActionSubmitting(false);
     }
-    formMethods.setValue('syncStatus', SYNC_STATUS.SYNCED, {
-      shouldDirty: false,
-    });
-    persistDraftNow(PROFILE_STATUS.PUBLISHED);
-    profileStoreActions.pushOrganizationToSalesforce(
-      currentId,
-      actorName,
-      actorRole,
-    );
-    setIsSyncDrawerOpen(false);
-    setWizardToast(
-      'Pushed Multi-Site Organization payload to MDHHS Salesforce and logged audit event.',
-    );
+  }
+
+  async function handlePushToSalesforce() {
+    if (!activeProfileId) return;
+    setIsActionSubmitting(true);
+    try {
+      await persistDraftNow();
+      const pushResult = await credentialingApi.pushToSalesforce(
+        'Organization',
+        activeProfileId,
+      );
+      const refreshed = await credentialingApi.getOrganization(activeProfileId);
+      applyBackendDetail(refreshed.data, refreshed.etag);
+      setIsSyncDrawerOpen(false);
+      setWizardToast(
+        pushResult.succeeded
+          ? 'Pushed Multi-Site Organization payload to MDHHS Salesforce.'
+          : pushResult.statusMessage || 'Salesforce push queued/failed.',
+      );
+    } catch (error) {
+      setWizardToast(extractApiErrorMessage(error, 'Salesforce push failed.'));
+    } finally {
+      setIsActionSubmitting(false);
+    }
   }
 
   return (
@@ -210,19 +346,17 @@ export function OrganizationWizardPage() {
         backTo={ROUTE_PATH.ORGANIZATIONS}
         steps={wizardSteps}
         activeStepNumber={activeStepNumber}
-        onSelectStep={handleStepSwitch}
+        onSelectStep={(step) => void handleStepSwitch(step)}
         autosaveState={autosaveState}
         autosaveTimestampLabel={autosaveTimestampLabel}
-        onSaveDraftAndExit={handleSaveDraftAndExit}
+        onSaveDraftAndExit={() => void handleSaveDraftAndExit()}
         onContinue={
           activeStepNumber < 6
-            ? () => handleStepSwitch(activeStepNumber + 1)
+            ? () => void handleStepSwitch(activeStepNumber + 1)
             : undefined
         }
         continueLabel={
-          activeStepNumber === 5
-            ? 'Review & Sync →'
-            : 'Save & Continue →'
+          activeStepNumber === 5 ? 'Review & Sync →' : 'Save & Continue →'
         }
         onOpenActivityLog={() => navigate(ROUTE_PATH.AUDIT)}
         drawer={
@@ -234,10 +368,45 @@ export function OrganizationWizardPage() {
             validationIssueCount={publishValidationCount}
             hasPushPermission={canPushSalesforce}
             isEditAmendment={isEditAmendment}
-            onPushToSalesforce={handlePushToSalesforce}
+            onPushToSalesforce={() => void handlePushToSalesforce()}
           />
         }
       >
+        {concurrencyConflictMessage ? (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-error/40 bg-error-subtle p-md flex flex-wrap items-center justify-between gap-md"
+          >
+            <div className="flex items-start gap-sm">
+              <AlertTriangle className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-label text-label-lg text-on-error-subtle">
+                  Concurrency Conflict (409 Conflict)
+                </p>
+                <p className="font-body text-body-sm text-on-error-subtle">
+                  {concurrencyConflictMessage}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              leftIcon={<RefreshCw className="size-4" aria-hidden="true" />}
+              onClick={() => void loadOrCreateProfile()}
+            >
+              Reload Latest Profile
+            </Button>
+          </div>
+        ) : null}
+
+        {loadErrorMessage ? (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-error/40 bg-error-subtle p-md font-body text-body-sm text-on-error-subtle"
+          >
+            {loadErrorMessage}
+          </div>
+        ) : null}
+
         {wizardToast ? (
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-success/30 bg-success-subtle px-4 py-3 text-body-md font-medium text-on-success-subtle">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
@@ -245,52 +414,63 @@ export function OrganizationWizardPage() {
           </div>
         ) : null}
 
-        <form
-          onSubmit={(event) => event.preventDefault()}
-          className="flex flex-col gap-6"
-          noValidate
-        >
-          {activeStepNumber === 1 ? <Step1OrgIdentityContacts /> : null}
-          {activeStepNumber === 2 ? <Step2ServiceLocations /> : null}
-          {activeStepNumber === 3 ? <Step3AccreditationDocs /> : null}
-          {activeStepNumber === 4 ? <Step4OrgDisclosures /> : null}
-          {activeStepNumber === 5 ? <Step5OrgPsv /> : null}
-          {activeStepNumber === 6 ? (
-            <Step6OrgReviewSync
-              onEditStep={handleStepSwitch}
-              onKeepAsDraft={handleSaveDraftAndExit}
-              onMarkCompleted={handleMarkCompleted}
-              onOpenSyncDrawer={() => setIsSyncDrawerOpen(true)}
-              canPushSalesforce={canPushSalesforce}
-            />
-          ) : null}
+        {isLoadingProfile ? (
+          <div className="rounded-lg border border-border-subtle bg-surface p-xl text-center font-body text-body-md text-on-surface-muted">
+            Loading Organization credentialing profile...
+          </div>
+        ) : (
+          <form
+            onSubmit={(event) => event.preventDefault()}
+            className="flex flex-col gap-6"
+            noValidate
+          >
+            {activeStepNumber === 1 ? <Step1OrgIdentityContacts /> : null}
+            {activeStepNumber === 2 ? <Step2ServiceLocations /> : null}
+            {activeStepNumber === 3 ? <Step3AccreditationDocs /> : null}
+            {activeStepNumber === 4 ? <Step4OrgDisclosures /> : null}
+            {activeStepNumber === 5 ? (
+              <Step5OrgPsv editLockBannerMessage={editLockMessage} />
+            ) : null}
+            {activeStepNumber === 6 ? (
+              <Step6OrgReviewSync
+                onEditStep={(step) => void handleStepSwitch(step)}
+                onKeepAsDraft={() => void handleSaveDraftAndExit()}
+                onMarkCompleted={() => void handleMarkCompleted()}
+                onAmendProfile={() => void handleAmendProfile()}
+                onOpenSyncDrawer={() => setIsSyncDrawerOpen(true)}
+                canPushSalesforce={canPushSalesforce}
+                isActionSubmitting={isActionSubmitting}
+                serverValidationErrors={serverValidationErrors}
+              />
+            ) : null}
 
-          {activeStepNumber < 6 ? (
-            <footer className="flex items-center justify-between gap-4 pt-2">
-              <div>
-                {activeStepNumber > 1 ? (
-                  <Button
-                    type="button"
-                    variant={BUTTON_VARIANT.SECONDARY}
-                    onClick={() => handleStepSwitch(activeStepNumber - 1)}
-                  >
-                    &larr; Previous Step
-                  </Button>
-                ) : null}
-              </div>
+            {activeStepNumber < 6 ? (
+              <footer className="flex items-center justify-between gap-4 pt-2">
+                <div>
+                  {activeStepNumber > 1 ? (
+                    <Button
+                      type="button"
+                      variant={BUTTON_VARIANT.SECONDARY}
+                      onClick={() => void handleStepSwitch(activeStepNumber - 1)}
+                    >
+                      &larr; Previous Step
+                    </Button>
+                  ) : null}
+                </div>
 
-              <Button
-                type="button"
-                variant={BUTTON_VARIANT.PRIMARY}
-                onClick={() => handleStepSwitch(activeStepNumber + 1)}
-              >
-                {activeStepNumber === 5
-                  ? 'Review & Sync →'
-                  : 'Save & Continue →'}
-              </Button>
-            </footer>
-          ) : null}
-        </form>
+                <Button
+                  type="button"
+                  variant={BUTTON_VARIANT.PRIMARY}
+                  onClick={() => void handleStepSwitch(activeStepNumber + 1)}
+                >
+                  {activeStepNumber === 5
+                    ? 'Review & Sync →'
+                    : 'Save & Continue →'}
+                </Button>
+              </footer>
+            ) : null}
+          </form>
+        )}
       </WizardShellLayout>
     </FormProvider>
   );

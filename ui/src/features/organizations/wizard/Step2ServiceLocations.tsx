@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Controller,
   useFieldArray,
@@ -23,12 +23,14 @@ import {
   FormSelect,
   StatusBadge,
   TagCombobox,
+  type SelectOption,
 } from '../../../components/ui';
 import {
   ACCESSIBILITY_ACCOMMODATION_OPTIONS,
   ACCOUNT_SITE_OPTIONS,
   SERVICE_LISTING_OPTIONS,
 } from '../../../constants/organizationCatalogs';
+import { credentialingApi } from '../../../services/credentialingApi';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -45,11 +47,13 @@ import {
 interface DirectServicesNestedListProps {
   locationIndex: number;
   hasSelectedSite: boolean;
+  serviceListingOptions: readonly SelectOption[];
 }
 
 function DirectServicesNestedList({
   locationIndex,
   hasSelectedSite,
+  serviceListingOptions,
 }: DirectServicesNestedListProps) {
   const {
     register,
@@ -135,7 +139,7 @@ function DirectServicesNestedList({
                   <FormSelect
                     label="Direct Service (Service_Listing__c)"
                     required
-                    options={SERVICE_LISTING_OPTIONS}
+                    options={serviceListingOptions}
                     placeholder="Select active catalog service..."
                     errorMessage={serviceError?.serviceName?.message}
                     {...register(
@@ -220,8 +224,64 @@ export function Step2ServiceLocations() {
     control,
     name: 'serviceLocations',
   });
+  const salesforceProfileId = useWatch({
+    control,
+    name: 'salesforceProfileId',
+  });
 
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
+  const [accountSiteOptions, setAccountSiteOptions] = useState<
+    readonly SelectOption[]
+  >(ACCOUNT_SITE_OPTIONS);
+  const [serviceListingOptions, setServiceListingOptions] = useState<
+    readonly SelectOption[]
+  >(SERVICE_LISTING_OPTIONS);
+
+  useEffect(() => {
+    let isMounted = true;
+    void credentialingApi
+      .getServiceListings()
+      .then((items) => {
+        if (!isMounted || items.length === 0) return;
+        setServiceListingOptions(
+          items.map((item) => ({ value: item.id, label: item.name })),
+        );
+      })
+      .catch(() => {
+        // Keep static catalog fallback if Salesforce lookup is unreachable
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const trimmedSfId = salesforceProfileId?.trim();
+    if (!trimmedSfId) {
+      setAccountSiteOptions(ACCOUNT_SITE_OPTIONS);
+      return;
+    }
+    let isMounted = true;
+    void credentialingApi
+      .getAccountSites(trimmedSfId)
+      .then((items) => {
+        if (!isMounted || items.length === 0) return;
+        setAccountSiteOptions(
+          items.map((item) => ({
+            value: item.id,
+            label: item.addressSummary
+              ? `${item.name} — ${item.addressSummary}`
+              : item.name,
+          })),
+        );
+      })
+      .catch(() => {
+        if (isMounted) setAccountSiteOptions(ACCOUNT_SITE_OPTIONS);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [salesforceProfileId]);
 
   const toggleCollapsed = (fieldId: string) => {
     setCollapsedMap((previous) => ({
@@ -277,7 +337,7 @@ export function Step2ServiceLocations() {
           {locationFields.map((locationField, locationIndex) => {
             const currentLocation = watchedLocations?.[locationIndex];
             const isCollapsed = Boolean(collapsedMap[locationField.id]);
-            const selectedSiteOption = ACCOUNT_SITE_OPTIONS.find(
+            const selectedSiteOption = accountSiteOptions.find(
               (siteOption) => siteOption.value === currentLocation?.accountSiteId,
             );
             const hasSelectedSite = Boolean(
@@ -358,7 +418,7 @@ export function Step2ServiceLocations() {
                       <FormSelect
                         label="Account Site (Salesforce Lookup)"
                         required
-                        options={ACCOUNT_SITE_OPTIONS}
+                        options={accountSiteOptions}
                         placeholder="Select physical site Account Site..."
                         containerClassName="lg:col-span-2"
                         errorMessage={locationErrors?.accountSiteId?.message}
@@ -507,6 +567,7 @@ export function Step2ServiceLocations() {
                     <DirectServicesNestedList
                       locationIndex={locationIndex}
                       hasSelectedSite={hasSelectedSite}
+                      serviceListingOptions={serviceListingOptions}
                     />
                   </div>
                 ) : null}

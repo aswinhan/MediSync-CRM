@@ -20,9 +20,20 @@ export function ProtectedRoute({
   requiredAnyPermissions,
   wrapInAppShell = true,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, user, hasPermission, hasAnyPermission } = useAuth();
+  const { isAuthenticated, isInitializing, user, hasPermission, hasAnyPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+
+  if (isInitializing) {
+    return (
+      <main className="min-h-screen bg-neutral p-xl flex items-center justify-center">
+        <div className="bg-surface border border-border-subtle rounded-lg px-lg py-md shadow-card flex items-center gap-sm font-body text-body-md text-on-surface-muted">
+          <span className="size-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <span>Verifying enterprise session...</span>
+        </div>
+      </main>
+    );
+  }
 
   if (!isAuthenticated || !user) {
     return (

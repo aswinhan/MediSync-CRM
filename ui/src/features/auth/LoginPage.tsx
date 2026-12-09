@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import {
   AlertCircle,
@@ -62,7 +62,12 @@ interface LocationRedirectState {
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signInWithDatabaseCredentials, registerDatabaseAccount } = useAuth();
+  const {
+    isAuthenticated,
+    isInitializing,
+    signInWithDatabaseCredentials,
+    registerDatabaseAccount,
+  } = useAuth();
 
   const redirectState = location.state as LocationRedirectState | null;
   const destinationPath =
@@ -73,8 +78,8 @@ export function LoginPage() {
   const [activeTab, setActiveTab] = useState<AuthTab>(AUTH_TAB.SIGN_IN);
 
   // Sign In form state
-  const [workEmail, setWorkEmail] = useState<string>('h.kowalski@mdhhs-cvo.org');
-  const [password, setPassword] = useState<string>('MediSync!2026');
+  const [workEmail, setWorkEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [forgotPasswordSent, setForgotPasswordSent] = useState<boolean>(false);
@@ -86,7 +91,12 @@ export function LoginPage() {
   const [registerConfirmPassword, setRegisterConfirmPassword] = useState<string>('');
   const [showRegisterPassword, setShowRegisterPassword] = useState<boolean>(false);
 
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [authErrorMessage, setAuthErrorMessage] = useState<string>('');
+
+  if (!isInitializing && isAuthenticated) {
+    return <Navigate to={destinationPath} replace />;
+  }
 
   function handleTabSwitch(nextTab: AuthTab) {
     setActiveTab(nextTab);
@@ -94,7 +104,7 @@ export function LoginPage() {
     setForgotPasswordSent(false);
   }
 
-  function handleSignInSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSignInSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setForgotPasswordSent(false);
     const parsed = signInFormSchema.safeParse({ email: workEmail, password });
@@ -106,16 +116,25 @@ export function LoginPage() {
       return;
     }
 
-    const result = signInWithDatabaseCredentials(workEmail, password, rememberMe);
-    if (!result.ok) {
-      setAuthErrorMessage(result.errorMessage);
-      return;
+    setIsSubmitting(true);
+    try {
+      const result = await signInWithDatabaseCredentials(
+        workEmail,
+        password,
+        rememberMe,
+      );
+      if (!result.ok) {
+        setAuthErrorMessage(result.errorMessage);
+        return;
+      }
+      setAuthErrorMessage('');
+      navigate(destinationPath, { replace: true });
+    } finally {
+      setIsSubmitting(false);
     }
-    setAuthErrorMessage('');
-    navigate(destinationPath, { replace: true });
   }
 
-  function handleCreateAccountSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateAccountSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = createAccountFormSchema.safeParse({
       fullName: registerFullName,
@@ -131,18 +150,24 @@ export function LoginPage() {
       return;
     }
 
-    const result = registerDatabaseAccount(
-      registerFullName,
-      registerEmail,
-      registerPassword,
-    );
-    if (!result.ok) {
-      setAuthErrorMessage(result.errorMessage);
-      return;
-    }
+    setIsSubmitting(true);
+    try {
+      const result = await registerDatabaseAccount(
+        registerFullName,
+        registerEmail,
+        registerPassword,
+        registerConfirmPassword,
+      );
+      if (!result.ok) {
+        setAuthErrorMessage(result.errorMessage);
+        return;
+      }
 
-    setAuthErrorMessage('');
-    navigate(destinationPath, { replace: true });
+      setAuthErrorMessage('');
+      navigate(destinationPath, { replace: true });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -380,6 +405,8 @@ export function LoginPage() {
                 <Button
                   type="submit"
                   variant={BUTTON_VARIANT.PRIMARY}
+                  isLoading={isSubmitting}
+                  disabled={isSubmitting}
                   className="w-full"
                 >
                   Sign In
@@ -528,6 +555,8 @@ export function LoginPage() {
                 <Button
                   type="submit"
                   variant={BUTTON_VARIANT.PRIMARY}
+                  isLoading={isSubmitting}
+                  disabled={isSubmitting}
                   className="w-full"
                 >
                   Create Account

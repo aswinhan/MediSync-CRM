@@ -57,7 +57,13 @@ type PsvSlotFieldPath =
   | 'miPsorCheck'
   | 'nationalPsorCheck';
 
-export function Step5PractitionerPsv() {
+export interface Step5PractitionerPsvProps {
+  editLockBannerMessage?: string;
+}
+
+export function Step5PractitionerPsv({
+  editLockBannerMessage,
+}: Step5PractitionerPsvProps = {}) {
   const {
     register,
     control,
@@ -190,6 +196,23 @@ export function Step5PractitionerPsv() {
 
   return (
     <div className="space-y-4">
+      {editLockBannerMessage ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-error/40 bg-error-subtle p-md flex items-start gap-sm"
+        >
+          <Lock className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="flex flex-col gap-xs">
+            <p className="font-label text-label-lg text-on-error-subtle">
+              Edit-Locked in MDHHS Salesforce (423 Locked)
+            </p>
+            <p className="font-body text-body-sm text-on-error-subtle">
+              {editLockBannerMessage}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {!isBannerDismissed && (
         <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-3 border-l-warning p-md flex items-center justify-between gap-md">
           <div className="flex items-center gap-sm">

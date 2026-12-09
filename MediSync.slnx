@@ -1,60 +1,65 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/MediSync.AppHost/MediSync.AppHost.csproj" />
-    <Project Path="src/MediSync.ServiceDefaults/MediSync.ServiceDefaults.csproj" />
     <Project Path="src/MediSync.Host/MediSync.Host.csproj" />
+    <Project Path="src/MediSync.ServiceDefaults/MediSync.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/src/Common/">
-    <Project Path="src/Common/Modules.Common.Domain/Modules.Common.Domain.csproj" />
-    <Project Path="src/Common/Modules.Common.Application/Modules.Common.Application.csproj" />
-    <Project Path="src/Common/Modules.Common.Infrastructure/Modules.Common.Infrastructure.csproj" />
     <Project Path="src/Common/Modules.Common.API/Modules.Common.API.csproj" />
+    <Project Path="src/Common/Modules.Common.Application/Modules.Common.Application.csproj" />
+    <Project Path="src/Common/Modules.Common.Domain/Modules.Common.Domain.csproj" />
+    <Project Path="src/Common/Modules.Common.Infrastructure/Modules.Common.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Modules/IdentityAccess/">
     <Project Path="src/Modules/IdentityAccess/Modules.IdentityAccess.Domain/Modules.IdentityAccess.Domain.csproj" />
-    <Project Path="src/Modules/IdentityAccess/Modules.IdentityAccess.PublicApi/Modules.IdentityAccess.PublicApi.csproj" />
     <Project Path="src/Modules/IdentityAccess/Modules.IdentityAccess.Features/Modules.IdentityAccess.Features.csproj" />
     <Project Path="src/Modules/IdentityAccess/Modules.IdentityAccess.Infrastructure/Modules.IdentityAccess.Infrastructure.csproj" />
+    <Project Path="src/Modules/IdentityAccess/Modules.IdentityAccess.PublicApi/Modules.IdentityAccess.PublicApi.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Practitioner/">
     <Project Path="src/Modules/Practitioner/Modules.Practitioner.Domain/Modules.Practitioner.Domain.csproj" />
-    <Project Path="src/Modules/Practitioner/Modules.Practitioner.PublicApi/Modules.Practitioner.PublicApi.csproj" />
     <Project Path="src/Modules/Practitioner/Modules.Practitioner.Features/Modules.Practitioner.Features.csproj" />
     <Project Path="src/Modules/Practitioner/Modules.Practitioner.Infrastructure/Modules.Practitioner.Infrastructure.csproj" />
+    <Project Path="src/Modules/Practitioner/Modules.Practitioner.PublicApi/Modules.Practitioner.PublicApi.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Organization/">
     <Project Path="src/Modules/Organization/Modules.Organization.Domain/Modules.Organization.Domain.csproj" />
-    <Project Path="src/Modules/Organization/Modules.Organization.PublicApi/Modules.Organization.PublicApi.csproj" />
     <Project Path="src/Modules/Organization/Modules.Organization.Features/Modules.Organization.Features.csproj" />
     <Project Path="src/Modules/Organization/Modules.Organization.Infrastructure/Modules.Organization.Infrastructure.csproj" />
+    <Project Path="src/Modules/Organization/Modules.Organization.PublicApi/Modules.Organization.PublicApi.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Documents/">
     <Project Path="src/Modules/Documents/Modules.Documents.Domain/Modules.Documents.Domain.csproj" />
-    <Project Path="src/Modules/Documents/Modules.Documents.PublicApi/Modules.Documents.PublicApi.csproj" />
     <Project Path="src/Modules/Documents/Modules.Documents.Features/Modules.Documents.Features.csproj" />
     <Project Path="src/Modules/Documents/Modules.Documents.Infrastructure/Modules.Documents.Infrastructure.csproj" />
+    <Project Path="src/Modules/Documents/Modules.Documents.PublicApi/Modules.Documents.PublicApi.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Submissions/">
     <Project Path="src/Modules/Submissions/Modules.Submissions.Domain/Modules.Submissions.Domain.csproj" />
-    <Project Path="src/Modules/Submissions/Modules.Submissions.PublicApi/Modules.Submissions.PublicApi.csproj" />
     <Project Path="src/Modules/Submissions/Modules.Submissions.Features/Modules.Submissions.Features.csproj" />
     <Project Path="src/Modules/Submissions/Modules.Submissions.Infrastructure/Modules.Submissions.Infrastructure.csproj" />
+    <Project Path="src/Modules/Submissions/Modules.Submissions.PublicApi/Modules.Submissions.PublicApi.csproj" />
   </Folder>
   <Folder Name="/src/Modules/SalesforceIntegration/">
     <Project Path="src/Modules/SalesforceIntegration/Modules.SalesforceIntegration.Domain/Modules.SalesforceIntegration.Domain.csproj" />
-    <Project Path="src/Modules/SalesforceIntegration/Modules.SalesforceIntegration.PublicApi/Modules.SalesforceIntegration.PublicApi.csproj" />
     <Project Path="src/Modules/SalesforceIntegration/Modules.SalesforceIntegration.Features/Modules.SalesforceIntegration.Features.csproj" />
     <Project Path="src/Modules/SalesforceIntegration/Modules.SalesforceIntegration.Infrastructure/Modules.SalesforceIntegration.Infrastructure.csproj" />
+    <Project Path="src/Modules/SalesforceIntegration/Modules.SalesforceIntegration.PublicApi/Modules.SalesforceIntegration.PublicApi.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/" />
   <Folder Name="/src/Modules/ActivityAudit/">
     <Project Path="src/Modules/ActivityAudit/Modules.ActivityAudit.Domain/Modules.ActivityAudit.Domain.csproj" />
-    <Project Path="src/Modules/ActivityAudit/Modules.ActivityAudit.PublicApi/Modules.ActivityAudit.PublicApi.csproj" />
     <Project Path="src/Modules/ActivityAudit/Modules.ActivityAudit.Features/Modules.ActivityAudit.Features.csproj" />
     <Project Path="src/Modules/ActivityAudit/Modules.ActivityAudit.Infrastructure/Modules.ActivityAudit.Infrastructure.csproj" />
+    <Project Path="src/Modules/ActivityAudit/Modules.ActivityAudit.PublicApi/Modules.ActivityAudit.PublicApi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MediSync.ArchitectureTests/MediSync.ArchitectureTests.csproj" />
-    <Project Path="tests/MediSync.UnitTests/MediSync.UnitTests.csproj" />
     <Project Path="tests/MediSync.IntegrationTests/MediSync.IntegrationTests.csproj" />
+    <Project Path="tests/MediSync.UnitTests/MediSync.UnitTests.csproj" />
   </Folder>
 </Solution>

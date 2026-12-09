@@ -1,14 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  rowPaginationFeature,
   rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  sortFn_text,
   tableFeatures,
   useTable,
   type ColumnVisibilityState,
@@ -16,6 +10,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -24,7 +19,7 @@ import {
   Download,
   KeyRound,
   Lock,
-  RotateCcw,
+  RefreshCw,
   Search,
   Shield,
   SlidersHorizontal,
@@ -41,29 +36,56 @@ import {
   CustomCheckbox,
   CustomSelect,
   FormInput,
-  FormSelect,
   SlideOverDrawer,
   StatusBadge,
 } from '../../components/ui';
-import type { StaffUserRecord } from '../../data/mockProfiles';
-import { profileStoreActions, useProfileStore } from '../../services/profileStore';
+import {
+  apiClient,
+  extractApiErrorMessage,
+} from '../../services/apiClient';
+import {
+  BADGE_VARIANT,
+  BUTTON_SIZE,
+  BUTTON_VARIANT,
+} from '../../types/constants';
 import {
   exportRecordsAsCsv,
   exportRecordsAsJson,
 } from '../../utils/exportHelpers';
 import {
-  ALL_USER_ROLES,
+  BACKEND_ROLE_NAME,
+  BACKEND_ROLE_OPTIONS,
   PERMISSION_KEY,
+  mapBackendRoleToDisplayLabel,
   useAuth,
   type PermissionKey,
 } from '../auth';
-import {
-  BADGE_VARIANT,
-  BUTTON_SIZE,
-  BUTTON_VARIANT,
-  USER_ROLE,
-  type UserRole,
-} from '../../types/constants';
+
+interface RoleSummaryDto {
+  roleId: string;
+  name: string;
+  description: string;
+  isSystemRole: boolean;
+  permissions: string[];
+  assignedUserCount: number;
+}
+
+interface UserSummaryDto {
+  userId: string;
+  email: string;
+  fullName: string;
+  isActive: boolean;
+  lastLoginUtc: string | null;
+  roles: string[];
+  permissions: string[];
+}
+
+interface PagedUsersResponse {
+  items: UserSummaryDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
 
 interface PermissionGroupSpec {
   groupTitle: string;
@@ -136,6 +158,26 @@ const PERMISSION_GROUPS: readonly PermissionGroupSpec[] = [
     ],
   },
   {
+    groupTitle: 'Workflow & Document Custody',
+    items: [
+      {
+        key: PERMISSION_KEY.PROFILE_APPROVE_COMPLETE,
+        label: 'Approve & Mark Profile Completed',
+        description: 'Promote verified packets to Completed ready for Salesforce sync.',
+      },
+      {
+        key: PERMISSION_KEY.DOCUMENTS_UPLOAD,
+        label: 'Upload Credentialing PDFs',
+        description: 'Upload and replace PDF evidence packets in Document Vault.',
+      },
+      {
+        key: PERMISSION_KEY.DOCUMENTS_DOWNLOAD,
+        label: 'Preview & Download PDFs',
+        description: 'Stream and inspect stored credentialing PDF documents.',
+      },
+    ],
+  },
+  {
     groupTitle: 'Salesforce Integration',
     items: [
       {
@@ -172,79 +214,87 @@ const PERMISSION_GROUPS: readonly PermissionGroupSpec[] = [
   },
 ];
 
-const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  [USER_ROLE.SUPER_ADMIN]:
-    'Full platform control across CVO/PSV workflows, Salesforce publishing, deletes, and RBAC.',
-  [USER_ROLE.CREDENTIALING_ADMIN]:
-    'Manages CVO/PSV queues, Salesforce synchronization, and compliance exports without RBAC admin.',
-  [USER_ROLE.CVO_SPECIALIST]:
-    'Authors practitioner and organizational enrollments (Steps 1–4) and pulls SF metadata.',
-  [USER_ROLE.PSV_VERIFIER]:
-    'Executes Step 5 primary source verification checks, sanctions uploads, and audit reviews.',
-  [USER_ROLE.COMPLIANCE_AUDITOR]:
-    'Read-only oversight with full access to Activity Audit diff inspection and CSV exports.',
-  [USER_ROLE.READ_ONLY_VIEWER]:
-    'View-only directory and profile inspection without create, edit, push, or delete rights.',
-};
-
 const rbacTableFeatures = tableFeatures({
   columnVisibilityFeature,
   rowSortingFeature,
-  rowPaginationFeature,
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    text: sortFn_text,
-    basic: sortFn_basic,
-  },
 });
 
 const columnHelper = createColumnHelper<
   typeof rbacTableFeatures,
-  StaffUserRecord
+  UserSummaryDto
 >();
 
 const ROLE_FILTER_OPTIONS = [
   { value: 'ALL', label: 'All RBAC Roles' },
-  ...ALL_USER_ROLES.map((roleItem) => ({ value: roleItem, label: roleItem })),
+  ...BACKEND_ROLE_OPTIONS.map((item) => ({
+    value: item.backendName,
+    label: item.displayLabel,
+  })),
 ];
 
 const STATUS_FILTER_OPTIONS = [
   { value: 'ALL', label: 'All Account Statuses' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'SUSPENDED', label: 'Suspended' },
+  { value: 'Active', label: 'Active' },
+  { value: 'Suspended', label: 'Suspended' },
 ];
 
-const ASSIGNABLE_ROLE_OPTIONS = ALL_USER_ROLES.map((roleItem) => ({
-  value: roleItem,
-  label: roleItem,
+const ASSIGNABLE_ROLE_OPTIONS = BACKEND_ROLE_OPTIONS.map((item) => ({
+  value: item.backendName,
+  label: item.displayLabel,
 }));
 
 const COLUMN_LABEL_MAP: Record<string, string> = {
-  fullName: 'User & Department',
+  fullName: 'User & Email',
   role: 'Assigned Role',
-  lastActiveLabel: 'Last Active',
+  lastLoginUtc: 'Last Sign-In',
   isActive: 'Account Status',
 };
 
+function computeUserInitials(fullName: string, email: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]?.charAt(0) ?? ''}${parts[parts.length - 1]?.charAt(0) ?? ''}`.toUpperCase();
+  }
+  if (parts.length === 1 && parts[0]) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return email.slice(0, 2).toUpperCase() || 'US';
+}
+
+function formatLastLoginLabel(lastLoginUtc: string | null): string {
+  if (!lastLoginUtc) {
+    return 'Never signed in';
+  }
+  const parsed = new Date(lastLoginUtc);
+  if (Number.isNaN(parsed.getTime())) {
+    return lastLoginUtc;
+  }
+  return parsed.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function RbacPage() {
-  const {
-    user: activeUser,
-    rolePermissionsMap,
-    updateRolePermissions,
-    resetRolePermissions,
-    hasPermission,
-  } = useAuth();
-  const { staffUsers } = useProfileStore();
-
+  const { user: activeUser, hasPermission, refreshSession } = useAuth();
   const canManageRbac = hasPermission(PERMISSION_KEY.RBAC_MANAGE);
-  const actorName = activeUser?.fullName ?? 'Aswin Admin';
-  const actorRole = activeUser?.role ?? USER_ROLE.SUPER_ADMIN;
 
-  const [selectedRole, setSelectedRole] = useState<UserRole>(
-    USER_ROLE.CVO_SPECIALIST,
+  const [roles, setRoles] = useState<RoleSummaryDto[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('');
+  const [isLoadingRoles, setIsLoadingRoles] = useState<boolean>(true);
+  const [isUpdatingPermissions, setIsUpdatingPermissions] =
+    useState<boolean>(false);
+
+  const [users, setUsers] = useState<UserSummaryDto[]>([]);
+  const [totalUsersCount, setTotalUsersCount] = useState<number>(0);
+  const [isLoadingUsers, setIsLoadingUsers] = useState<boolean>(true);
+  const [pendingUserActionId, setPendingUserActionId] = useState<string | null>(
+    null,
   );
+
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [accountStatusFilter, setAccountStatusFilter] = useState<string>('ALL');
@@ -262,15 +312,18 @@ export function RbacPage() {
     useState<ColumnVisibilityState>({});
 
   const [statusNotice, setStatusNotice] = useState<string>('');
+  const [errorBanner, setErrorBanner] = useState<string>('');
+
+  // Add Staff User Drawer State
   const [isInviteDrawerOpen, setIsInviteDrawerOpen] = useState<boolean>(false);
   const [inviteFullName, setInviteFullName] = useState<string>('');
   const [inviteEmail, setInviteEmail] = useState<string>('');
-  const [inviteDepartment, setInviteDepartment] = useState<string>(
-    'CVO Intake Team',
+  const [inviteRoleName, setInviteRoleName] = useState<string>(
+    BACKEND_ROLE_NAME.CVO_SPECIALIST,
   );
-  const [inviteRole, setInviteRole] = useState<UserRole>(
-    USER_ROLE.CVO_SPECIALIST,
-  );
+  const [inviteTemporaryPassword, setInviteTemporaryPassword] =
+    useState<string>('');
+  const [isCreatingUser, setIsCreatingUser] = useState<boolean>(false);
 
   const columnsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
@@ -280,40 +333,114 @@ export function RbacPage() {
     0,
   );
 
-  const selectedRolePermissions = rolePermissionsMap[selectedRole] ?? [];
+  const loadRoles = useCallback(async () => {
+    setIsLoadingRoles(true);
+    try {
+      const response = await apiClient.get<RoleSummaryDto[]>('/api/v1/rbac/roles');
+      const roleList = response.data ?? [];
+      setRoles(roleList);
+      setSelectedRoleId((prevId) => {
+        if (prevId && roleList.some((r) => r.roleId === prevId)) {
+          return prevId;
+        }
+        const preferred =
+          roleList.find((r) => r.name === BACKEND_ROLE_NAME.CVO_SPECIALIST) ??
+          roleList[0];
+        return preferred?.roleId ?? '';
+      });
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Failed to load RBAC roles from server.'),
+      );
+    } finally {
+      setIsLoadingRoles(false);
+    }
+  }, []);
 
-  const filteredStaffUsers = useMemo(() => {
-    const normalizedQuery = userSearchQuery.trim().toLowerCase();
-    return staffUsers.filter((staffItem) => {
-      const matchesRole =
-        roleFilter === 'ALL' || staffItem.role === roleFilter;
-      const matchesStatus =
-        accountStatusFilter === 'ALL' ||
-        (accountStatusFilter === 'ACTIVE' && staffItem.isActive) ||
-        (accountStatusFilter === 'SUSPENDED' && !staffItem.isActive);
-      const matchesQuery =
-        !normalizedQuery ||
-        staffItem.fullName.toLowerCase().includes(normalizedQuery) ||
-        staffItem.email.toLowerCase().includes(normalizedQuery) ||
-        staffItem.department.toLowerCase().includes(normalizedQuery) ||
-        staffItem.role.toLowerCase().includes(normalizedQuery);
-      return matchesRole && matchesStatus && matchesQuery;
-    });
-  }, [accountStatusFilter, roleFilter, staffUsers, userSearchQuery]);
+  const loadUsers = useCallback(async () => {
+    setIsLoadingUsers(true);
+    try {
+      const params = new URLSearchParams();
+      if (userSearchQuery.trim()) {
+        params.set('search', userSearchQuery.trim());
+      }
+      if (roleFilter !== 'ALL') {
+        params.set('role', roleFilter);
+      }
+      if (accountStatusFilter !== 'ALL') {
+        params.set('status', accountStatusFilter);
+      }
 
-  const activeAccountCount = staffUsers.filter(
-    (staffItem) => staffItem.isActive,
-  ).length;
+      const activeSort = sorting[0];
+      if (activeSort) {
+        const sortFieldMap: Record<string, string> = {
+          fullName: 'fullName',
+          role: 'role',
+          lastLoginUtc: 'lastLoginUtc',
+          isActive: 'status',
+        };
+        params.set('sortBy', sortFieldMap[activeSort.id] ?? 'fullName');
+        params.set('sortDir', activeSort.desc ? 'desc' : 'asc');
+      }
 
-  function handleTogglePermission(
+      params.set('page', String(pagination.pageIndex + 1));
+      params.set('pageSize', String(pagination.pageSize));
+
+      const response = await apiClient.get<PagedUsersResponse>(
+        `/api/v1/rbac/users?${params.toString()}`,
+      );
+      setUsers(response.data.items ?? []);
+      setTotalUsersCount(response.data.totalCount ?? 0);
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Failed to load staff users directory.'),
+      );
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  }, [
+    userSearchQuery,
+    roleFilter,
+    accountStatusFilter,
+    sorting,
+    pagination.pageIndex,
+    pagination.pageSize,
+  ]);
+
+  useEffect(() => {
+    void loadRoles();
+  }, [loadRoles]);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  const selectedRole = useMemo(
+    () => roles.find((item) => item.roleId === selectedRoleId) ?? roles[0] ?? null,
+    [roles, selectedRoleId],
+  );
+
+  const selectedRolePermissions = selectedRole?.permissions ?? [];
+
+  const totalStaffUsersCount = useMemo(
+    () => roles.reduce((sum, r) => sum + r.assignedUserCount, 0) || totalUsersCount,
+    [roles, totalUsersCount],
+  );
+  const activePageUsersCount = useMemo(
+    () => users.filter((u) => u.isActive).length,
+    [users],
+  );
+
+  async function handleTogglePermission(
     permissionKey: PermissionKey,
     permissionLabel: string,
   ) {
-    if (!canManageRbac) {
+    if (!canManageRbac || !selectedRole || isUpdatingPermissions) {
       return;
     }
+
     if (
-      selectedRole === USER_ROLE.SUPER_ADMIN &&
+      selectedRole.name === BACKEND_ROLE_NAME.SUPER_ADMIN &&
       permissionKey === PERMISSION_KEY.RBAC_MANAGE
     ) {
       setStatusNotice(
@@ -322,16 +449,106 @@ export function RbacPage() {
       return;
     }
 
-    const currentlyEnabled = selectedRolePermissions.includes(permissionKey);
+    const currentlyEnabled = selectedRole.permissions.includes(permissionKey);
     const nextPermissions = currentlyEnabled
-      ? selectedRolePermissions.filter((item) => item !== permissionKey)
-      : [...selectedRolePermissions, permissionKey];
+      ? selectedRole.permissions.filter((item) => item !== permissionKey)
+      : [...selectedRole.permissions, permissionKey];
 
-    updateRolePermissions(selectedRole, nextPermissions);
-    setStatusNotice(
-      `Updated ${selectedRole}: ${permissionLabel} ${currentlyEnabled ? 'revoked' : 'granted'} live.`,
-    );
+    setIsUpdatingPermissions(true);
+    setErrorBanner('');
+    try {
+      const response = await apiClient.put<RoleSummaryDto>(
+        `/api/v1/rbac/roles/${selectedRole.roleId}/permissions`,
+        { permissionCodes: nextPermissions },
+      );
+
+      setRoles((prev) =>
+        prev.map((r) => (r.roleId === selectedRole.roleId ? response.data : r)),
+      );
+
+      const displayRole = mapBackendRoleToDisplayLabel(selectedRole.name);
+      setStatusNotice(
+        `Updated ${displayRole}: ${permissionLabel} ${currentlyEnabled ? 'revoked' : 'granted'} live.`,
+      );
+
+      if (activeUser?.roles.includes(selectedRole.name)) {
+        await refreshSession();
+      }
+      await loadUsers();
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Failed to update role permissions.'),
+      );
+    } finally {
+      setIsUpdatingPermissions(false);
+    }
   }
+
+  const handleAssignUserRole = useCallback(
+    async (userItem: UserSummaryDto, nextBackendRole: string) => {
+      if (!canManageRbac) {
+        return;
+      }
+      setPendingUserActionId(userItem.userId);
+      setErrorBanner('');
+      try {
+        const response = await apiClient.put<UserSummaryDto>(
+          `/api/v1/rbac/users/${userItem.userId}/role`,
+          { roleName: nextBackendRole },
+        );
+
+        setUsers((prev) =>
+          prev.map((u) => (u.userId === userItem.userId ? response.data : u)),
+        );
+        setStatusNotice(
+          `Updated ${userItem.fullName}'s RBAC role to ${mapBackendRoleToDisplayLabel(nextBackendRole)}.`,
+        );
+
+        await loadRoles();
+        if (activeUser?.userId === userItem.userId) {
+          await refreshSession();
+        }
+      } catch (error) {
+        setErrorBanner(
+          extractApiErrorMessage(error, 'Unable to update user role.'),
+        );
+      } finally {
+        setPendingUserActionId(null);
+      }
+    },
+    [activeUser?.userId, canManageRbac, loadRoles, refreshSession],
+  );
+
+  const handleToggleUserStatus = useCallback(
+    async (userItem: UserSummaryDto) => {
+      if (!canManageRbac) {
+        return;
+      }
+      const nextIsActive = !userItem.isActive;
+      setPendingUserActionId(userItem.userId);
+      setErrorBanner('');
+      try {
+        const response = await apiClient.patch<UserSummaryDto>(
+          `/api/v1/rbac/users/${userItem.userId}/status`,
+          { isActive: nextIsActive },
+        );
+
+        setUsers((prev) =>
+          prev.map((u) => (u.userId === userItem.userId ? response.data : u)),
+        );
+        setStatusNotice(
+          `${nextIsActive ? 'Reactivated' : 'Suspended'} account for ${userItem.fullName}.`,
+        );
+      } catch (error) {
+        setErrorBanner(
+          extractApiErrorMessage(error, 'Unable to update account status.'),
+        );
+      } finally {
+        setPendingUserActionId(null);
+      }
+    },
+    [canManageRbac],
+  );
 
   function handleClearUserFilters() {
     setUserSearchQuery('');
@@ -341,14 +558,13 @@ export function RbacPage() {
   }
 
   function buildExportRows() {
-    return filteredStaffUsers.map((staffItem) => ({
-      id: staffItem.id,
-      fullName: staffItem.fullName,
-      email: staffItem.email,
-      department: staffItem.department,
-      role: staffItem.role,
-      lastActive: staffItem.lastActiveLabel,
-      status: staffItem.isActive ? 'Active' : 'Suspended',
+    return users.map((userItem) => ({
+      id: userItem.userId,
+      fullName: userItem.fullName,
+      email: userItem.email,
+      role: mapBackendRoleToDisplayLabel(userItem.roles[0]),
+      lastSignIn: formatLastLoginLabel(userItem.lastLoginUtc),
+      status: userItem.isActive ? 'Active' : 'Suspended',
     }));
   }
 
@@ -360,9 +576,8 @@ export function RbacPage() {
         { key: 'id', header: 'User ID' },
         { key: 'fullName', header: 'Full Name' },
         { key: 'email', header: 'Work Email' },
-        { key: 'department', header: 'Department' },
         { key: 'role', header: 'Assigned RBAC Role' },
-        { key: 'lastActive', header: 'Last Active' },
+        { key: 'lastSignIn', header: 'Last Sign-In' },
         { key: 'status', header: 'Status' },
       ],
     );
@@ -377,86 +592,105 @@ export function RbacPage() {
     setIsExportPopoverOpen(false);
   }
 
-  function handleInviteUser() {
+  async function handleInviteUser() {
     if (!inviteFullName.trim() || !inviteEmail.trim()) {
+      setErrorBanner('Full Name and Work Email are required.');
       return;
     }
-    const trimmedName = inviteFullName.trim();
-    profileStoreActions.inviteStaffUser(
-      trimmedName,
-      inviteEmail.trim().toLowerCase(),
-      inviteDepartment.trim() || 'Region 4 Operations',
-      inviteRole,
-      actorName,
-      actorRole,
-    );
-    setInviteFullName('');
-    setInviteEmail('');
-    setIsInviteDrawerOpen(false);
-    setStatusNotice(
-      `Provisioned ${trimmedName} with ${inviteRole} privileges in the credentialing directory.`,
-    );
+    if (inviteTemporaryPassword.length < 12) {
+      setErrorBanner('Temporary password must be at least 12 characters.');
+      return;
+    }
+
+    setIsCreatingUser(true);
+    setErrorBanner('');
+    try {
+      const response = await apiClient.post<UserSummaryDto>('/api/v1/rbac/users', {
+        fullName: inviteFullName.trim(),
+        email: inviteEmail.trim(),
+        roleName: inviteRoleName,
+        temporaryPassword: inviteTemporaryPassword,
+      });
+
+      setInviteFullName('');
+      setInviteEmail('');
+      setInviteTemporaryPassword('');
+      setIsInviteDrawerOpen(false);
+      setStatusNotice(
+        `Provisioned ${response.data.fullName} with ${mapBackendRoleToDisplayLabel(inviteRoleName)} privileges.`,
+      );
+
+      await Promise.all([loadRoles(), loadUsers()]);
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(
+          error,
+          'Unable to create user account. Ensure password meets complexity requirements.',
+        ),
+      );
+    } finally {
+      setIsCreatingUser(false);
+    }
   }
 
   const columns = useMemo(
     () =>
       columnHelper.columns([
         columnHelper.accessor('fullName', {
-          header: 'User & Department',
+          header: 'User & Email',
           cell: ({ row }) => {
-            const staffItem = row.original;
+            const userItem = row.original;
             return (
               <div className="flex items-center gap-sm">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-label text-label-md font-bold text-on-primary-subtle">
-                  {staffItem.initials}
+                  {computeUserInitials(userItem.fullName, userItem.email)}
                 </span>
                 <div>
                   <p className="font-body text-body-md font-semibold text-on-surface">
-                    {staffItem.fullName}
+                    {userItem.fullName}
                   </p>
                   <p className="font-body text-body-sm text-on-surface-muted">
-                    {staffItem.email} &bull; {staffItem.department}
+                    {userItem.email}
                   </p>
                 </div>
               </div>
             );
           },
         }),
-        columnHelper.accessor('role', {
+        columnHelper.accessor((row) => row.roles[0] ?? BACKEND_ROLE_NAME.READ_ONLY_VIEWER, {
+          id: 'role',
           header: 'Assigned Role',
           cell: ({ row }) => {
-            const staffItem = row.original;
+            const userItem = row.original;
+            const currentBackendRole =
+              userItem.roles[0] ?? BACKEND_ROLE_NAME.READ_ONLY_VIEWER;
+            const isSelf = activeUser?.userId === userItem.userId;
             return (
               <div className="w-55">
                 <CustomSelect
                   compact
                   searchable={false}
-                  ariaLabel={`Role for ${staffItem.fullName}`}
-                  disabled={!canManageRbac}
+                  ariaLabel={`Role for ${userItem.fullName}`}
+                  disabled={
+                    !canManageRbac ||
+                    isSelf ||
+                    pendingUserActionId === userItem.userId
+                  }
                   options={ASSIGNABLE_ROLE_OPTIONS}
-                  value={staffItem.role}
+                  value={currentBackendRole}
                   onChange={(nextValue) => {
-                    const nextRole = nextValue as UserRole;
-                    profileStoreActions.updateStaffUserRole(
-                      staffItem.id,
-                      nextRole,
-                      actorName,
-                      actorRole,
-                    );
-                    setStatusNotice(
-                      `Updated ${staffItem.fullName}'s RBAC role to ${nextRole}.`,
-                    );
+                    void handleAssignUserRole(userItem, nextValue);
                   }}
                 />
               </div>
             );
           },
         }),
-        columnHelper.accessor('lastActiveLabel', {
-          header: 'Last Active',
+        columnHelper.accessor('lastLoginUtc', {
+          header: 'Last Sign-In',
           cell: ({ row }) => (
             <span className="mono-id text-label-md text-on-surface-muted tabular-nums">
-              {row.original.lastActiveLabel}
+              {formatLastLoginLabel(row.original.lastLoginUtc)}
             </span>
           ),
         }),
@@ -479,64 +713,66 @@ export function RbacPage() {
           enableHiding: false,
           header: () => <span className="block text-right">Actions</span>,
           cell: ({ row }) => {
-            const staffItem = row.original;
-            const isSelf =
-              activeUser?.email?.toLowerCase() ===
-              staffItem.email.toLowerCase();
+            const userItem = row.original;
+            const isSelf = activeUser?.userId === userItem.userId;
+            const isRowBusy = pendingUserActionId === userItem.userId;
             return (
               <div className="flex items-center justify-end">
                 <Button
                   type="button"
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
-                  disabled={!canManageRbac || isSelf}
+                  disabled={!canManageRbac || isSelf || isRowBusy}
+                  isLoading={isRowBusy}
                   leftIcon={
-                    staffItem.isActive ? (
+                    userItem.isActive ? (
                       <UserX className="size-3.5" aria-hidden="true" />
                     ) : (
                       <UserCheck className="size-3.5" aria-hidden="true" />
                     )
                   }
                   onClick={() => {
-                    profileStoreActions.toggleStaffUserStatus(
-                      staffItem.id,
-                      actorName,
-                      actorRole,
-                    );
-                    setStatusNotice(
-                      `${staffItem.isActive ? 'Suspended' : 'Reactivated'} account for ${staffItem.fullName}.`,
-                    );
+                    void handleToggleUserStatus(userItem);
                   }}
                 >
-                  {staffItem.isActive ? 'Suspend' : 'Activate'}
+                  {userItem.isActive ? 'Suspend' : 'Activate'}
                 </Button>
               </div>
             );
           },
         }),
       ]),
-    [activeUser?.email, actorName, actorRole, canManageRbac],
+    [
+      activeUser?.userId,
+      canManageRbac,
+      handleAssignUserRole,
+      handleToggleUserStatus,
+      pendingUserActionId,
+    ],
   );
 
   const table = useTable({
     features: rbacTableFeatures,
     columns,
-    data: filteredStaffUsers,
-    getRowId: (recordItem) => recordItem.id,
+    data: users,
+    getRowId: (recordItem) => recordItem.userId,
+    manualSorting: true,
     state: {
       sorting,
-      pagination,
       columnVisibility,
     },
-    onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
     onColumnVisibilityChange: setColumnVisibility,
   });
 
-  const currentPageIndex = table.state.pagination.pageIndex;
-  const currentPageSize = table.state.pagination.pageSize;
-  const totalPageCount = table.getPageCount();
-  const paginatedRows = table.getRowModel().rows;
+  const totalPageCount = Math.max(
+    1,
+    Math.ceil(totalUsersCount / pagination.pageSize),
+  );
+  const tableRows = table.getRowModel().rows;
 
   const activeFilterPills: { key: string; label: string; onClear: () => void }[] =
     [];
@@ -544,21 +780,30 @@ export function RbacPage() {
     activeFilterPills.push({
       key: 'search',
       label: `Search: "${userSearchQuery.trim()}"`,
-      onClear: () => setUserSearchQuery(''),
+      onClear: () => {
+        setUserSearchQuery('');
+        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+      },
     });
   }
   if (roleFilter !== 'ALL') {
     activeFilterPills.push({
       key: 'role',
-      label: `Role: ${roleFilter}`,
-      onClear: () => setRoleFilter('ALL'),
+      label: `Role: ${mapBackendRoleToDisplayLabel(roleFilter)}`,
+      onClear: () => {
+        setRoleFilter('ALL');
+        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+      },
     });
   }
   if (accountStatusFilter !== 'ALL') {
     activeFilterPills.push({
       key: 'status',
-      label: `Status: ${accountStatusFilter === 'ACTIVE' ? 'Active' : 'Suspended'}`,
-      onClear: () => setAccountStatusFilter('ALL'),
+      label: `Status: ${accountStatusFilter}`,
+      onClear: () => {
+        setAccountStatusFilter('ALL');
+        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+      },
     });
   }
 
@@ -573,13 +818,13 @@ export function RbacPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.VERIFIED}
-              label="Database RBAC Active"
+              label="Database RBAC Live"
             />
           </div>
           <p className="font-body text-body-md text-on-surface-muted">
             Configure Region 4 MDHHS role permissions live, promote newly
-            registered accounts, and manage credentialing team access across all
-            workflows.
+            registered Read-Only Viewer accounts, and manage credentialing team
+            access across all workflows.
           </p>
         </div>
 
@@ -588,16 +833,14 @@ export function RbacPage() {
             type="button"
             variant={BUTTON_VARIANT.SECONDARY}
             size={BUTTON_SIZE.MD}
-            disabled={!canManageRbac}
-            leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
+            disabled={isLoadingRoles || isLoadingUsers}
+            leftIcon={<RefreshCw className="size-4" aria-hidden="true" />}
             onClick={() => {
-              resetRolePermissions();
-              setStatusNotice(
-                'Restored all 6 roles to default MDHHS RBAC permission policies.',
-              );
+              void Promise.all([loadRoles(), loadUsers()]);
+              setStatusNotice('Refreshed live RBAC roles and users directory.');
             }}
           >
-            Reset Defaults
+            Refresh
           </Button>
           <Button
             type="button"
@@ -611,6 +854,25 @@ export function RbacPage() {
           </Button>
         </div>
       </div>
+
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-md rounded-lg border border-error/30 bg-error-subtle px-md py-sm text-body-sm font-medium text-on-error-subtle"
+        >
+          <div className="flex items-center gap-sm">
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            <span>{errorBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorBanner('')}
+            className="text-label-md font-semibold underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       {statusNotice ? (
         <div className="flex items-center justify-between gap-md rounded-lg border border-primary/30 bg-primary-subtle px-md py-sm text-body-sm font-medium text-on-primary-subtle">
@@ -642,11 +904,11 @@ export function RbacPage() {
               <Users className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
-            {staffUsers.length}
+          <div className="font-headline text-kpi-display text-on-surface tabular-nums">
+            {totalStaffUsersCount}
           </div>
           <p className="font-body text-body-sm text-on-success-subtle">
-            {activeAccountCount} active database accounts
+            {activePageUsersCount} active on current view
           </p>
         </article>
 
@@ -659,8 +921,8 @@ export function RbacPage() {
               <Shield className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
-            {ALL_USER_ROLES.length}
+          <div className="font-headline text-kpi-display text-on-surface tabular-nums">
+            {roles.length}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
             Granular CVO / PSV separation
@@ -670,17 +932,17 @@ export function RbacPage() {
         <article className="bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
-              Permission Keys
+              Permission Grants
             </span>
             <span className="size-8 rounded-md bg-success-subtle text-on-success-subtle flex items-center justify-center shrink-0">
               <KeyRound className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
+          <div className="font-headline text-kpi-display text-on-surface tabular-nums">
             {totalPermissionCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Live-bound to UI &amp; routes
+            Live Redis-cached authorization
           </p>
         </article>
 
@@ -690,11 +952,11 @@ export function RbacPage() {
               Your Active Session Role
             </span>
           </div>
-          <div className="font-headline text-headline-lg leading-tight font-bold text-on-surface truncate">
-            {activeUser?.role ?? USER_ROLE.SUPER_ADMIN}
+          <div className="font-headline text-headline-lg text-on-surface truncate">
+            {activeUser?.role ?? 'Super Admin'}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted truncate">
-            {activeUser?.email ?? 'aswin.admin@medisync.org'}
+            {activeUser?.email ?? ''}
           </p>
         </article>
       </section>
@@ -710,47 +972,53 @@ export function RbacPage() {
             </h2>
           </div>
 
-          <div className="flex flex-col gap-sm">
-            {ALL_USER_ROLES.map((roleItem) => {
-              const isSelected = selectedRole === roleItem;
-              const grantCount = (rolePermissionsMap[roleItem] ?? []).length;
-              const memberCount = staffUsers.filter(
-                (staffItem) => staffItem.role === roleItem,
-              ).length;
+          {isLoadingRoles ? (
+            <p className="py-md font-body text-body-sm text-on-surface-muted">
+              Loading roles from database...
+            </p>
+          ) : (
+            <div className="flex flex-col gap-sm">
+              {roles.map((roleItem) => {
+                const isSelected = selectedRole?.roleId === roleItem.roleId;
+                const displayRoleName = mapBackendRoleToDisplayLabel(
+                  roleItem.name,
+                );
 
-              return (
-                <button
-                  key={roleItem}
-                  type="button"
-                  onClick={() => setSelectedRole(roleItem)}
-                  className={`w-full rounded-lg border p-md text-left transition-colors ${
-                    isSelected
-                      ? 'border-primary bg-primary-subtle'
-                      : 'border-border-subtle bg-surface-subtle hover:border-border hover:bg-surface'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-sm">
-                    <span className="font-body text-body-md font-semibold text-on-surface">
-                      {roleItem}
-                    </span>
-                    <StatusBadge
-                      variant={
-                        isSelected ? BADGE_VARIANT.INFO : BADGE_VARIANT.NEUTRAL
-                      }
-                      label={`${grantCount}/${totalPermissionCount}`}
-                      isTabular
-                    />
-                  </div>
-                  <p className="mt-1 font-body text-body-sm leading-snug text-on-surface-muted">
-                    {ROLE_DESCRIPTIONS[roleItem]}
-                  </p>
-                  <p className="mt-2 font-label text-label-sm font-semibold text-on-surface-muted">
-                    {memberCount} assigned user{memberCount === 1 ? '' : 's'}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+                return (
+                  <button
+                    key={roleItem.roleId}
+                    type="button"
+                    onClick={() => setSelectedRoleId(roleItem.roleId)}
+                    className={`w-full rounded-lg border p-md text-left transition-colors ${
+                      isSelected
+                        ? 'border-primary bg-primary-subtle'
+                        : 'border-border-subtle bg-surface-subtle hover:border-border hover:bg-surface'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-sm">
+                      <span className="font-body text-body-md font-semibold text-on-surface">
+                        {displayRoleName}
+                      </span>
+                      <StatusBadge
+                        variant={
+                          isSelected ? BADGE_VARIANT.INFO : BADGE_VARIANT.NEUTRAL
+                        }
+                        label={`${roleItem.permissions.length}/${totalPermissionCount}`}
+                        isTabular
+                      />
+                    </div>
+                    <p className="mt-1 font-body text-body-sm leading-snug text-on-surface-muted">
+                      {roleItem.description}
+                    </p>
+                    <p className="mt-2 font-label text-label-sm font-semibold text-on-surface-muted">
+                      {roleItem.assignedUserCount} assigned user
+                      {roleItem.assignedUserCount === 1 ? '' : 's'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Right: Permission Toggle Matrix */}
@@ -763,11 +1031,14 @@ export function RbacPage() {
               />
               <div>
                 <h2 className="font-headline text-headline-sm text-on-surface">
-                  Live Permission Matrix &mdash; {selectedRole}
+                  Live Permission Matrix &mdash;{' '}
+                  {selectedRole
+                    ? mapBackendRoleToDisplayLabel(selectedRole.name)
+                    : 'Select a Role'}
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Changes apply immediately across route guards, sidebar menus,
-                  and Admin actions.
+                  Changes persist to SQL Server, invalidate Redis permission
+                  caches, and record immutable audit events.
                 </p>
               </div>
             </div>
@@ -790,7 +1061,7 @@ export function RbacPage() {
                       permissionItem.key,
                     );
                     const isProtectedLock =
-                      selectedRole === USER_ROLE.SUPER_ADMIN &&
+                      selectedRole?.name === BACKEND_ROLE_NAME.SUPER_ADMIN &&
                       permissionItem.key === PERMISSION_KEY.RBAC_MANAGE;
 
                     return (
@@ -813,18 +1084,26 @@ export function RbacPage() {
                           type="button"
                           role="switch"
                           aria-checked={isGranted}
-                          aria-label={`Toggle ${permissionItem.label} for ${selectedRole}`}
-                          disabled={!canManageRbac || isProtectedLock}
-                          onClick={() =>
-                            handleTogglePermission(
+                          aria-label={`Toggle ${permissionItem.label} for ${selectedRole ? mapBackendRoleToDisplayLabel(selectedRole.name) : 'selected role'}`}
+                          disabled={
+                            !canManageRbac ||
+                            !selectedRole ||
+                            isProtectedLock ||
+                            isUpdatingPermissions
+                          }
+                          onClick={() => {
+                            void handleTogglePermission(
                               permissionItem.key,
                               permissionItem.label,
-                            )
-                          }
+                            );
+                          }}
                           className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:ring-2 focus:ring-primary/30 focus:outline-none ${
                             isGranted ? 'bg-primary' : 'bg-border'
                           } ${
-                            !canManageRbac || isProtectedLock
+                            !canManageRbac ||
+                            !selectedRole ||
+                            isProtectedLock ||
+                            isUpdatingPermissions
                               ? 'cursor-not-allowed opacity-70'
                               : 'cursor-pointer'
                           }`}
@@ -867,7 +1146,7 @@ export function RbacPage() {
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-muted">
                   Promote newly registered Read-Only Viewer accounts or reassign
-                  department roles live.
+                  staff roles live against SQL Server.
                 </p>
               </div>
             </div>
@@ -887,7 +1166,7 @@ export function RbacPage() {
                   setUserSearchQuery(event.target.value);
                   setPagination((previous) => ({ ...previous, pageIndex: 0 }));
                 }}
-                placeholder="Search full name, email, department, or assigned role..."
+                placeholder="Search full name, email, or assigned role..."
                 className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
@@ -982,14 +1261,14 @@ export function RbacPage() {
                     onClick={handleExportCsv}
                     className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                   >
-                    Export Filtered CSV
+                    Export Page CSV
                   </button>
                   <button
                     type="button"
                     onClick={handleExportJson}
                     className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                   >
-                    Export Filtered JSON
+                    Export Page JSON
                   </button>
                 </AnchoredPortalMenu>
               </div>
@@ -1030,7 +1309,7 @@ export function RbacPage() {
               </span>
               <StatusBadge
                 variant={BADGE_VARIANT.PSV}
-                label="Database User Store"
+                label="Database User Directory"
               />
               {activeFilterPills.map((pillItem) => (
                 <span
@@ -1051,7 +1330,9 @@ export function RbacPage() {
             </div>
 
             <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-              Showing {filteredStaffUsers.length} of {staffUsers.length} users
+              {isLoadingUsers
+                ? 'Loading users...'
+                : `${totalUsersCount} matching account${totalUsersCount === 1 ? '' : 's'}`}
             </span>
           </div>
         </div>
@@ -1118,17 +1399,19 @@ export function RbacPage() {
               </thead>
 
               <tbody className="divide-y divide-border-subtle">
-                {paginatedRows.length === 0 ? (
+                {tableRows.length === 0 ? (
                   <tr>
                     <td
                       colSpan={table.getVisibleLeafColumns().length}
                       className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted"
                     >
-                      No credentialing staff accounts match your active filters.
+                      {isLoadingUsers
+                        ? 'Loading staff accounts...'
+                        : 'No credentialing staff accounts match your active filters.'}
                     </td>
                   </tr>
                 ) : (
-                  paginatedRows.map((row) => (
+                  tableRows.map((row) => (
                     <tr
                       key={row.id}
                       className="hover:bg-surface-subtle/60 transition-colors"
@@ -1146,9 +1429,9 @@ export function RbacPage() {
           </div>
 
           <DataTablePagination
-            pageIndex={currentPageIndex}
-            pageSize={currentPageSize}
-            totalFilteredCount={filteredStaffUsers.length}
+            pageIndex={pagination.pageIndex}
+            pageSize={pagination.pageSize}
+            totalFilteredCount={totalUsersCount}
             pageCount={totalPageCount}
             onPageIndexChange={(nextPageIndex) =>
               setPagination((previous) => ({
@@ -1180,7 +1463,11 @@ export function RbacPage() {
             <Button
               type="button"
               variant={BUTTON_VARIANT.PRIMARY}
-              onClick={handleInviteUser}
+              isLoading={isCreatingUser}
+              disabled={isCreatingUser}
+              onClick={() => {
+                void handleInviteUser();
+              }}
             >
               Create User Account
             </Button>
@@ -1199,23 +1486,34 @@ export function RbacPage() {
             label="Work Email"
             type="email"
             required
-            placeholder="jordan.chen@region4pihp.org"
+            placeholder="jordan.chen@medisync.local"
             value={inviteEmail}
             onChange={(event) => setInviteEmail(event.target.value)}
           />
+          <div className="flex flex-col gap-xs">
+            <span className="font-label text-label-lg text-on-surface">
+              Assigned RBAC Role <span className="text-error">*</span>
+            </span>
+            <CustomSelect
+              ariaLabel="Assigned RBAC Role"
+              searchable={false}
+              options={ASSIGNABLE_ROLE_OPTIONS}
+              value={inviteRoleName}
+              onChange={(nextValue) => setInviteRoleName(nextValue)}
+            />
+          </div>
           <FormInput
-            label="Department"
-            placeholder="CVO / PSV Verification Unit"
-            value={inviteDepartment}
-            onChange={(event) => setInviteDepartment(event.target.value)}
-          />
-          <FormSelect
-            label="Assigned RBAC Role"
+            label="Temporary Password"
+            type="password"
             required
-            options={ASSIGNABLE_ROLE_OPTIONS}
-            value={inviteRole}
-            onChange={(event) => setInviteRole(event.target.value as UserRole)}
+            placeholder="Minimum 12 characters"
+            value={inviteTemporaryPassword}
+            onChange={(event) => setInviteTemporaryPassword(event.target.value)}
           />
+          <p className="font-body text-body-sm text-on-surface-muted">
+            Password must be at least 12 characters with uppercase, lowercase,
+            digit, and special character.
+          </p>
         </div>
       </SlideOverDrawer>
     </div>

@@ -5,6 +5,7 @@ export interface AttachedPdfFile {
   fileSizeBytes: number;
   previewUrl?: string;
   rawFile?: File;
+  documentId?: string;
 }
 
 export function formatPdfFileSize(fileSizeBytes: number): string {

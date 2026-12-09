@@ -8,3 +8,9 @@ Authentication: SQL Server Authentication
 Login: sa
 Password: MediSync!Sql2025
 
+dotnet user-secrets set "Parameters:sql-password" "MediSync!Sql2025" --project src/MediSync.AppHost
+
+SIT Sandbox there should not be other environments production should be the only environment and needs to do some rework on the salesforce settings
+in practitioner without completeing the details we should not enable the open salesforce pre-flight & push
+practitioner preflight and push and organization preflight and push is seems so different we need to finalise the same look and feel i think our practitioner pefligt is correct that payload preview and all good 
+also we need to implement the backend validations also if we missed on submitting the practitioner and organization these things neeeds to be considered before sending to the salesforce

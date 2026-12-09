@@ -1189,3 +1189,10 @@ export function deriveAccreditationBadge(
     expirationRisk: EXPIRATION_RISK.NONE,
   };
 }
+
+export function createEmptyOrganizationDraft(
+  recordId?: string,
+): OrganizationWizardFormValues {
+  const defaults = createDefaultOrganizationValues();
+  return recordId ? { ...defaults, recordId } : defaults;
+}

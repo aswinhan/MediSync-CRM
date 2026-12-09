@@ -1,8 +1,13 @@
 import { useMemo } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileEdit, ShieldCheck } from 'lucide-react';
 import { Button, StatusBadge } from '../../../components/ui';
-import { BADGE_VARIANT, BUTTON_VARIANT } from '../../../types/constants';
+import {
+  BADGE_VARIANT,
+  BUTTON_VARIANT,
+  PROFILE_STATUS,
+} from '../../../types/constants';
+import type { MappedServerValidationIssue } from './practitionerApiMapper';
 import {
   practitionerPublishSchema,
   type PractitionerWizardFormValues,
@@ -12,16 +17,22 @@ export interface Step6ReviewSyncProps {
   onEditStep: (stepNumber: number) => void;
   onKeepAsDraft: () => void;
   onMarkCompleted: () => void;
+  onAmendProfile?: () => void;
   onOpenSyncDrawer: () => void;
   canPushSalesforce: boolean;
+  isActionSubmitting?: boolean;
+  serverValidationErrors?: readonly MappedServerValidationIssue[];
 }
 
 export function Step6ReviewSync({
   onEditStep,
   onKeepAsDraft,
   onMarkCompleted,
+  onAmendProfile,
   onOpenSyncDrawer,
   canPushSalesforce,
+  isActionSubmitting = false,
+  serverValidationErrors = [],
 }: Step6ReviewSyncProps) {
   const { control } = useFormContext<PractitionerWizardFormValues>();
   const currentValues = useWatch({
@@ -57,7 +68,8 @@ export function Step6ReviewSync({
       currentValues.miPsorCheck.pdfDocument &&
       currentValues.nationalPsorCheck.pdfDocument,
   );
-  const passedConditionalParity = validationIssues.length === 0;
+  const passedConditionalParity =
+    validationIssues.length === 0 && serverValidationErrors.length === 0;
 
   const qualityChecks = [
     {
@@ -84,7 +96,7 @@ export function Step6ReviewSync({
       passed: passedConditionalParity,
       badgeText: passedConditionalParity
         ? '0 errors across all steps'
-        : `${validationIssues.length} validation item(s)`,
+        : `${validationIssues.length + serverValidationErrors.length} validation item(s)`,
     },
   ];
 
@@ -95,10 +107,45 @@ export function Step6ReviewSync({
       .filter(Boolean)
       .join(' ') || 'Draft Practitioner';
 
+  const isPublished = currentValues.profileStatus === PROFILE_STATUS.PUBLISHED;
+
   return (
     <div className="space-y-4">
+      {serverValidationErrors.length > 0 ? (
+        <div
+          role="alert"
+          className="rounded-lg bg-error-subtle border border-error/40 p-md flex flex-col gap-xs"
+        >
+          <div className="flex items-center gap-sm">
+            <AlertTriangle
+              className="size-5 text-error shrink-0"
+              aria-hidden="true"
+            />
+            <p className="font-label text-label-lg text-on-error-subtle">
+              Server Validation Failed ({serverValidationErrors.length} item(s))
+            </p>
+          </div>
+          <ul className="pl-7 list-disc space-y-1 font-body text-body-sm text-on-error-subtle">
+            {serverValidationErrors.map((err, index) => (
+              <li key={`${err.step}-${index}`} className="flex items-center gap-sm">
+                <span>
+                  Step {err.step}: {err.message}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onEditStep(err.step)}
+                  className="font-label text-label-sm underline hover:opacity-80"
+                >
+                  Fix in Step {err.step}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {/* Readiness Banner */}
-      {publishValidation.success ? (
+      {publishValidation.success && serverValidationErrors.length === 0 ? (
         <div className="rounded-lg bg-success-subtle border border-border-subtle border-l-3 border-l-success p-md flex items-center gap-sm">
           <ShieldCheck
             className="size-5 text-success shrink-0"
@@ -306,27 +353,40 @@ export function Step6ReviewSync({
       {/* Action Footer */}
       <footer className="pt-sm flex flex-wrap items-center justify-between gap-md">
         <div className="flex items-center gap-sm">
-          <Button variant={BUTTON_VARIANT.SECONDARY} onClick={onKeepAsDraft}>
-            Keep as Draft
-          </Button>
           <Button
             variant={BUTTON_VARIANT.SECONDARY}
-            disabled={!publishValidation.success}
-            onClick={onMarkCompleted}
+            disabled={isActionSubmitting}
+            onClick={onKeepAsDraft}
           >
-            Mark Completed
+            Keep as Draft
           </Button>
+          {isPublished && onAmendProfile ? (
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              disabled={isActionSubmitting}
+              leftIcon={<FileEdit className="size-4" aria-hidden="true" />}
+              onClick={onAmendProfile}
+            >
+              Amend Profile
+            </Button>
+          ) : (
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              disabled={isActionSubmitting}
+              onClick={onMarkCompleted}
+            >
+              {isActionSubmitting ? 'Validating...' : 'Mark Completed'}
+            </Button>
+          )}
         </div>
 
         <Button
           variant={BUTTON_VARIANT.PRIMARY}
-          disabled={!publishValidation.success || !canPushSalesforce}
+          disabled={!canPushSalesforce || isActionSubmitting}
           title={
             !canPushSalesforce
               ? 'Requires salesforce:push permission'
-              : !publishValidation.success
-                ? 'Complete all required fields before pushing to Salesforce'
-                : 'Inspect Composite JSON and push to MDHHS Salesforce'
+              : 'Inspect Composite JSON and push to MDHHS Salesforce'
           }
           onClick={onOpenSyncDrawer}
         >

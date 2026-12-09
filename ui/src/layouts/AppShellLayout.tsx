@@ -136,8 +136,8 @@ export function AppShellLayout({
     role: USER_ROLE.SUPER_ADMIN,
   };
 
-  function handleSignOutClick() {
-    signOut();
+  async function handleSignOutClick() {
+    await signOut();
     navigate(ROUTE_PATH.LOGIN, { replace: true });
   }
 

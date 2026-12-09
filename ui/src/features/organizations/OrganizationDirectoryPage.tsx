@@ -3,14 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   columnVisibilityFeature,
   createColumnHelper,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  rowPaginationFeature,
   rowSelectionFeature,
   rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  sortFn_text,
   tableFeatures,
   useTable,
   type ColumnVisibilityState,
@@ -27,10 +21,9 @@ import {
   Columns3,
   Download,
   Edit3,
-  Eye,
-  EyeOff,
   FileCheck2,
   History,
+  Loader2,
   Lock,
   MapPin,
   MoreVertical,
@@ -51,15 +44,16 @@ import {
   CustomSelect,
   StatusBadge,
 } from '../../components/ui';
+import { EXPIRATION_RISK } from '../../data/mockProfiles';
+import { extractApiErrorMessage } from '../../services/apiClient';
 import {
-  EXPIRATION_RISK,
-  type ExpirationRisk,
-  type OrganizationProfileRecord,
-} from '../../data/mockProfiles';
-import {
-  profileStoreActions,
-  useProfileStore,
-} from '../../services/profileStore';
+  credentialingApi,
+  formatRelativeTimeFromUtc,
+  normalizeProfileStatusLabel,
+  normalizePsvStatusLabel,
+  normalizeSyncStatusLabel,
+  type BackendOrganizationSummaryDto,
+} from '../../services/credentialingApi';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -76,24 +70,35 @@ import {
 } from '../../types/constants';
 import { exportRecordsAsCsv, exportRecordsAsJson } from '../../utils/exportHelpers';
 import { PERMISSION_KEY, useAuth } from '../auth';
+import { mapFormValuesToBackendOrganizationDoc } from './wizard/organizationApiMapper';
+import { createEmptyOrganizationDraft } from './wizard/organizationSchema';
+
+interface OrganizationDirectoryRow {
+  id: string;
+  organizationName: string;
+  primaryContactName: string;
+  taxIdLast4: string;
+  orgNpi: string;
+  completionPercentage: number;
+  completedSteps: number;
+  totalSteps: number;
+  profileStatus: ProfileStatus;
+  psvStatus: PsvStatus;
+  syncStatus: SyncStatus;
+  salesforceProfileId: string | null;
+  lastSyncedLabel: string | undefined;
+  nearestDocumentExpiryUtc: string | null;
+}
 
 const organizationTableFeatures = tableFeatures({
   columnVisibilityFeature,
   rowSelectionFeature,
   rowSortingFeature,
-  rowPaginationFeature,
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    text: sortFn_text,
-    basic: sortFn_basic,
-  },
 });
 
 const columnHelper = createColumnHelper<
   typeof organizationTableFeatures,
-  OrganizationProfileRecord
+  OrganizationDirectoryRow
 >();
 
 interface ActiveFilterPill {
@@ -103,7 +108,7 @@ interface ActiveFilterPill {
 }
 
 interface OverflowMenuState {
-  record: OrganizationProfileRecord;
+  record: OrganizationDirectoryRow;
   anchorEl: HTMLButtonElement;
 }
 
@@ -132,6 +137,15 @@ const COLUMN_LABEL_MAP: Record<string, string> = {
   profileStatus: 'Profile Status',
   psvStatus: 'PSV Status',
   syncStatus: 'Salesforce Sync',
+};
+
+const SORT_FIELD_MAP: Record<string, string> = {
+  organizationName: 'legalorganizationname',
+  orgNpi: 'organizationnpi',
+  completedSteps: 'completionpercentage',
+  profileStatus: 'profilestatus',
+  psvStatus: 'psvstatus',
+  syncStatus: 'syncstatus',
 };
 
 const PROFILE_STATUS_FILTER_OPTIONS = [
@@ -168,19 +182,49 @@ const SYNC_FILTER_OPTIONS = [
   { value: SYNC_STATUS.EDIT_LOCKED, label: 'Edit Locked' },
 ] as const;
 
+function mapSummaryDtoToRow(
+  dto: BackendOrganizationSummaryDto,
+): OrganizationDirectoryRow {
+  const pct = Math.min(100, Math.max(0, dto.completionPercentage));
+  const completedSteps = Math.max(1, Math.min(6, Math.round((pct / 100) * 6) || 1));
+  return {
+    id: dto.id,
+    organizationName: dto.legalOrganizationName || 'Untitled Organization Draft',
+    primaryContactName: dto.primaryContactName || 'Unassigned Contact',
+    taxIdLast4: dto.taxIdLast4 || '0000',
+    orgNpi: dto.organizationNpi || 'Pending',
+    completionPercentage: pct,
+    completedSteps,
+    totalSteps: 6,
+    profileStatus: normalizeProfileStatusLabel(dto.profileStatus),
+    psvStatus: normalizePsvStatusLabel(dto.psvStatus),
+    syncStatus: normalizeSyncStatusLabel(dto.syncStatus),
+    salesforceProfileId: dto.salesforceProfileId,
+    lastSyncedLabel: dto.lastSyncedAtUtc
+      ? `Synced • ${formatRelativeTimeFromUtc(dto.lastSyncedAtUtc)}`
+      : undefined,
+    nearestDocumentExpiryUtc: dto.nearestDocumentExpiryUtc,
+  };
+}
+
 export function OrganizationDirectoryPage() {
   const navigate = useNavigate();
   const { user, hasPermission, hasAnyPermission } = useAuth();
-  const { organizations } = useProfileStore();
+
+  const [rowsData, setRowsData] = useState<OrganizationDirectoryRow[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [errorBanner, setErrorBanner] = useState<string>('');
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [showFiltersRow, setShowFiltersRow] = useState<boolean>(true);
   const [profileStatusFilter, setProfileStatusFilter] = useState<string>('');
   const [psvStatusFilter, setPsvStatusFilter] = useState<string>('');
   const [docRiskFilter, setDocRiskFilter] = useState<string>('');
   const [syncStatusFilter, setSyncStatusFilter] = useState<string>('');
 
-  const [revealedEins, setRevealedEins] = useState<Record<string, boolean>>({});
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'organizationName', desc: false },
   ]);
@@ -196,7 +240,7 @@ export function OrganizationDirectoryPage() {
   const [isExportPopoverOpen, setIsExportPopoverOpen] = useState<boolean>(false);
   const [isPullModalOpen, setIsPullModalOpen] = useState<boolean>(false);
   const [deleteTarget, setDeleteTarget] =
-    useState<OrganizationProfileRecord | null>(null);
+    useState<OrganizationDirectoryRow | null>(null);
   const [overflowMenu, setOverflowMenu] = useState<OverflowMenuState | null>(
     null,
   );
@@ -216,91 +260,69 @@ export function OrganizationDirectoryPage() {
   const canViewAudit = hasPermission(PERMISSION_KEY.AUDIT_VIEW);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     if (!toastMessage) {
       return;
     }
     const timerId = window.setTimeout(() => {
       setToastMessage('');
-    }, 3500);
+    }, 4000);
     return () => {
       window.clearTimeout(timerId);
     };
   }, [toastMessage]);
 
-  const filteredOrganizations = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLowerCase();
+  const fetchOrganizations = useCallback(async () => {
+    setIsLoading(true);
+    setErrorBanner('');
+    try {
+      const primarySort = sorting[0];
+      const sortBy = primarySort
+        ? (SORT_FIELD_MAP[primarySort.id] ?? 'legalorganizationname')
+        : 'legalorganizationname';
+      const sortDir: 'asc' | 'desc' = primarySort?.desc ? 'desc' : 'asc';
 
-    return organizations.filter((recordItem) => {
-      if (normalizedSearch) {
-        const searchableFields = [
-          recordItem.organizationName,
-          recordItem.primaryContactName,
-          recordItem.cityCounty,
-          recordItem.einClear,
-          recordItem.einMasked,
-          recordItem.orgNpi,
-          recordItem.salesforceProfileId ?? '',
-          recordItem.siteNamesSummary,
-        ];
-        const matchesSearch = searchableFields.some((fieldText) =>
-          fieldText.toLowerCase().includes(normalizedSearch),
-        );
-        if (!matchesSearch) {
-          return false;
-        }
-      }
+      const response = await credentialingApi.listOrganizations({
+        search: debouncedSearch,
+        profileStatus: profileStatusFilter,
+        psvStatus: psvStatusFilter,
+        expiryWindowDays: docRiskFilter,
+        syncStatus: syncStatusFilter,
+        sortBy,
+        sortDir,
+        page: pagination.pageIndex + 1,
+        pageSize: pagination.pageSize,
+      });
 
-      if (
-        profileStatusFilter &&
-        recordItem.profileStatus !== profileStatusFilter
-      ) {
-        return false;
-      }
-
-      if (psvStatusFilter && recordItem.psvStatus !== psvStatusFilter) {
-        return false;
-      }
-
-      if (docRiskFilter) {
-        const riskValue: ExpirationRisk = recordItem.expirationRisk;
-        if (docRiskFilter === EXPIRATION_RISK.WITHIN_30D) {
-          if (riskValue !== EXPIRATION_RISK.WITHIN_30D) {
-            return false;
-          }
-        } else if (docRiskFilter === EXPIRATION_RISK.WITHIN_60D) {
-          if (
-            riskValue !== EXPIRATION_RISK.WITHIN_30D &&
-            riskValue !== EXPIRATION_RISK.WITHIN_60D
-          ) {
-            return false;
-          }
-        } else if (docRiskFilter === EXPIRATION_RISK.WITHIN_90D) {
-          if (
-            riskValue !== EXPIRATION_RISK.WITHIN_30D &&
-            riskValue !== EXPIRATION_RISK.WITHIN_60D &&
-            riskValue !== EXPIRATION_RISK.WITHIN_90D
-          ) {
-            return false;
-          }
-        } else if (riskValue !== docRiskFilter) {
-          return false;
-        }
-      }
-
-      if (syncStatusFilter && recordItem.syncStatus !== syncStatusFilter) {
-        return false;
-      }
-
-      return true;
-    });
+      setRowsData(response.items.map(mapSummaryDtoToRow));
+      setTotalCount(response.totalCount);
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Unable to load organizations.'),
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }, [
-    organizations,
-    searchQuery,
+    debouncedSearch,
     profileStatusFilter,
     psvStatusFilter,
     docRiskFilter,
     syncStatusFilter,
+    sorting,
+    pagination.pageIndex,
+    pagination.pageSize,
   ]);
+
+  useEffect(() => {
+    void fetchOrganizations();
+  }, [fetchOrganizations]);
 
   const activeFilterPills: ActiveFilterPill[] = [];
   if (searchQuery.trim()) {
@@ -327,7 +349,7 @@ export function OrganizationDirectoryPage() {
   if (docRiskFilter) {
     activeFilterPills.push({
       key: 'docRisk',
-      label: `Doc Risk: ${docRiskFilter}`,
+      label: `Doc Expiry: ${docRiskFilter}`,
       onClear: () => setDocRiskFilter(''),
     });
   }
@@ -341,6 +363,7 @@ export function OrganizationDirectoryPage() {
 
   function handleClearAllFilters() {
     setSearchQuery('');
+    setDebouncedSearch('');
     setProfileStatusFilter('');
     setPsvStatusFilter('');
     setDocRiskFilter('');
@@ -348,339 +371,346 @@ export function OrganizationDirectoryPage() {
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
   }
 
-  function toggleRevealEin(organizationId: string) {
-    setRevealedEins((previousMap) => ({
-      ...previousMap,
-      [organizationId]: !previousMap[organizationId],
-    }));
-  }
-
   const handlePushToSalesforce = useCallback(
-    (record: OrganizationProfileRecord) => {
+    async (record: OrganizationDirectoryRow) => {
       if (!canPushSalesforce) {
         return;
       }
-      profileStoreActions.pushOrganizationToSalesforce(
-        record.id,
-        user?.fullName ?? 'Aswin Admin',
-        user?.role ?? 'Super Admin',
-      );
-      setToastMessage(`Pushed ${record.organizationName} to MDHHS Salesforce.`);
+      try {
+        const result = await credentialingApi.pushToSalesforce(
+          'Organization',
+          record.id,
+        );
+        setToastMessage(
+          result.succeeded
+            ? `Pushed ${record.organizationName} to MDHHS Salesforce.`
+            : result.statusMessage || `Sync failed for ${record.organizationName}.`,
+        );
+        await fetchOrganizations();
+      } catch (error) {
+        setToastMessage(
+          extractApiErrorMessage(
+            error,
+            `Salesforce push failed for ${record.organizationName}.`,
+          ),
+        );
+      }
     },
-    [canPushSalesforce, user?.fullName, user?.role],
+    [canPushSalesforce, fetchOrganizations],
   );
 
-  function handlePullFromSalesforce(salesforceId: string) {
-    const result = profileStoreActions.pullFromSalesforceById(
-      salesforceId,
-      ENTITY_TYPE.ORGANIZATION,
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage(
-      result.alreadyExisted
-        ? `Refreshed ${result.displayName} from Salesforce.`
-        : `Imported ${result.displayName} from Salesforce.`,
-    );
+  async function handlePullFromSalesforce(salesforceId: string) {
+    try {
+      const response = await credentialingApi.pullFromSalesforce(
+        'Organization',
+        salesforceId,
+      );
+      setToastMessage(
+        `Pulled ${response.providerName ?? response.salesforceProfileId} (${response.applicationStatus}) from ${response.environment}.`,
+      );
+      await fetchOrganizations();
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(
+          error,
+          `Failed to pull Salesforce profile ${salesforceId}.`,
+        ),
+      );
+    }
   }
 
-  function handleConfirmDelete(deletionReason: string) {
+  async function handleCreateNewOrganization() {
+    if (isCreating) return;
+    setIsCreating(true);
+    setErrorBanner('');
+    try {
+      const initialForm = createEmptyOrganizationDraft();
+      initialForm.primaryEmail = user?.email ?? '';
+      initialForm.psvOwner = user?.fullName ?? 'Aswin Admin';
+      const created = await credentialingApi.createOrganization(
+        mapFormValuesToBackendOrganizationDoc(initialForm),
+      );
+      navigate(`/organizations/${created.data.id}/edit`);
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, 'Failed to create organization draft.'),
+      );
+      setIsCreating(false);
+    }
+  }
+
+  async function handleConfirmDelete(deletionReason: string) {
     if (!deleteTarget) {
       return;
     }
-    profileStoreActions.deleteOrganization(
-      deleteTarget.id,
-      deletionReason,
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage(
-      `Deleted ${deleteTarget.organizationName} (logged to Activity Audit).`,
-    );
-    setDeleteTarget(null);
+    const targetName = deleteTarget.organizationName;
+    try {
+      await credentialingApi.deleteOrganization(deleteTarget.id, deletionReason);
+      setDeleteTarget(null);
+      setToastMessage(`Deleted ${targetName} (logged to Activity Audit).`);
+      await fetchOrganizations();
+    } catch (error) {
+      setErrorBanner(
+        extractApiErrorMessage(error, `Unable to delete ${targetName}.`),
+      );
+      setDeleteTarget(null);
+    }
   }
 
   function handleExportCsv() {
-    exportRecordsAsCsv('medisync-organizations.csv', filteredOrganizations, [
+    exportRecordsAsCsv('medisync-organizations.csv', rowsData, [
       { key: 'organizationName', header: 'Organization Name' },
       { key: 'primaryContactName', header: 'Primary Contact' },
-      { key: 'cityCounty', header: 'City / County' },
+      { key: 'taxIdLast4', header: 'Tax ID Last 4' },
       { key: 'orgNpi', header: 'Org NPI' },
-      { key: 'siteCount', header: 'Sites' },
-      { key: 'directServiceCount', header: 'Direct Services' },
-      { key: 'accreditationBody', header: 'Accreditation' },
-      { key: 'requiredDocsSummary', header: 'Required Docs' },
+      { key: 'completionPercentage', header: 'Completion %' },
       { key: 'profileStatus', header: 'Profile Status' },
       { key: 'psvStatus', header: 'PSV Status' },
       { key: 'syncStatus', header: 'Salesforce Sync' },
       { key: 'salesforceProfileId', header: 'Salesforce Profile ID' },
     ]);
     setIsExportPopoverOpen(false);
-    setToastMessage(
-      `Exported ${filteredOrganizations.length} organization records to CSV.`,
-    );
+    setToastMessage(`Exported ${rowsData.length} organization records to CSV.`);
   }
 
   function handleExportJson() {
-    exportRecordsAsJson('medisync-organizations.json', filteredOrganizations);
+    exportRecordsAsJson('medisync-organizations.json', rowsData);
     setIsExportPopoverOpen(false);
-    setToastMessage(
-      `Exported ${filteredOrganizations.length} organization records to JSON.`,
-    );
+    setToastMessage(`Exported ${rowsData.length} organization records to JSON.`);
   }
 
   const columns = useMemo(
     () =>
       columnHelper.columns([
-      columnHelper.display({
-        id: 'select',
-        enableHiding: false,
-        header: ({ table }) => (
-          <CustomCheckbox
-            aria-label="Select all organizations"
-            checked={table.getIsAllRowsSelected()}
-            indeterminate={
-              table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
-            }
-            onChange={table.getToggleAllRowsSelectedHandler()}
-          />
-        ),
-        cell: ({ row }) => (
-          <CustomCheckbox
-            aria-label={`Select ${row.original.organizationName}`}
-            checked={row.getIsSelected()}
-            onChange={row.getToggleSelectedHandler()}
-          />
-        ),
-      }),
-      columnHelper.accessor('organizationName', {
-        header: 'Organization & Primary Contact',
-        cell: ({ row }) => {
-          const record = row.original;
-          return (
-            <div className="flex flex-col">
-              <span className="font-label text-label-lg text-on-surface">
-                {record.organizationName}
-              </span>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                Primary: {record.primaryContactName} • {record.primaryContactTitle}
-              </span>
-            </div>
-          );
-        },
-      }),
-      columnHelper.accessor('orgNpi', {
-        header: 'Tax ID & Org NPI',
-        cell: ({ row }) => {
-          const record = row.original;
-          const isRevealed = Boolean(revealedEins[record.id]);
-          return (
-            <div className="flex flex-col gap-xs tabular-nums">
-              <div className="flex items-center gap-xs">
-                <span className="mono-id text-label-sm text-on-surface-muted">
-                  EIN: {isRevealed ? record.einClear : record.einMasked}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => toggleRevealEin(record.id)}
-                  aria-label={
-                    isRevealed
-                      ? `Hide EIN for ${record.organizationName}`
-                      : `Reveal EIN for ${record.organizationName}`
-                  }
-                  className="text-on-surface-muted hover:text-on-surface flex items-center"
-                >
-                  {isRevealed ? (
-                    <EyeOff className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Eye className="size-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-              <span className="mono-id text-label-sm text-on-surface">
-                NPI: {record.orgNpi}
-              </span>
-            </div>
-          );
-        },
-      }),
-      columnHelper.accessor('completedSteps', {
-        header: 'Progress',
-        cell: ({ row }) => {
-          const record = row.original;
-          const percentage = Math.round(
-            (record.completedSteps / record.totalSteps) * 100,
-          );
-          const barColor =
-            record.syncStatus === SYNC_STATUS.FAILED
-              ? 'bg-error'
-              : record.completedSteps === record.totalSteps
-                ? 'bg-success'
-                : 'bg-primary';
-          return (
-            <div className="flex flex-col gap-xs w-23">
-              <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-                {record.completedSteps}/{record.totalSteps}
-                {record.profileStatus === PROFILE_STATUS.DRAFT ? ' Draft' : ''}
-              </span>
-              <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${barColor}`}
-                  style={{ width: `${percentage}%` }}
-                />
-              </div>
-            </div>
-          );
-        },
-      }),
-      columnHelper.accessor('profileStatus', {
-        header: 'Profile Status',
-        cell: ({ row }) => (
-          <StatusBadge
-            variant={PROFILE_STATUS_BADGE_MAP[row.original.profileStatus]}
-            label={row.original.profileStatus}
-          />
-        ),
-      }),
-      columnHelper.accessor('psvStatus', {
-        header: 'PSV Status',
-        cell: ({ row }) => (
-          <StatusBadge
-            variant={PSV_STATUS_BADGE_MAP[row.original.psvStatus]}
-            label={row.original.psvStatus}
-          />
-        ),
-      }),
-      columnHelper.accessor('syncStatus', {
-        header: 'Salesforce Sync',
-        cell: ({ row }) => {
-          const record = row.original;
-          const syncStatus: SyncStatus = record.syncStatus;
-
-          if (syncStatus === SYNC_STATUS.SYNCED) {
+        columnHelper.display({
+          id: 'select',
+          enableHiding: false,
+          header: ({ table }) => (
+            <CustomCheckbox
+              aria-label="Select all organizations"
+              checked={table.getIsAllRowsSelected()}
+              indeterminate={
+                table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
+              }
+              onChange={table.getToggleAllRowsSelectedHandler()}
+            />
+          ),
+          cell: ({ row }) => (
+            <CustomCheckbox
+              aria-label={`Select ${row.original.organizationName}`}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+            />
+          ),
+        }),
+        columnHelper.accessor('organizationName', {
+          header: 'Organization & Primary Contact',
+          cell: ({ row }) => {
+            const record = row.original;
             return (
               <div className="flex flex-col">
-                <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
-                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  <span>{record.lastSyncedLabel ?? 'Synced'}</span>
+                <span className="font-label text-label-lg text-on-surface">
+                  {record.organizationName}
                 </span>
-                {record.salesforceProfileId && (
-                  <span className="mono-id text-label-sm text-on-surface-muted">
-                    {record.salesforceProfileId}
-                  </span>
-                )}
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Primary: {record.primaryContactName}
+                </span>
               </div>
             );
-          }
-
-          if (syncStatus === SYNC_STATUS.FAILED) {
+          },
+        }),
+        columnHelper.accessor('orgNpi', {
+          header: 'Tax ID & Org NPI',
+          cell: ({ row }) => {
+            const record = row.original;
             return (
-              <button
-                type="button"
-                disabled={!canPushSalesforce}
-                onClick={() => handlePushToSalesforce(record)}
-                className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-subtle text-on-error-subtle font-label text-label-md hover:opacity-90 disabled:opacity-60"
-              >
-                <span>Failed — Retry</span>
-              </button>
+              <div className="flex flex-col gap-xs tabular-nums">
+                <span className="mono-id text-label-sm text-on-surface-muted">
+                  EIN: ••-•••{record.taxIdLast4}
+                </span>
+                <span className="mono-id text-label-sm text-on-surface">
+                  NPI: {record.orgNpi}
+                </span>
+              </div>
             );
-          }
-
-          if (syncStatus === SYNC_STATUS.EDIT_LOCKED) {
+          },
+        }),
+        columnHelper.accessor('completedSteps', {
+          header: 'Progress',
+          cell: ({ row }) => {
+            const record = row.original;
+            const percentage = record.completionPercentage;
+            const barColor =
+              record.syncStatus === SYNC_STATUS.FAILED
+                ? 'bg-error'
+                : percentage === 100
+                  ? 'bg-success'
+                  : 'bg-primary';
             return (
-              <StatusBadge
-                variant={BADGE_VARIANT.NEUTRAL}
-                label="Pending Approval"
-                icon={<Lock className="size-3.5" aria-hidden="true" />}
-              />
+              <div className="flex flex-col gap-xs w-23">
+                <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+                  {record.completedSteps}/{record.totalSteps} • {percentage}%
+                </span>
+                <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${barColor}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </div>
             );
-          }
+          },
+        }),
+        columnHelper.accessor('profileStatus', {
+          header: 'Profile Status',
+          cell: ({ row }) => (
+            <StatusBadge
+              variant={PROFILE_STATUS_BADGE_MAP[row.original.profileStatus]}
+              label={row.original.profileStatus}
+            />
+          ),
+        }),
+        columnHelper.accessor('psvStatus', {
+          header: 'PSV Status',
+          cell: ({ row }) => (
+            <StatusBadge
+              variant={PSV_STATUS_BADGE_MAP[row.original.psvStatus]}
+              label={row.original.psvStatus}
+            />
+          ),
+        }),
+        columnHelper.accessor('syncStatus', {
+          header: 'Salesforce Sync',
+          cell: ({ row }) => {
+            const record = row.original;
+            const syncStatus: SyncStatus = record.syncStatus;
 
-          if (
-            record.completedSteps === record.totalSteps &&
-            record.psvStatus === PSV_STATUS.COMPLETE &&
-            canPushSalesforce
-          ) {
+            if (syncStatus === SYNC_STATUS.SYNCED) {
+              return (
+                <div className="flex flex-col">
+                  <span className="inline-flex items-center gap-xs text-on-success-subtle font-label text-label-md">
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    <span>{record.lastSyncedLabel ?? 'Synced'}</span>
+                  </span>
+                  {record.salesforceProfileId && (
+                    <span className="mono-id text-label-sm text-on-surface-muted">
+                      {record.salesforceProfileId}
+                    </span>
+                  )}
+                </div>
+              );
+            }
+
+            if (syncStatus === SYNC_STATUS.FAILED) {
+              return (
+                <button
+                  type="button"
+                  disabled={!canPushSalesforce}
+                  onClick={() => void handlePushToSalesforce(record)}
+                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-subtle text-on-error-subtle font-label text-label-md hover:opacity-90 disabled:opacity-60"
+                >
+                  <span>Failed — Retry</span>
+                </button>
+              );
+            }
+
+            if (syncStatus === SYNC_STATUS.EDIT_LOCKED) {
+              return (
+                <StatusBadge
+                  variant={BADGE_VARIANT.NEUTRAL}
+                  label="Pending Approval"
+                  icon={<Lock className="size-3.5" aria-hidden="true" />}
+                />
+              );
+            }
+
+            if (
+              record.profileStatus === PROFILE_STATUS.COMPLETED &&
+              record.psvStatus === PSV_STATUS.COMPLETE &&
+              canPushSalesforce
+            ) {
+              return (
+                <button
+                  type="button"
+                  onClick={() => void handlePushToSalesforce(record)}
+                  className="h-8 px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
+                >
+                  Push to Salesforce
+                </button>
+              );
+            }
+
             return (
-              <button
-                type="button"
-                onClick={() => handlePushToSalesforce(record)}
-                className="h-8 px-sm rounded-md bg-primary-subtle hover:bg-primary hover:text-on-primary text-on-primary-subtle font-label text-label-md transition-colors duration-150"
-              >
-                Push to Salesforce
-              </button>
+              <span className="font-body text-body-sm text-on-surface-muted">
+                Not Synced
+              </span>
             );
-          }
+          },
+        }),
+        columnHelper.display({
+          id: 'actions',
+          enableHiding: false,
+          header: () => <span className="block text-right">Actions</span>,
+          cell: ({ row }) => {
+            const record = row.original;
 
-          return (
-            <span className="font-body text-body-sm text-on-surface-muted">
-              Not Synced
-            </span>
-          );
-        },
-      }),
-      columnHelper.display({
-        id: 'actions',
-        enableHiding: false,
-        header: () => <span className="block text-right">Actions</span>,
-        cell: ({ row }) => {
-          const record = row.original;
+            return (
+              <div className="flex items-center justify-end gap-xs">
+                <Button
+                  variant={BUTTON_VARIANT.SECONDARY}
+                  size={BUTTON_SIZE.SM}
+                  disabled={!canEdit}
+                  onClick={() => navigate(`/organizations/${record.id}/edit`)}
+                >
+                  Edit
+                </Button>
 
-          return (
-            <div className="flex items-center justify-end gap-xs">
-              <Button
-                variant={BUTTON_VARIANT.SECONDARY}
-                size={BUTTON_SIZE.SM}
-                disabled={!canEdit}
-                onClick={() => navigate(`/organizations/${record.id}/edit`)}
-              >
-                Edit
-              </Button>
-
-              <button
-                type="button"
-                aria-label={`More actions for ${record.organizationName}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  const buttonEl = event.currentTarget;
-                  setOverflowMenu((prev) =>
-                    prev?.record.id === record.id
-                      ? null
-                      : { record, anchorEl: buttonEl },
-                  );
-                }}
-                className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
-              >
-                <MoreVertical className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-          );
-        },
-      }),
-    ]),
-    [canEdit, canPushSalesforce, handlePushToSalesforce, navigate, revealedEins],
+                <button
+                  type="button"
+                  aria-label={`More actions for ${record.organizationName}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    const buttonEl = event.currentTarget;
+                    setOverflowMenu((prev) =>
+                      prev?.record.id === record.id
+                        ? null
+                        : { record, anchorEl: buttonEl },
+                    );
+                  }}
+                  className="size-8 rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
+                >
+                  <MoreVertical className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          },
+        }),
+      ]),
+    [canEdit, canPushSalesforce, handlePushToSalesforce, navigate],
   );
 
   const table = useTable({
     features: organizationTableFeatures,
     columns,
-    data: filteredOrganizations,
+    data: rowsData,
     getRowId: (recordItem) => recordItem.id,
+    manualSorting: true,
     state: {
       sorting,
-      pagination,
       columnVisibility,
       rowSelection,
     },
-    onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
   });
 
-  const currentPageIndex = table.state.pagination.pageIndex;
-  const currentPageSize = table.state.pagination.pageSize;
-  const totalPageCount = table.getPageCount();
+  const currentPageIndex = pagination.pageIndex;
+  const currentPageSize = pagination.pageSize;
+  const totalPageCount = Math.max(1, Math.ceil(totalCount / currentPageSize));
   const paginatedRows = table.getRowModel().rows;
 
   return (
@@ -694,7 +724,7 @@ export function OrganizationDirectoryPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.PSV}
-              label={`${organizations.length} records`}
+              label={`${totalCount} records`}
               isTabular
             />
           </div>
@@ -721,13 +751,27 @@ export function OrganizationDirectoryPage() {
 
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
-            disabled={!canCreate}
-            onClick={() => navigate(ROUTE_PATH.ORGANIZATION_NEW)}
+            disabled={!canCreate || isCreating}
+            leftIcon={
+              isCreating ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : undefined
+            }
+            onClick={() => void handleCreateNewOrganization()}
           >
-            + Add Organization
+            {isCreating ? 'Creating...' : '+ Add Organization'}
           </Button>
         </div>
       </div>
+
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-error/40 bg-error-subtle px-md py-sm font-body text-body-sm text-on-error-subtle"
+        >
+          {errorBanner}
+        </div>
+      ) : null}
 
       {/* Advanced Search & Filter Toolbar */}
       <section
@@ -748,7 +792,7 @@ export function OrganizationDirectoryPage() {
                 setSearchQuery(event.target.value);
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
-              placeholder="Search Organization name, Tax ID #, Org NPI #, Primary Contact, City/County, or SF Profile ID..."
+              placeholder="Search Organization name, Tax ID #, Org NPI #, Primary Contact, Site, or SF Profile ID..."
               className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
@@ -838,21 +882,20 @@ export function OrganizationDirectoryPage() {
                   onClick={handleExportCsv}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered CSV
+                  Export Current Page CSV
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered JSON
+                  Export Current Page JSON
                 </button>
               </AnchoredPortalMenu>
             </div>
           </div>
         </div>
 
-        {/* Uniform 4 Filter Dropdowns */}
         {showFiltersRow && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-sm pt-sm border-t border-border-subtle">
             <CustomSelect
@@ -907,33 +950,27 @@ export function OrganizationDirectoryPage() {
             <span className="font-body text-body-sm text-on-surface-muted">
               Active filters:
             </span>
-            {activeFilterPills.length === 0 ? (
-              <span className="font-body text-body-sm text-on-surface-muted">
-                None
-              </span>
-            ) : (
-              activeFilterPills.map((pillItem) => (
-                <span
-                  key={pillItem.key}
-                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
+            <StatusBadge variant={BADGE_VARIANT.PSV} label="MDHHS Window: 180-Day Active" />
+            {activeFilterPills.map((pillItem) => (
+              <span
+                key={pillItem.key}
+                className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md"
+              >
+                <span>{pillItem.label}</span>
+                <button
+                  type="button"
+                  onClick={pillItem.onClear}
+                  aria-label={`Remove filter ${pillItem.label}`}
+                  className="hover:text-on-surface flex items-center"
                 >
-                  <span>{pillItem.label}</span>
-                  <button
-                    type="button"
-                    onClick={pillItem.onClear}
-                    aria-label={`Remove filter ${pillItem.label}`}
-                    className="hover:text-on-surface flex items-center"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </button>
-                </span>
-              ))
-            )}
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
           </div>
 
           <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {filteredOrganizations.length} of {organizations.length}{' '}
-            matching organizations
+            Showing {rowsData.length} of {totalCount} matching organizations
           </span>
         </div>
       </section>
@@ -941,7 +978,7 @@ export function OrganizationDirectoryPage() {
       {/* Enterprise DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-245 border-collapse text-left">
+          <table className="w-full min-w-260 border-collapse text-left">
             <thead className="bg-surface-subtle border-b border-border-subtle">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="h-11">
@@ -997,7 +1034,16 @@ export function OrganizationDirectoryPage() {
             </thead>
 
             <tbody className="divide-y divide-border-subtle">
-              {paginatedRows.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td
+                    colSpan={table.getVisibleLeafColumns().length}
+                    className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted"
+                  >
+                    Loading organizations...
+                  </td>
+                </tr>
+              ) : paginatedRows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={table.getVisibleLeafColumns().length}
@@ -1036,13 +1082,14 @@ export function OrganizationDirectoryPage() {
         <DataTablePagination
           pageIndex={currentPageIndex}
           pageSize={currentPageSize}
-          totalFilteredCount={filteredOrganizations.length}
+          totalFilteredCount={totalCount}
           pageCount={totalPageCount}
-          onPageIndexChange={(nextPageIndex) => table.setPageIndex(nextPageIndex)}
-          onPageSizeChange={(nextPageSize) => {
-            table.setPageSize(nextPageSize);
-            table.setPageIndex(0);
-          }}
+          onPageIndexChange={(nextPageIndex) =>
+            setPagination((prev) => ({ ...prev, pageIndex: nextPageIndex }))
+          }
+          onPageSizeChange={(nextPageSize) =>
+            setPagination({ pageIndex: 0, pageSize: nextPageSize })
+          }
         />
       </section>
 
@@ -1148,13 +1195,13 @@ export function OrganizationDirectoryPage() {
         isOpen={isPullModalOpen}
         entityType={ENTITY_TYPE.ORGANIZATION}
         onClose={() => setIsPullModalOpen(false)}
-        onPullSubmit={handlePullFromSalesforce}
+        onPullSubmit={(salesforceId) => void handlePullFromSalesforce(salesforceId)}
       />
 
       <ConfirmDeleteModal
         isOpen={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={(reason) => void handleConfirmDelete(reason)}
         entityLabel={deleteTarget?.organizationName ?? ''}
         entityIdentifier={
           deleteTarget ? `Org NPI ${deleteTarget.orgNpi}` : undefined

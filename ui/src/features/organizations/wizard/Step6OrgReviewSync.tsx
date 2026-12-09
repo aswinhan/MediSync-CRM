@@ -1,8 +1,19 @@
 import { useMemo } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { AlertTriangle, CheckCircle2, CloudUpload, ShieldCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CloudUpload,
+  FileEdit,
+  ShieldCheck,
+} from 'lucide-react';
 import { Button, StatusBadge } from '../../../components/ui';
-import { BADGE_VARIANT, BUTTON_VARIANT } from '../../../types/constants';
+import {
+  BADGE_VARIANT,
+  BUTTON_VARIANT,
+  PROFILE_STATUS,
+} from '../../../types/constants';
+import type { MappedOrgServerValidationIssue } from './organizationApiMapper';
 import {
   organizationPublishSchema,
   type OrganizationWizardFormValues,
@@ -12,16 +23,22 @@ export interface Step6OrgReviewSyncProps {
   onEditStep: (stepNumber: number) => void;
   onKeepAsDraft: () => void;
   onMarkCompleted: () => void;
+  onAmendProfile?: () => void;
   onOpenSyncDrawer: () => void;
   canPushSalesforce: boolean;
+  isActionSubmitting?: boolean;
+  serverValidationErrors?: readonly MappedOrgServerValidationIssue[];
 }
 
 export function Step6OrgReviewSync({
   onEditStep,
   onKeepAsDraft,
   onMarkCompleted,
+  onAmendProfile,
   onOpenSyncDrawer,
   canPushSalesforce,
+  isActionSubmitting = false,
+  serverValidationErrors = [],
 }: Step6OrgReviewSyncProps) {
   const { control } = useFormContext<OrganizationWizardFormValues>();
   const currentValues = useWatch({
@@ -97,11 +114,16 @@ export function Step6OrgReviewSync({
     },
     {
       label: '3/3 Mandatory Sanctions Checks & Region 4 Validation',
-      passed: hasPsvSanctionsCleared && validationIssues.length === 0,
+      passed:
+        hasPsvSanctionsCleared &&
+        validationIssues.length === 0 &&
+        serverValidationErrors.length === 0,
       badgeText:
-        hasPsvSanctionsCleared && validationIssues.length === 0
+        hasPsvSanctionsCleared &&
+        validationIssues.length === 0 &&
+        serverValidationErrors.length === 0
           ? '0 errors across 6 steps'
-          : `${validationIssues.length} validation item(s)`,
+          : `${validationIssues.length + serverValidationErrors.length} validation item(s)`,
     },
   ];
 
@@ -143,8 +165,43 @@ export function Step6OrgReviewSync({
     },
   ];
 
+  const isPublished = currentValues.profileStatus === PROFILE_STATUS.PUBLISHED;
+
   return (
     <div className="space-y-4">
+      {serverValidationErrors.length > 0 ? (
+        <div
+          role="alert"
+          className="rounded-lg bg-error-subtle border border-error/40 p-md flex flex-col gap-xs"
+        >
+          <div className="flex items-center gap-sm">
+            <AlertTriangle
+              className="size-5 text-error shrink-0"
+              aria-hidden="true"
+            />
+            <p className="font-label text-label-lg text-on-error-subtle">
+              Server Validation Failed ({serverValidationErrors.length} item(s))
+            </p>
+          </div>
+          <ul className="pl-7 list-disc space-y-1 font-body text-body-sm text-on-error-subtle">
+            {serverValidationErrors.map((err, index) => (
+              <li key={`${err.step}-${index}`} className="flex items-center gap-sm">
+                <span>
+                  Step {err.step}: {err.message}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onEditStep(err.step)}
+                  className="font-label text-label-sm underline hover:opacity-80"
+                >
+                  Fix in Step {err.step}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {/* Region 4 Quality Checklist */}
       <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
@@ -165,14 +222,14 @@ export function Step6OrgReviewSync({
 
           <StatusBadge
             variant={
-              validationIssues.length === 0
+              validationIssues.length === 0 && serverValidationErrors.length === 0
                 ? BADGE_VARIANT.VERIFIED
                 : BADGE_VARIANT.DRAFT
             }
             label={
-              validationIssues.length === 0
+              validationIssues.length === 0 && serverValidationErrors.length === 0
                 ? 'Ready for Salesforce Sync'
-                : `${validationIssues.length} Validation Item(s)`
+                : `${validationIssues.length + serverValidationErrors.length} Validation Item(s)`
             }
             isTabular
           />
@@ -248,7 +305,9 @@ export function Step6OrgReviewSync({
                 <p className="font-body text-body-sm font-semibold text-on-surface">
                   {cardItem.title}
                 </p>
-                <p className="font-body text-label-sm text-on-surface-muted">{cardItem.summary}</p>
+                <p className="font-body text-label-sm text-on-surface-muted">
+                  {cardItem.summary}
+                </p>
               </div>
               <Button
                 type="button"
@@ -267,23 +326,37 @@ export function Step6OrgReviewSync({
         <Button
           type="button"
           variant={BUTTON_VARIANT.SECONDARY}
+          disabled={isActionSubmitting}
           onClick={onKeepAsDraft}
         >
           Keep as Draft &amp; Exit
         </Button>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant={BUTTON_VARIANT.SECONDARY}
-            onClick={onMarkCompleted}
-          >
-            Mark Completed
-          </Button>
+          {isPublished && onAmendProfile ? (
+            <Button
+              type="button"
+              variant={BUTTON_VARIANT.SECONDARY}
+              disabled={isActionSubmitting}
+              leftIcon={<FileEdit className="size-4" aria-hidden="true" />}
+              onClick={onAmendProfile}
+            >
+              Amend Profile
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant={BUTTON_VARIANT.SECONDARY}
+              disabled={isActionSubmitting}
+              onClick={onMarkCompleted}
+            >
+              {isActionSubmitting ? 'Validating...' : 'Mark Completed'}
+            </Button>
+          )}
           <Button
             type="button"
             variant={BUTTON_VARIANT.PRIMARY}
-            disabled={!canPushSalesforce}
+            disabled={!canPushSalesforce || isActionSubmitting}
             leftIcon={<CloudUpload className="size-4" aria-hidden="true" />}
             onClick={onOpenSyncDrawer}
           >

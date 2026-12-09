@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace Modules.Common.Domain.Primitives;
 
 public class Result
@@ -48,10 +46,23 @@ public sealed class Result<TValue> : Result
         _value = value;
     }
 
-    [NotNull]
-    public TValue Value => IsSuccess
-        ? _value ?? throw new InvalidOperationException("Result value was unexpectedly null.")
-        : throw new InvalidOperationException("The value of a failure result cannot be accessed.");
+    public TValue Value
+    {
+        get
+        {
+            if (IsFailure)
+            {
+                throw new InvalidOperationException("The value of a failure result cannot be accessed.");
+            }
+
+            if (_value is null && Nullable.GetUnderlyingType(typeof(TValue)) is null)
+            {
+                throw new InvalidOperationException("Result value was unexpectedly null.");
+            }
+
+            return _value!;
+        }
+    }
 
     public static implicit operator Result<TValue>(TValue? value) => Create(value);
 

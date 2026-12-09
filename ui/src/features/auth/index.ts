@@ -7,11 +7,12 @@ export {
 export { LoginPage } from './LoginPage';
 export {
   ALL_USER_ROLES,
+  BACKEND_ROLE_NAME,
+  BACKEND_ROLE_OPTIONS,
   PERMISSION_KEY,
-  ROLE_PERMISSIONS,
-  getPermissionsForRole,
-  roleHasAnyPermission,
-  roleHasPermission,
+  mapBackendRoleToDisplayLabel,
+  mapDisplayLabelToBackendRole,
+  type BackendRoleName,
   type PermissionKey,
 } from './permissions';
 export { ProtectedRoute, type ProtectedRouteProps } from './ProtectedRoute';
