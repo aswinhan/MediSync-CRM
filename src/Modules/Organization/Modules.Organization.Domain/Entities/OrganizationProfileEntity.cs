@@ -40,6 +40,8 @@ public sealed class OrganizationProfileEntity
 
     public DateOnly? NearestDocumentExpiryUtc { get; private set; }
 
+    public DateTime? LastSyncedAtUtc { get; private set; }
+
     public byte[] RowVersion { get; private set; } = [];
 
     public OrganizationProfileDocument ProfileDocument { get; private set; } = new();
@@ -137,7 +139,8 @@ public sealed class OrganizationProfileEntity
     public void ApplySyncOutcome(
         OrganizationSyncStatus syncStatus,
         string? salesforceProfileId,
-        OrganizationProfileDocument? publishedSnapshot)
+        OrganizationProfileDocument? publishedSnapshot,
+        DateTime? syncedAtUtc = null)
     {
         SyncStatus = syncStatus;
 
@@ -151,6 +154,7 @@ public sealed class OrganizationProfileEntity
         if (syncStatus == OrganizationSyncStatus.Synced)
         {
             ProfileStatus = OrganizationProfileStatus.Published;
+            LastSyncedAtUtc = syncedAtUtc ?? LastSyncedAtUtc ?? DateTime.UtcNow;
             if (publishedSnapshot is not null)
             {
                 LastPublishedSnapshot = publishedSnapshot;
@@ -161,6 +165,120 @@ public sealed class OrganizationProfileEntity
     public void SetNearestDocumentExpiry(DateOnly? nearestExpirationDate)
     {
         NearestDocumentExpiryUtc = nearestExpirationDate;
+    }
+
+    public bool ApplyReplacedDocumentReference(
+        Guid priorDocumentId,
+        Guid newDocumentId,
+        string newFileName,
+        DateOnly? newExpirationDate,
+        string newStatus,
+        DateOnly? nearestExpirationDate,
+        OrganizationProfileDocument? frozenPublishedSnapshot)
+    {
+        if (ProfileStatus == OrganizationProfileStatus.Published)
+        {
+            LastPublishedSnapshot ??= frozenPublishedSnapshot;
+            ProfileStatus = OrganizationProfileStatus.AmendmentDraft;
+        }
+
+        var updatedAnySlot = false;
+
+        foreach (var location in ProfileDocument.ServiceLocations)
+        {
+            if (TryUpdateDocRef(location.FacilityLicenseDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus))
+            {
+                if (newExpirationDate.HasValue)
+                {
+                    location.FacilityLicenseExpiration = newExpirationDate;
+                }
+
+                location.FacilityLicenseStatus = newStatus;
+                updatedAnySlot = true;
+            }
+        }
+
+        if (TryUpdateDocRef(
+                ProfileDocument.AccreditationInfo.ProofOfAccreditationDocumentRef,
+                priorDocumentId,
+                newDocumentId,
+                newFileName,
+                newExpirationDate,
+                newStatus))
+        {
+            if (newExpirationDate.HasValue)
+            {
+                ProfileDocument.AccreditationInfo.ProofOfAccreditationExpiration = newExpirationDate;
+            }
+
+            ProfileDocument.AccreditationInfo.ProofOfAccreditationStatus = newStatus;
+            updatedAnySlot = true;
+        }
+
+        var docs = ProfileDocument.OrganizationDocuments;
+        updatedAnySlot |= TryUpdateSlot(docs.W9, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateSlot(docs.DisclosureForm, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateSlot(docs.ProfessionalLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateSlot(docs.CommercialLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateSlot(docs.WorkersCompensation, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateSlot(docs.CyberLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.MdhhsSanctionedDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.OigDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.SamGovDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.LaraDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+
+        var computedNearest = ComputeNearestDocumentExpiration();
+        NearestDocumentExpiryUtc = (computedNearest, nearestExpirationDate) switch
+        {
+            (not null, not null) => computedNearest.Value <= nearestExpirationDate.Value ? computedNearest : nearestExpirationDate,
+            (not null, null) => computedNearest,
+            _ => nearestExpirationDate,
+        };
+
+        return updatedAnySlot;
+    }
+
+    private static bool TryUpdateSlot(
+        OrganizationDocumentSlot slot,
+        Guid priorDocumentId,
+        Guid newDocumentId,
+        string newFileName,
+        DateOnly? newExpirationDate,
+        string newStatus)
+    {
+        if (!TryUpdateDocRef(slot.DocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus))
+        {
+            return false;
+        }
+
+        if (newExpirationDate.HasValue)
+        {
+            slot.ExpirationDate = newExpirationDate;
+        }
+
+        slot.Status = newStatus;
+        return true;
+    }
+
+    private static bool TryUpdateDocRef(
+        OrganizationDocumentReference? docRef,
+        Guid priorDocumentId,
+        Guid newDocumentId,
+        string newFileName,
+        DateOnly? newExpirationDate,
+        string newStatus)
+    {
+        if (docRef is null || docRef.DocumentId != priorDocumentId)
+        {
+            return false;
+        }
+
+        docRef.DocumentId = newDocumentId;
+        docRef.FileName = newFileName;
+        docRef.ExpirationDate = newExpirationDate;
+        docRef.Status = newStatus;
+        return true;
     }
 
     public void SetCreatedAudit(DateTime createdAtUtc, string? createdBy)

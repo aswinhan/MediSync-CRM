@@ -39,6 +39,7 @@ public static class SubmissionsModuleExtensions
             serviceProvider.GetRequiredService<SubmissionsService>());
         services.AddScoped<ISubmissionsReadService>(serviceProvider =>
             serviceProvider.GetRequiredService<SubmissionsService>());
+        services.AddScoped<ISyncQueueWorkflowService, SyncQueueWorkflowService>();
 
         return services;
     }

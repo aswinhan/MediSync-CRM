@@ -2,6 +2,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { Award, FileCheck2, ShieldAlert } from 'lucide-react';
 import {
   ConditionalPanel,
+  CustomCheckbox,
   FormDatePicker,
   FormInput,
   FormSelect,
@@ -162,11 +163,7 @@ export function Step3AccreditationDocs() {
               not accredited.
             </p>
           </div>
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-            {...register('isAccredited')}
-          />
+          <CustomCheckbox {...register('isAccredited')} />
         </label>
 
         {!isAccredited ? (
@@ -231,12 +228,8 @@ export function Step3AccreditationDocs() {
               </ConditionalPanel>
 
               <div className="border-t border-border-subtle pt-4">
-                <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                    {...register('proofOfAccreditationAttached')}
-                  />
+                <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface select-none">
+                  <CustomCheckbox {...register('proofOfAccreditationAttached')} />
                   Proof of Accreditation Certificate Attached
                 </label>
 
@@ -380,12 +373,8 @@ export function Step3AccreditationDocs() {
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-md text-on-surface">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                  {...register('cyberLiabilityApplicable')}
-                />
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-md text-on-surface select-none">
+                <CustomCheckbox {...register('cyberLiabilityApplicable')} />
                 Applicable to Organization
               </label>
             </div>

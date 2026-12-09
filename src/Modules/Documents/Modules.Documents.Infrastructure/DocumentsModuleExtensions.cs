@@ -57,9 +57,10 @@ public static class DocumentsModuleExtensions
             return new InMemoryEncryptedDocumentBinaryStore(dataProtectionProvider);
         });
 
+        services.TryAddScoped<DocumentsModuleApi>();
         services.TryAddScoped<DocumentsWorkflowAndApiService>();
         services.TryAddScoped<IDocumentsModuleApi>(serviceProvider =>
-            serviceProvider.GetRequiredService<DocumentsWorkflowAndApiService>());
+            serviceProvider.GetRequiredService<DocumentsModuleApi>());
         services.TryAddScoped<IDocumentWorkflowService>(serviceProvider =>
             serviceProvider.GetRequiredService<DocumentsWorkflowAndApiService>());
         services.TryAddScoped<IDocumentsReadService>(serviceProvider =>

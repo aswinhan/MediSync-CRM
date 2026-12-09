@@ -106,9 +106,11 @@ public sealed class IdentityAccessSeeder(
         SeedUserSpecification[] developmentUsers =
         [
             new("aswin@medisync.local", "Aswin Admin", DefaultRoleNames.SuperAdmin),
+            new("admin@medisync.local", "Hannah Kowalski", DefaultRoleNames.CredentialingAdmin),
             new("specialist@medisync.local", "Marcus Vance", DefaultRoleNames.CvoSpecialist),
             new("verifier@medisync.local", "Priya Patel", DefaultRoleNames.PsvVerifier),
             new("auditor@medisync.local", "Elena Rostova", DefaultRoleNames.ComplianceAuditor),
+            new("viewer@medisync.local", "Samantha Reed", DefaultRoleNames.ReadOnlyViewer),
         ];
 
         foreach (var userSpec in developmentUsers)
@@ -127,7 +129,6 @@ public sealed class IdentityAccessSeeder(
                 EmailConfirmed = true,
                 FullName = userSpec.FullName,
                 IsActive = true,
-                MfaEnabled = false,
             };
 
             var createResult = await userManager.CreateAsync(newUser, "MediSync!Dev2026");

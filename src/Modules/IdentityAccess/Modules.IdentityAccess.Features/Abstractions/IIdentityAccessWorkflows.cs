@@ -16,35 +16,18 @@ public interface IPermissionCacheService
 
 public interface IIdentityAuthWorkflowService
 {
-    Task<Result<LoginResponse>> LoginWithPasswordAsync(
+    Task<Result<AuthSessionResponse>> LoginWithPasswordAsync(
         LoginRequest request,
         CancellationToken cancellationToken);
 
-    Task<Result<LoginResponse>> VerifyMfaChallengeAsync(
-        MfaVerifyRequest request,
-        CancellationToken cancellationToken);
-
-    Task<Result<MfaSetupResponse>> BeginMfaEnrollmentAsync(
-        Guid userId,
-        CancellationToken cancellationToken);
-
-    Task<Result> ConfirmMfaEnrollmentAsync(
-        Guid userId,
-        MfaConfirmRequest request,
-        CancellationToken cancellationToken);
-
-    Task<Result<PasskeyOptionsResponse>> CreatePasskeyRequestOptionsAsync(
-        PasskeyOptionsRequest request,
-        CancellationToken cancellationToken);
-
-    Task<Result<LoginResponse>> VerifyPasskeyAssertionAsync(
-        PasskeyVerifyRequest request,
+    Task<Result<AuthSessionResponse>> RegisterAsync(
+        RegisterRequest request,
         CancellationToken cancellationToken);
 
     Task<Result> LogoutAsync(
         CancellationToken cancellationToken);
 
-    Task<Result<CurrentSessionResponse>> GetCurrentSessionAsync(
+    Task<Result<AuthSessionResponse>> GetCurrentSessionAsync(
         Guid userId,
         CancellationToken cancellationToken);
 }
@@ -60,15 +43,27 @@ public interface IRbacManagementService
         string actorEmail,
         CancellationToken cancellationToken);
 
-    Task<Result<IReadOnlyCollection<UserSummaryResponse>>> GetUsersAsync(
+    Task<Result<PagedResult<UserSummaryDto>>> GetUsersAsync(
+        RbacUsersQuery query,
         CancellationToken cancellationToken);
 
-    Task<Result<UserSummaryResponse>> CreateUserAsync(
+    Task<Result<UserSummaryDto>> CreateUserAsync(
         CreateRbacUserRequest request,
+        Guid actorUserId,
+        string actorEmail,
         CancellationToken cancellationToken);
 
-    Task<Result<UserSummaryResponse>> UpdateUserStatusAsync(
+    Task<Result<UserSummaryDto>> UpdateUserRoleAsync(
+        Guid userId,
+        UpdateUserRoleRequest request,
+        Guid actorUserId,
+        string actorEmail,
+        CancellationToken cancellationToken);
+
+    Task<Result<UserSummaryDto>> UpdateUserStatusAsync(
         Guid userId,
         UpdateUserStatusRequest request,
+        Guid actorUserId,
+        string actorEmail,
         CancellationToken cancellationToken);
 }

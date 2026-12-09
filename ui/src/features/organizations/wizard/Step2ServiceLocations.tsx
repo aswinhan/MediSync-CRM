@@ -17,6 +17,7 @@ import {
 import {
   Button,
   ConditionalPanel,
+  CustomCheckbox,
   FormDatePicker,
   FormInput,
   FormSelect,
@@ -182,10 +183,8 @@ function DirectServicesNestedList({
                   />
                 </div>
 
-                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 font-body text-body-sm font-medium text-on-surface">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 font-body text-body-sm font-medium text-on-surface select-none">
+                  <CustomCheckbox
                     {...register(
                       `serviceLocations.${locationIndex}.directServices.${serviceIndex}.isCertification`,
                     )}
@@ -419,10 +418,8 @@ export function Step2ServiceLocations() {
 
                     {/* Two-stage conditional Facility Licensing */}
                     <div className="rounded-lg border border-border-subtle bg-surface p-4">
-                      <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                      <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface select-none">
+                        <CustomCheckbox
                           {...register(
                             `serviceLocations.${locationIndex}.isLicensedFacility`,
                           )}
@@ -442,10 +439,8 @@ export function Step2ServiceLocations() {
                         className="mt-3"
                       >
                         <div className="space-y-4">
-                          <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-medium text-on-surface">
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                          <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-medium text-on-surface select-none">
+                            <CustomCheckbox
                               {...register(
                                 `serviceLocations.${locationIndex}.facilityLicenseConfirmed`,
                               )}

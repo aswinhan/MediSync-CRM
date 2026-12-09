@@ -42,7 +42,7 @@ internal sealed class IdentityAccessApi(
         return Result.Success(permissions);
     }
 
-    public async Task<Result<UserSummaryResponse>> GetUserSummaryAsync(
+    public async Task<Result<UserSummaryDto>> GetUserSummaryAsync(
         Guid userId,
         CancellationToken cancellationToken)
     {
@@ -55,12 +55,11 @@ internal sealed class IdentityAccessApi(
         var roles = await userManager.GetRolesAsync(user);
         var permissions = await permissionCacheService.GetUserPermissionsAsync(userId, cancellationToken);
 
-        var summary = new UserSummaryResponse(
+        var summary = new UserSummaryDto(
             user.Id,
             user.Email ?? string.Empty,
             user.FullName,
             user.IsActive,
-            user.MfaEnabled,
             user.LastLoginUtc,
             roles.ToArray(),
             permissions);

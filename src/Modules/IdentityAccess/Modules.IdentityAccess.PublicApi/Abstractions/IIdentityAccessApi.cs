@@ -9,7 +9,7 @@ public interface IIdentityAccessApi
         Guid userId,
         CancellationToken cancellationToken);
 
-    Task<Result<UserSummaryResponse>> GetUserSummaryAsync(
+    Task<Result<UserSummaryDto>> GetUserSummaryAsync(
         Guid userId,
         CancellationToken cancellationToken);
 }

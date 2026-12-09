@@ -4,6 +4,7 @@ import { AlertTriangle, CloudDownload } from 'lucide-react';
 import {
   Button,
   ConditionalPanel,
+  CustomCheckbox,
   FormDatePicker,
   FormInput,
   FormSelect,
@@ -187,10 +188,9 @@ export function Step1IdentityAddresses({
 
           {/* Medicare Provider Checkbox + Conditional Reveal */}
           <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 pt-sm border-t border-border-subtle flex flex-col gap-md">
-            <label className="flex items-start gap-sm cursor-pointer select-none">
-              <input
-                type="checkbox"
-                className="w-4 h-4 mt-1 rounded-sm border-border text-primary focus:ring-primary"
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <CustomCheckbox
+                className="mt-0.5"
                 {...register('medicareProvider', {
                   onChange: (event) => {
                     const isChecked = (event.target as HTMLInputElement).checked;
@@ -310,10 +310,8 @@ export function Step1IdentityAddresses({
             </p>
           </div>
 
-          <label className="inline-flex items-center gap-sm cursor-pointer select-none">
-            <input
-              type="checkbox"
-              className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+            <CustomCheckbox
               {...register('sameAsOfficeAddress', {
                 onChange: (event) => {
                   const isChecked = (event.target as HTMLInputElement).checked;

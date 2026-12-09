@@ -2,11 +2,13 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Modules.SalesforceIntegration.Infrastructure.Security;
 using Modules.ActivityAudit.PublicApi.Abstractions;
 using Modules.ActivityAudit.PublicApi.Contracts;
 using Modules.Common.Application.Abstractions.Time;
@@ -28,6 +30,7 @@ using Modules.Submissions.Domain.Enums;
 using Modules.Submissions.Infrastructure.Persistence;
 using Modules.Submissions.Infrastructure.Services;
 using Modules.Submissions.PublicApi.Abstractions;
+using Modules.Submissions.PublicApi.Contracts;
 using NSubstitute;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
@@ -589,6 +592,361 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         _mockServer.LogEntries.Count(entry => entry.RequestMessage!.Path == "/services/oauth2/token").Should().Be(2);
     }
 
+    [Fact]
+    public async Task Settings_Secret_Should_Always_Be_Masked_And_Encrypted_With_TestConnection_And_CatalogSync()
+    {
+        ConfigureStandardOAuthMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/limits").UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{ "DailyApiRequests": { "Max": 100000, "Remaining": 99950 } }"""));
+
+        _mockServer
+            .Given(Request.Create()
+                .WithPath("/services/data/v59.0/query/")
+                .WithParam("q", new WireMock.Matchers.WildcardMatcher("*Service_Listing__c*"))
+                .UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "totalSize": 2,
+                      "done": true,
+                      "records": [
+                        { "Id": "a10SRV000000001", "Name": "Outpatient Mental Health" },
+                        { "Id": "a10SRV000000002", "Name": "Assertive Community Treatment" }
+                      ]
+                    }
+                    """));
+
+        _mockServer
+            .Given(Request.Create()
+                .WithPath("/services/data/v59.0/query/")
+                .WithParam("q", new WireMock.Matchers.WildcardMatcher("*RecordType*"))
+                .UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "totalSize": 2,
+                      "done": true,
+                      "records": [
+                        { "Id": "012RT_PRAC_001", "DeveloperName": "Practitioner", "SobjectType": "Credentialing_Profile__c" },
+                        { "Id": "012RT_LIC_001", "DeveloperName": "License", "SobjectType": "Practitioner_Licenses_Certifications__c" }
+                      ]
+                    }
+                    """));
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+
+        using var provider = BuildServiceProvider(
+            Substitute.For<IPractitionerModuleApi>(),
+            Substitute.For<IOrganizationModuleApi>(),
+            Substitute.For<IDocumentsModuleApi>(),
+            auditApi);
+        await using var scope = provider.CreateAsyncScope();
+
+        var settingsService = scope.ServiceProvider.GetRequiredService<ISalesforceSettingsWorkflowService>();
+        var cache = scope.ServiceProvider.GetRequiredService<IDistributedCache>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<SalesforceIntegrationDbContext>();
+        var actor = SampleActor();
+
+        // 1. Initial GET masks SIT secret from IConfiguration and marks UAT as "Not Configured"
+        var initialResult = await settingsService.GetSettingsAsync(CancellationToken.None);
+        initialResult.IsSuccess.Should().BeTrue();
+        initialResult.Value.ActiveEnvironmentKey.Should().Be("SIT");
+        initialResult.Value.Environments.Should().HaveCount(4);
+
+        var sitItem = initialResult.Value.Environments.Single(e => e.EnvironmentKey == "SIT");
+        sitItem.ClientSecret.Should().Be("••••••••cret");
+        sitItem.ClientSecret.Should().NotContain("test-client-secret");
+
+        var uatItem = initialResult.Value.Environments.Single(e => e.EnvironmentKey == "UAT");
+        uatItem.ClientSecret.Should().Be("Not Configured");
+
+        // Prime caches before update to prove PUT evicts sf:active-env-config and sf:token:*
+        await cache.SetStringAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey, "stale");
+        await cache.SetStringAsync("sf:token:sit", "stale-token");
+
+        // 2. PUT updates UAT with encrypted secret and switches active env
+        var updateResult = await settingsService.UpdateSettingsAsync(
+            "UAT",
+            new UpdateSalesforceEnvironmentSettingsRequest(
+                _mockServer.Url!,
+                $"{_mockServer.Url!}/services/oauth2/token",
+                "v59.0",
+                "uat-client-id-001",
+                "integration.uat@mdhhs.gov",
+                true,
+                "super-secret-uat-8E81"),
+            actor,
+            CancellationToken.None);
+
+        updateResult.IsSuccess.Should().BeTrue($"{updateResult.Error.Code}: {updateResult.Error.Description}");
+        updateResult.Value.ActiveEnvironmentKey.Should().Be("UAT");
+        var updatedUat = updateResult.Value.Environments.Single(e => e.EnvironmentKey == "UAT");
+        updatedUat.ClientSecret.Should().Be("••••••••8E81");
+        updatedUat.ClientSecret.Should().NotContain("super-secret-uat");
+        updatedUat.IsActiveEnvironment.Should().BeTrue();
+        updatedUat.IntegrationUsername.Should().Be("integration.uat@mdhhs.gov");
+
+        var uatEntity = await dbContext.EnvironmentConfigurations
+            .AsNoTracking()
+            .SingleAsync(e => e.EnvironmentKey == "UAT");
+        uatEntity.ClientSecretEncrypted.Should().NotBeNullOrWhiteSpace();
+        uatEntity.ClientSecretEncrypted.Should().NotContain("super-secret-uat-8E81");
+
+        (await cache.GetStringAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey)).Should().BeNull();
+        (await cache.GetStringAsync("sf:token:sit")).Should().BeNull();
+
+        // Masked placeholder must NOT overwrite encrypted secret
+        var noopSecretUpdate = await settingsService.UpdateSettingsAsync(
+            "UAT",
+            new UpdateSalesforceEnvironmentSettingsRequest(
+                _mockServer.Url!,
+                $"{_mockServer.Url!}/services/oauth2/token",
+                "v59.0",
+                "uat-client-id-001",
+                "integration.uat@mdhhs.gov",
+                true,
+                "••••••••8E81"),
+            actor,
+            CancellationToken.None);
+        noopSecretUpdate.IsSuccess.Should().BeTrue();
+        noopSecretUpdate.Value.Environments.Single(e => e.EnvironmentKey == "UAT")
+            .ClientSecret.Should().Be("••••••••8E81");
+
+        // 3. POST test-connection verifies OAuth + /limits and persists status
+        var testResult = await settingsService.TestConnectionAsync("UAT", CancellationToken.None);
+        testResult.IsSuccess.Should().BeTrue();
+        testResult.Value.Succeeded.Should().BeTrue(testResult.Value.ErrorMessage);
+        testResult.Value.ErrorMessage.Should().BeNull();
+
+        var testedUatEntity = await dbContext.EnvironmentConfigurations
+            .AsNoTracking()
+            .SingleAsync(e => e.EnvironmentKey == "UAT");
+        testedUatEntity.LastConnectionTestSucceeded.Should().BeTrue();
+        testedUatEntity.LastConnectionTestUtc.Should().NotBeNull();
+
+        // 4. POST sync-catalog refreshes Service_Listing__c & RecordTypes and records count
+        var syncCatalogResult = await settingsService.SyncCatalogAsync(actor, CancellationToken.None);
+        syncCatalogResult.IsSuccess.Should().BeTrue($"{syncCatalogResult.Error.Code}: {syncCatalogResult.Error.Description}");
+        syncCatalogResult.Value.ActiveServiceListingCount.Should().Be(2);
+        syncCatalogResult.Value.RecordTypeCount.Should().Be(2);
+
+        var syncedUatEntity = await dbContext.EnvironmentConfigurations
+            .AsNoTracking()
+            .SingleAsync(e => e.EnvironmentKey == "UAT");
+        syncedUatEntity.ActiveServiceListingCount.Should().Be(2);
+        syncedUatEntity.LastCatalogSyncUtc.Should().NotBeNull();
+
+        await auditApi.Received().RecordEventAsync(
+            Arg.Is<RecordAuditEventRequest>(req => req.Action == AuditActionCode.SalesforceSettingsUpdated),
+            Arg.Any<CancellationToken>());
+        await auditApi.Received().RecordEventAsync(
+            Arg.Is<RecordAuditEventRequest>(req => req.Action == AuditActionCode.ServiceCatalogSynced),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncQueue_Summary_Query_And_BatchPush_Should_Dispatch_And_Mark_ContentVersions_Synced()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "compositeResponse": [
+                        { "body": { "id": "a20PRACBATCH01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
+                        { "body": { "id": "a21EDU01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refEducation1" },
+                        { "body": { "id": "a22TRN01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refTraining1" },
+                        { "body": { "id": "a23HSP01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refHospital1" },
+                        { "body": { "id": "a24LIC01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refLicense1" },
+                        { "body": { "id": "a25PSV01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" },
+                        { "body": { "id": "068PRACDOC001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refAttachment1" }
+                      ]
+                    }
+                    """));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite/graph").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "graphs": [
+                        {
+                          "graphId": "medisync_graph_1",
+                          "isSuccessful": true,
+                          "graphResponse": {
+                            "compositeResponse": [
+                              { "body": { "id": "a20ORGBATCH002", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
+                              { "body": { "id": "a25PSV_ORG_002", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                    """));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/sobjects/ContentVersion").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(201)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{ "id": "068ORGDOC00002", "success": true }"""));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/sobjects/Primary_Source_Verification__c/a25PSV_ORG_002").UsingPatch())
+            .RespondWith(Response.Create().WithStatusCode(204));
+
+        var pracId = Guid.NewGuid();
+        var failedPracId = Guid.NewGuid();
+        var orgId = Guid.NewGuid();
+        var pracDocId = Guid.NewGuid();
+        var orgDocId = Guid.NewGuid();
+
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetSyncQueueCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<PractitionerSyncQueueCandidateDto>>(
+            [
+                new PractitionerSyncQueueCandidateDto(
+                    pracId, null, "Ebony Reynolds",
+                    PractitionerProfileStatusCode.Completed, PractitionerPsvStatusCode.Complete, PractitionerSyncStatusCode.NotSynced,
+                    100, false, 4, DateTime.UtcNow, DateTime.UtcNow),
+                new PractitionerSyncQueueCandidateDto(
+                    failedPracId, "a20FAILED01", "Failed Practitioner",
+                    PractitionerProfileStatusCode.Draft, PractitionerPsvStatusCode.InProgress, PractitionerSyncStatusCode.SyncFailed,
+                    65, false, 1, DateTime.UtcNow.AddMinutes(-10), DateTime.UtcNow.AddMinutes(-10)),
+            ]));
+        practitionerApi.GetCanonicalSnapshotAsync(pracId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(pracId, isAmendment: false, educationCount: 1, licenseCount: 1)));
+        practitionerApi.GetCanonicalSnapshotAsync(failedPracId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(failedPracId, isAmendment: false, educationCount: 1, licenseCount: 1)));
+        practitionerApi.UpdateSyncOutcomeAsync(Arg.Any<Guid>(), Arg.Any<ApplySalesforceSyncResultRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        organizationApi.GetSyncQueueCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<OrganizationSyncQueueCandidateDto>>(
+            [
+                new OrganizationSyncQueueCandidateDto(
+                    orgId, "a20ORGBATCH002", "Detroit Wayne Clinic",
+                    OrganizationProfileStatusCode.Completed, OrganizationPsvStatusCode.Complete, OrganizationSyncStatusCode.NotSynced,
+                    100, false, 4, DateTime.UtcNow, DateTime.UtcNow),
+            ]));
+        organizationApi.GetCanonicalSnapshotAsync(orgId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreateOrganizationSnapshot(orgId)));
+        organizationApi.UpdateSyncOutcomeAsync(orgId, Arg.Any<ApplyOrganizationSyncResultRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                new HydratedBase64DocumentDto(
+                    pracDocId, "LARA License", "Prac_Lara.pdf", "Prac_Lara.pdf",
+                    Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nPRAC\n%%EOF")), 512),
+            ]));
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Organization, orgId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                new HydratedBase64DocumentDto(
+                    orgDocId, "W9", "Org_W9.pdf", "Org_W9.pdf",
+                    Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nORG\n%%EOF")), 26L * 1024L * 1024L),
+            ]));
+        documentsApi.MarkDocumentsSyncedAsync(Arg.Any<IReadOnlyDictionary<Guid, string>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+
+        using var provider = BuildServiceProvider(practitionerApi, organizationApi, documentsApi, auditApi);
+        await using var scope = provider.CreateAsyncScope();
+
+        var syncQueueService = scope.ServiceProvider.GetRequiredService<Modules.Submissions.Features.Abstractions.ISyncQueueWorkflowService>();
+        var submissionsDb = scope.ServiceProvider.GetRequiredService<SubmissionsDbContext>();
+
+        // 1. Summary KPIs before push
+        var summaryBefore = await syncQueueService.GetSummaryAsync(CancellationToken.None);
+        summaryBefore.IsSuccess.Should().BeTrue();
+        summaryBefore.Value.ReadyToSync.Should().Be(2);
+        summaryBefore.Value.SyncFailed.Should().Be(1);
+        summaryBefore.Value.SyncedToday.Should().Be(0);
+
+        // 2. Query ready_and_failed tab
+        var queueResult = await syncQueueService.QuerySyncQueueAsync("ready_and_failed", null, "All", 1, 25, CancellationToken.None);
+        queueResult.IsSuccess.Should().BeTrue();
+        queueResult.Value.TotalCount.Should().Be(3);
+
+        var readyPracItem = queueResult.Value.Items.Single(i => i.EntityId == pracId);
+        readyPracItem.ReadinessPassed.Should().BeTrue();
+        readyPracItem.ValidationErrorCount.Should().Be(0);
+        readyPracItem.EstimatedSubrequests.Should().BeGreaterThan(0);
+        readyPracItem.EstimatedBase64Bytes.Should().BeGreaterThan(0);
+        readyPracItem.RecommendedTier.Should().Be(SubmissionDispatchTierCode.StandardComposite);
+
+        var failedPracItem = queueResult.Value.Items.Single(i => i.EntityId == failedPracId);
+        failedPracItem.ReadinessPassed.Should().BeFalse();
+        failedPracItem.ValidationErrorCount.Should().Be(2);
+
+        // 3. Batch push Practitioner + Organization (Tier 1 + Tier 3 fallback via Organization)
+        var batchResult = await syncQueueService.BatchPushAsync(
+            new Modules.Submissions.PublicApi.Contracts.BatchSyncRequest(
+            [
+                new Modules.Submissions.PublicApi.Contracts.BatchSyncItemRequest(SubmissionEntityTypeCode.Practitioner, pracId),
+                new Modules.Submissions.PublicApi.Contracts.BatchSyncItemRequest(SubmissionEntityTypeCode.Organization, orgId),
+            ]),
+            new Modules.Submissions.Features.Abstractions.SyncQueueActorContext(
+                Guid.NewGuid(), "admin@medisync.local", "SuperAdmin", "127.0.0.1", "corr-batch-01"),
+            CancellationToken.None);
+
+        batchResult.IsSuccess.Should().BeTrue($"{batchResult.Error.Code}: {batchResult.Error.Description}");
+        batchResult.Value.TotalRequested.Should().Be(2);
+        batchResult.Value.SucceededCount.Should().Be(2);
+        batchResult.Value.FailedCount.Should().Be(0);
+
+        // 4. Verify ContentVersion IDs synced via IDocumentsModuleApi.MarkDocumentsSyncedAsync
+        await documentsApi.Received().MarkDocumentsSyncedAsync(
+            Arg.Is<IReadOnlyDictionary<Guid, string>>(map =>
+                map.ContainsKey(pracDocId) && map[pracDocId] == "068PRACDOC001"),
+            Arg.Any<CancellationToken>());
+        await documentsApi.Received().MarkDocumentsSyncedAsync(
+            Arg.Is<IReadOnlyDictionary<Guid, string>>(map =>
+                map.ContainsKey(orgDocId) && map[orgDocId] == "068ORGDOC00002"),
+            Arg.Any<CancellationToken>());
+
+        // 5. Verify BatchId persisted in SubmissionsDbContext & history tab works
+        var persistedJobs = await submissionsDb.SubmissionJobs
+            .AsNoTracking()
+            .Where(j => j.BatchId == batchResult.Value.BatchId)
+            .ToListAsync();
+        persistedJobs.Should().HaveCount(2);
+
+        var historyResult = await syncQueueService.QuerySyncQueueAsync("history", null, "All", 1, 25, CancellationToken.None);
+        historyResult.IsSuccess.Should().BeTrue();
+        historyResult.Value.TotalCount.Should().Be(2);
+        historyResult.Value.Items.Should().AllSatisfy(item => item.JobStatus.Should().Be("Succeeded"));
+
+        var summaryAfter = await syncQueueService.GetSummaryAsync(CancellationToken.None);
+        summaryAfter.IsSuccess.Should().BeTrue();
+        summaryAfter.Value.SyncedToday.Should().Be(2);
+    }
+
     private void ConfigureStandardOAuthMock()
     {
         _mockServer
@@ -643,6 +1001,9 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
 
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddSingleton<IDataProtectionProvider, EphemeralDataProtectionProvider>();
+        services.AddSingleton<SalesforceSecretProtector>();
+        services.AddSingleton<SalesforceEnvironmentResolver>();
         services.AddDistributedMemoryCache();
 
         var dbTag = Guid.NewGuid().ToString("N");
@@ -676,6 +1037,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         services.AddScoped<Modules.SalesforceIntegration.PublicApi.Abstractions.ISalesforceIntegrationModuleApi>(
             sp => sp.GetRequiredService<SalesforceSyncOrchestratorService>());
         services.AddScoped<ISalesforceSyncWorkflowService>(sp => sp.GetRequiredService<SalesforceSyncOrchestratorService>());
+        services.AddScoped<ISalesforceSettingsWorkflowService>(sp => sp.GetRequiredService<SalesforceSyncOrchestratorService>());
+        services.AddScoped<Modules.Submissions.Features.Abstractions.ISyncQueueWorkflowService, SyncQueueWorkflowService>();
 
         return services.BuildServiceProvider();
     }

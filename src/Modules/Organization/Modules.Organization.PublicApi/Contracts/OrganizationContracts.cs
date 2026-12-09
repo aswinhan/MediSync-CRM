@@ -45,16 +45,14 @@ public sealed record OrganizationSummaryDto(
     Guid Id,
     string? SalesforceProfileId,
     string LegalOrganizationName,
+    string PrimaryContactName,
     string TaxIdLast4,
     string? OrganizationNpi,
-    string PrimaryContactName,
-    int ServiceLocationCount,
-    int DirectServiceCount,
-    string AccreditingBodySummary,
-    OrganizationProfileStatusCode ProfileStatus,
-    OrganizationPsvStatusCode PsvStatus,
-    OrganizationSyncStatusCode SyncStatus,
     byte CompletionPercentage,
+    string ProfileStatus,
+    string PsvStatus,
+    string SyncStatus,
+    DateTime? LastSyncedAtUtc,
     DateOnly? NearestDocumentExpiryUtc,
     string RowVersionBase64,
     DateTime CreatedAtUtc,
@@ -279,3 +277,16 @@ public sealed record ApplyOrganizationSyncResultRequest(
 public sealed record ApplyOrganizationPullRequest(
     string SalesforceProfileId,
     OrganizationDocumentDto PulledDocument);
+
+public sealed record OrganizationSyncQueueCandidateDto(
+    Guid Id,
+    string? SalesforceProfileId,
+    string LegalOrganizationName,
+    OrganizationProfileStatusCode ProfileStatus,
+    OrganizationPsvStatusCode PsvStatus,
+    OrganizationSyncStatusCode SyncStatus,
+    byte CompletionPercentage,
+    bool IsPostPublishAmendment,
+    int ChildRecordCount,
+    DateTime? UpdatedAtUtc,
+    DateTime CreatedAtUtc);

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {
   Button,
+  CustomCheckbox,
   FormDatePicker,
   FormInput,
   FormSelect,
@@ -586,10 +587,8 @@ export function Step2EducationTraining() {
                       />
 
                       <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 flex items-center">
-                        <label className="inline-flex items-center gap-sm cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
+                        <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                          <CustomCheckbox
                             {...register(
                               `hospitalAffiliations.${recordIndex}.isCurrent`,
                               {

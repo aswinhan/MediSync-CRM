@@ -1,11 +1,10 @@
 namespace Modules.IdentityAccess.PublicApi.Contracts;
 
-public sealed record UserSummaryResponse(
+public sealed record UserSummaryDto(
     Guid UserId,
     string Email,
     string FullName,
     bool IsActive,
-    bool MfaEnabled,
     DateTime? LastLoginUtc,
     IReadOnlyCollection<string> Roles,
     IReadOnlyCollection<string> Permissions);
@@ -13,38 +12,21 @@ public sealed record UserSummaryResponse(
 public sealed record LoginRequest(
     string Email,
     string Password,
-    bool RememberDevice = false);
+    bool RememberMe = false);
 
-public sealed record LoginResponse(
-    bool Succeeded,
-    bool MfaRequired,
-    string? MfaChallengeToken,
-    UserSummaryResponse? User,
-    string? AntiforgeryToken);
+public sealed record RegisterRequest(
+    string FullName,
+    string Email,
+    string Password,
+    string ConfirmPassword);
 
-public sealed record MfaVerifyRequest(
-    string ChallengeToken,
-    string Code);
-
-public sealed record MfaSetupResponse(
-    string SharedKey,
-    string AuthenticatorUri);
-
-public sealed record MfaConfirmRequest(
-    string Code);
-
-public sealed record PasskeyOptionsRequest(
-    string? Email);
-
-public sealed record PasskeyOptionsResponse(
-    string OptionsJson);
-
-public sealed record PasskeyVerifyRequest(
-    string CredentialJson);
-
-public sealed record CurrentSessionResponse(
-    UserSummaryResponse User,
-    string AntiforgeryToken);
+public sealed record AuthSessionResponse(
+    Guid UserId,
+    string FullName,
+    string Email,
+    IReadOnlyCollection<string> Roles,
+    IReadOnlyCollection<string> Permissions,
+    string CsrfToken);
 
 public sealed record RoleSummaryResponse(
     Guid RoleId,
@@ -63,5 +45,17 @@ public sealed record CreateRbacUserRequest(
     string RoleName,
     string TemporaryPassword);
 
+public sealed record UpdateUserRoleRequest(
+    string RoleName);
+
 public sealed record UpdateUserStatusRequest(
     bool IsActive);
+
+public sealed record RbacUsersQuery(
+    string? Search = null,
+    string? Role = null,
+    string? Status = null,
+    string? SortBy = null,
+    string? SortDir = null,
+    int Page = 1,
+    int PageSize = 25);

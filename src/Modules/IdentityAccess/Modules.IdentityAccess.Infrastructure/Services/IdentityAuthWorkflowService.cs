@@ -1,32 +1,28 @@
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Caching.Distributed;
+using Modules.ActivityAudit.PublicApi.Abstractions;
+using Modules.ActivityAudit.PublicApi.Contracts;
 using Modules.Common.Application.Abstractions.Time;
 using Modules.Common.Domain.Primitives;
+using Modules.IdentityAccess.Domain.Constants;
 using Modules.IdentityAccess.Domain.Entities;
 using Modules.IdentityAccess.Features.Abstractions;
 using Modules.IdentityAccess.PublicApi.Contracts;
 
 namespace Modules.IdentityAccess.Infrastructure.Services;
 
-internal sealed class IdentityAuthWorkflowService(
+public sealed class IdentityAuthWorkflowService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
+    RoleManager<ApplicationRole> roleManager,
     IPermissionCacheService permissionCacheService,
-    IDistributedCache distributedCache,
+    IAuditModuleApi auditModuleApi,
     IAntiforgery antiforgery,
     IHttpContextAccessor httpContextAccessor,
     IDateTimeProvider dateTimeProvider) : IIdentityAuthWorkflowService
 {
-    private const string MfaChallengeKeyPrefix = "auth:mfa-challenge:";
-    private static readonly TimeSpan MfaChallengeLifetime = TimeSpan.FromMinutes(5);
-
-    public async Task<Result<LoginResponse>> LoginWithPasswordAsync(
+    public async Task<Result<AuthSessionResponse>> LoginWithPasswordAsync(
         LoginRequest request,
         CancellationToken cancellationToken)
     {
@@ -34,6 +30,16 @@ internal sealed class IdentityAuthWorkflowService(
         var user = await userManager.FindByEmailAsync(normalizedEmail);
         if (user is null || !user.IsActive)
         {
+            await RecordAuthAuditAsync(
+                actorUserId: user?.Id ?? Guid.Empty,
+                actorEmail: normalizedEmail,
+                actorRoleSnapshot: "Anonymous",
+                action: AuditActionCode.LoginFailed,
+                entityId: user?.Id ?? Guid.Empty,
+                entityDisplayName: normalizedEmail,
+                reason: user is null ? "Account not found." : "Account is inactive.",
+                cancellationToken);
+
             return Error.Unauthorized("Auth.InvalidCredentials", "Invalid work email or password.");
         }
 
@@ -44,6 +50,16 @@ internal sealed class IdentityAuthWorkflowService(
 
         if (passwordCheckResult.IsLockedOut)
         {
+            await RecordAuthAuditAsync(
+                actorUserId: user.Id,
+                actorEmail: user.Email ?? normalizedEmail,
+                actorRoleSnapshot: "LockedAccount",
+                action: AuditActionCode.LoginFailed,
+                entityId: user.Id,
+                entityDisplayName: user.FullName,
+                reason: "Account locked after 5 consecutive failed sign-in attempts.",
+                cancellationToken);
+
             return Error.Forbidden(
                 "Auth.AccountLocked",
                 "Account temporarily locked after repeated failed login attempts.");
@@ -51,187 +67,86 @@ internal sealed class IdentityAuthWorkflowService(
 
         if (!passwordCheckResult.Succeeded)
         {
+            await RecordAuthAuditAsync(
+                actorUserId: user.Id,
+                actorEmail: user.Email ?? normalizedEmail,
+                actorRoleSnapshot: "Unauthenticated",
+                action: AuditActionCode.LoginFailed,
+                entityId: user.Id,
+                entityDisplayName: user.FullName,
+                reason: "Invalid password credential.",
+                cancellationToken);
+
             return Error.Unauthorized("Auth.InvalidCredentials", "Invalid work email or password.");
         }
 
-        var requiresMfa = user.MfaEnabled || await userManager.GetTwoFactorEnabledAsync(user);
-        if (requiresMfa)
-        {
-            var challengeToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-            var challengePayload = JsonSerializer.Serialize(new MfaChallengeState(user.Id, request.RememberDevice));
-            await distributedCache.SetStringAsync(
-                $"{MfaChallengeKeyPrefix}{challengeToken}",
-                challengePayload,
-                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = MfaChallengeLifetime },
-                cancellationToken);
-
-            return Result.Success(new LoginResponse(
-                Succeeded: false,
-                MfaRequired: true,
-                MfaChallengeToken: challengeToken,
-                User: null,
-                AntiforgeryToken: null));
-        }
-
-        return await CompleteSignInAsync(user, request.RememberDevice, cancellationToken);
-    }
-
-    public async Task<Result<LoginResponse>> VerifyMfaChallengeAsync(
-        MfaVerifyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var challengeKey = $"{MfaChallengeKeyPrefix}{request.ChallengeToken.Trim()}";
-        var serializedChallenge = await distributedCache.GetStringAsync(challengeKey, cancellationToken);
-        if (string.IsNullOrWhiteSpace(serializedChallenge))
-        {
-            return Error.Unauthorized(
-                "Auth.MfaChallengeExpired",
-                "The MFA challenge token is invalid or has expired.");
-        }
-
-        var challengeState = JsonSerializer.Deserialize<MfaChallengeState>(serializedChallenge);
-        if (challengeState is null)
-        {
-            return Error.Unauthorized("Auth.MfaChallengeInvalid", "Unable to decode MFA challenge state.");
-        }
-
-        var user = await userManager.FindByIdAsync(challengeState.UserId.ToString());
-        if (user is null || !user.IsActive)
-        {
-            return Error.Unauthorized("Auth.UserUnavailable", "User account is unavailable.");
-        }
-
-        var sanitizedCode = request.Code.Replace(" ", string.Empty, StringComparison.Ordinal)
-            .Replace("-", string.Empty, StringComparison.Ordinal);
-
-        var tokenValid = await userManager.VerifyTwoFactorTokenAsync(
+        return await CompleteSignInAsync(
             user,
-            userManager.Options.Tokens.AuthenticatorTokenProvider,
-            sanitizedCode);
-
-        if (!tokenValid)
-        {
-            return Error.Unauthorized("Auth.InvalidMfaCode", "The 6-digit verification code is invalid.");
-        }
-
-        await distributedCache.RemoveAsync(challengeKey, cancellationToken);
-
-        return await CompleteSignInAsync(user, challengeState.RememberDevice, cancellationToken);
+            request.RememberMe,
+            AuditActionCode.LoginSucceeded,
+            "Database credential sign-in succeeded.",
+            cancellationToken);
     }
 
-    public async Task<Result<MfaSetupResponse>> BeginMfaEnrollmentAsync(
-        Guid userId,
+    public async Task<Result<AuthSessionResponse>> RegisterAsync(
+        RegisterRequest request,
         CancellationToken cancellationToken)
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsActive)
+        var normalizedEmail = request.Email.Trim();
+        var existingUser = await userManager.FindByEmailAsync(normalizedEmail);
+        if (existingUser is not null)
         {
-            return Result.Failure<MfaSetupResponse>(
-                Error.NotFound("Auth.UserNotFound", "Authenticated user record was not found."));
+            return Error.Conflict(
+                "Auth.DuplicateEmail",
+                $"An account with work email '{normalizedEmail}' already exists.");
         }
 
-        var unformattedKey = await userManager.GetAuthenticatorKeyAsync(user);
-        if (string.IsNullOrWhiteSpace(unformattedKey))
+        if (!await roleManager.RoleExistsAsync(DefaultRoleNames.ReadOnlyViewer))
         {
-            await userManager.ResetAuthenticatorKeyAsync(user);
-            unformattedKey = await userManager.GetAuthenticatorKeyAsync(user);
+            return Error.Failure(
+                "Auth.DefaultRoleUnavailable",
+                $"Default registration role '{DefaultRoleNames.ReadOnlyViewer}' is not configured.");
         }
 
-        var sharedKey = unformattedKey ?? string.Empty;
-        var encodedIssuer = UrlEncoder.Default.Encode("MediSync CRM");
-        var encodedAccount = UrlEncoder.Default.Encode(user.Email ?? user.UserName ?? "medisync-user");
-        var authenticatorUri =
-            $"otpauth://totp/{encodedIssuer}:{encodedAccount}?secret={sharedKey}&issuer={encodedIssuer}&digits=6";
-
-        return Result.Success(new MfaSetupResponse(sharedKey, authenticatorUri));
-    }
-
-    public async Task<Result> ConfirmMfaEnrollmentAsync(
-        Guid userId,
-        MfaConfirmRequest request,
-        CancellationToken cancellationToken)
-    {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsActive)
+        var newUser = new ApplicationUser
         {
-            return Result.Failure(Error.NotFound("Auth.UserNotFound", "Authenticated user record was not found."));
+            Id = Guid.NewGuid(),
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            EmailConfirmed = true,
+            FullName = request.FullName.Trim(),
+            IsActive = true,
+        };
+
+        var createResult = await userManager.CreateAsync(newUser, request.Password);
+        if (!createResult.Succeeded)
+        {
+            var identityErrors = createResult.Errors
+                .Select(identityError => Error.Validation(identityError.Code, identityError.Description))
+                .ToArray();
+
+            return Error.Validation(
+                "Auth.RegistrationFailed",
+                "Unable to register user account due to password or email validation rules.",
+                identityErrors);
         }
 
-        var sanitizedCode = request.Code.Replace(" ", string.Empty, StringComparison.Ordinal)
-            .Replace("-", string.Empty, StringComparison.Ordinal);
-
-        var isCodeValid = await userManager.VerifyTwoFactorTokenAsync(
-            user,
-            userManager.Options.Tokens.AuthenticatorTokenProvider,
-            sanitizedCode);
-
-        if (!isCodeValid)
+        var roleAssignResult = await userManager.AddToRoleAsync(newUser, DefaultRoleNames.ReadOnlyViewer);
+        if (!roleAssignResult.Succeeded)
         {
-            return Result.Failure(Error.Validation("Auth.InvalidTotpCode", "Provided authenticator verification code is invalid."));
+            return Error.Failure(
+                "Auth.RoleAssignmentFailed",
+                "Account created, but ReadOnlyViewer role assignment failed.");
         }
 
-        await userManager.SetTwoFactorEnabledAsync(user, true);
-        user.MfaEnabled = true;
-        await userManager.UpdateAsync(user);
+        await permissionCacheService.InvalidateUsersAsync([newUser.Id], cancellationToken);
 
-        return Result.Success();
-    }
-
-    public async Task<Result<PasskeyOptionsResponse>> CreatePasskeyRequestOptionsAsync(
-        PasskeyOptionsRequest request,
-        CancellationToken cancellationToken)
-    {
-        ApplicationUser? targetUser = null;
-        if (!string.IsNullOrWhiteSpace(request.Email))
-        {
-            targetUser = await userManager.FindByEmailAsync(request.Email.Trim());
-        }
-
-        var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(targetUser);
-        return Result.Success(new PasskeyOptionsResponse(optionsJson));
-    }
-
-    public async Task<Result<LoginResponse>> VerifyPasskeyAssertionAsync(
-        PasskeyVerifyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var passkeyResult = await signInManager.PasskeySignInAsync(request.CredentialJson);
-        if (passkeyResult.IsLockedOut)
-        {
-            return Error.Forbidden("Auth.AccountLocked", "Account is currently locked out.");
-        }
-
-        if (!passkeyResult.Succeeded)
-        {
-            return Error.Unauthorized("Auth.InvalidPasskey", "Passkey assertion could not be verified.");
-        }
-
-        var principal = httpContextAccessor.HttpContext?.User;
-        var userIdClaim = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userIdClaim, out var authenticatedUserId))
-        {
-            return Error.Unauthorized("Auth.SessionMissing", "Passkey verified, but session user claim was missing.");
-        }
-
-        var user = await userManager.FindByIdAsync(authenticatedUserId.ToString());
-        if (user is null || !user.IsActive)
-        {
-            await signInManager.SignOutAsync();
-            return Error.Forbidden("Auth.UserInactive", "User account is inactive.");
-        }
-
-        user.LastLoginUtc = dateTimeProvider.UtcNow;
-        await userManager.UpdateAsync(user);
-
-        var summary = await BuildUserSummaryAsync(user, cancellationToken);
-        var antiforgeryToken = IssueAntiforgeryToken();
-
-        return Result.Success(new LoginResponse(
-            Succeeded: true,
-            MfaRequired: false,
-            MfaChallengeToken: null,
-            User: summary,
-            AntiforgeryToken: antiforgeryToken));
+        return await CompleteSignInAsync(
+            newUser,
+            rememberMe: false,
+            auditAction: AuditActionCode.UserRegistered,
+            auditReason: $"Self-registered account assigned default {DefaultRoleNames.ReadOnlyViewer} role.",
+            cancellationToken);
     }
 
     public async Task<Result> LogoutAsync(CancellationToken cancellationToken)
@@ -240,7 +155,7 @@ internal sealed class IdentityAuthWorkflowService(
         return Result.Success();
     }
 
-    public async Task<Result<CurrentSessionResponse>> GetCurrentSessionAsync(
+    public async Task<Result<AuthSessionResponse>> GetCurrentSessionAsync(
         Guid userId,
         CancellationToken cancellationToken)
     {
@@ -250,48 +165,80 @@ internal sealed class IdentityAuthWorkflowService(
             return Error.Unauthorized("Auth.SessionInvalid", "Active user session is invalid or disabled.");
         }
 
-        var summary = await BuildUserSummaryAsync(user, cancellationToken);
-        var antiforgeryToken = IssueAntiforgeryToken();
-
-        return Result.Success(new CurrentSessionResponse(summary, antiforgeryToken));
+        return Result.Success(await BuildAuthSessionResponseAsync(user, cancellationToken));
     }
 
-    private async Task<Result<LoginResponse>> CompleteSignInAsync(
+    private async Task<Result<AuthSessionResponse>> CompleteSignInAsync(
         ApplicationUser user,
-        bool rememberDevice,
+        bool rememberMe,
+        AuditActionCode auditAction,
+        string auditReason,
         CancellationToken cancellationToken)
     {
-        await signInManager.SignInAsync(user, isPersistent: rememberDevice);
+        await signInManager.SignInAsync(user, isPersistent: rememberMe);
         user.LastLoginUtc = dateTimeProvider.UtcNow;
         await userManager.UpdateAsync(user);
 
-        var summary = await BuildUserSummaryAsync(user, cancellationToken);
-        var antiforgeryToken = IssueAntiforgeryToken();
+        var sessionResponse = await BuildAuthSessionResponseAsync(user, cancellationToken);
 
-        return Result.Success(new LoginResponse(
-            Succeeded: true,
-            MfaRequired: false,
-            MfaChallengeToken: null,
-            User: summary,
-            AntiforgeryToken: antiforgeryToken));
+        await RecordAuthAuditAsync(
+            actorUserId: user.Id,
+            actorEmail: sessionResponse.Email,
+            actorRoleSnapshot: string.Join(", ", sessionResponse.Roles),
+            action: auditAction,
+            entityId: user.Id,
+            entityDisplayName: sessionResponse.FullName,
+            reason: auditReason,
+            cancellationToken);
+
+        return Result.Success(sessionResponse);
     }
 
-    private async Task<UserSummaryResponse> BuildUserSummaryAsync(
+    private async Task<AuthSessionResponse> BuildAuthSessionResponseAsync(
         ApplicationUser user,
         CancellationToken cancellationToken)
     {
         var roles = await userManager.GetRolesAsync(user);
         var permissions = await permissionCacheService.GetUserPermissionsAsync(user.Id, cancellationToken);
+        var csrfToken = IssueAntiforgeryToken();
 
-        return new UserSummaryResponse(
+        return new AuthSessionResponse(
             user.Id,
-            user.Email ?? string.Empty,
             user.FullName,
-            user.IsActive,
-            user.MfaEnabled,
-            user.LastLoginUtc,
-            roles.ToArray(),
-            permissions);
+            user.Email ?? string.Empty,
+            roles.OrderBy(role => role).ToArray(),
+            permissions,
+            csrfToken);
+    }
+
+    private Task RecordAuthAuditAsync(
+        Guid actorUserId,
+        string actorEmail,
+        string actorRoleSnapshot,
+        AuditActionCode action,
+        Guid entityId,
+        string entityDisplayName,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var httpContext = httpContextAccessor.HttpContext;
+        var clientIp = httpContext?.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+        var correlationId = httpContext?.TraceIdentifier ?? Guid.NewGuid().ToString("D");
+
+        return auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                ActorUserId: actorUserId,
+                ActorEmail: actorEmail,
+                ActorRoleSnapshot: actorRoleSnapshot,
+                ClientIp: clientIp,
+                CorrelationId: correlationId,
+                Category: AuditCategoryCode.SecurityRbac,
+                Action: action,
+                EntityType: "User",
+                EntityId: entityId,
+                EntityDisplayName: entityDisplayName,
+                Reason: reason),
+            cancellationToken);
     }
 
     private string IssueAntiforgeryToken()
@@ -305,6 +252,4 @@ internal sealed class IdentityAuthWorkflowService(
         var tokenSet = antiforgery.GetAndStoreTokens(httpContext);
         return tokenSet.RequestToken ?? string.Empty;
     }
-
-    private sealed record MfaChallengeState(Guid UserId, bool RememberDevice);
 }

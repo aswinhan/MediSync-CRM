@@ -1,14 +1,17 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
   type ChangeEventHandler,
+  type CSSProperties,
   type FocusEventHandler,
   type InputHTMLAttributes,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar,
   ChevronLeft,
@@ -17,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { CustomSelect } from './CustomSelect';
+import { computePortalPosition } from './portalPosition';
 
 const MONTH_OPTIONS = [
   { value: '0', label: 'January' },
@@ -106,6 +110,8 @@ export function CustomDatePicker({
   const helperId = `${controlId}-helper`;
   const errorId = `${controlId}-error`;
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const selectedDate = parseIsoDate(value);
   const todayIso = formatIsoDate(new Date());
@@ -117,6 +123,23 @@ export function CustomDatePicker({
   const [viewMonth, setViewMonth] = useState<number>(
     () => (selectedDate ?? new Date()).getMonth(),
   );
+  const [portalStyle, setPortalStyle] = useState<CSSProperties>({
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    zIndex: 9999,
+  });
+
+  const updateDialogPosition = useCallback(() => {
+    setPortalStyle(
+      computePortalPosition(triggerRef.current, {
+        estimatedHeight: 360,
+        minWidth: 296,
+        matchTriggerWidth: false,
+        align: 'left',
+      }),
+    );
+  }, []);
 
   const isDisabled = Boolean(disabled || isFormulaReadOnly);
   const hasError = Boolean(errorMessage);
@@ -126,14 +149,19 @@ export function CustomDatePicker({
       return;
     }
 
+    updateDialogPosition();
+
     const baseDate = parseIsoDate(value) ?? new Date();
     setViewYear(baseDate.getFullYear());
     setViewMonth(baseDate.getMonth());
 
     function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Element | null;
       if (
-        rootRef.current &&
-        !rootRef.current.contains(event.target as Node)
+        target &&
+        !rootRef.current?.contains(target) &&
+        !dialogRef.current?.contains(target) &&
+        !target.closest?.('[data-medisync-select-portal="true"]')
       ) {
         setIsOpen(false);
         onBlur?.();
@@ -147,13 +175,21 @@ export function CustomDatePicker({
       }
     }
 
+    function handleViewportChange() {
+      updateDialogPosition();
+    }
+
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [isOpen, value, onBlur]);
+  }, [isOpen, value, onBlur, updateDialogPosition]);
 
   const calendarCells = useMemo(() => {
     const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
@@ -222,6 +258,7 @@ export function CustomDatePicker({
 
       <div className="relative flex items-center">
         <button
+          ref={triggerRef}
           type="button"
           id={controlId}
           disabled={isDisabled}
@@ -282,12 +319,17 @@ export function CustomDatePicker({
         </button>
       </div>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Select date"
-          className="absolute left-0 top-full mt-1.5 w-[296px] rounded-[10px] border border-border bg-surface p-3 shadow-[var(--shadow-overlay)] z-50 flex flex-col gap-2.5"
-        >
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-label="Select date"
+            data-medisync-select-portal="true"
+            style={{ ...portalStyle, width: 296 }}
+            className="rounded-[10px] border border-border bg-surface p-3 shadow-[var(--shadow-overlay)] flex flex-col gap-2.5 overflow-visible"
+          >
           {/* Calendar Header with Month / Year Selectors */}
           <div className="flex items-center justify-between gap-1.5">
             <button
@@ -380,8 +422,9 @@ export function CustomDatePicker({
               Clear
             </button>
           </div>
-        </div>
-      )}
+        </div>,
+        document.body,
+        )}
 
       {hasError ? (
         <p id={errorId} role="alert" className="font-body text-body-sm text-error">

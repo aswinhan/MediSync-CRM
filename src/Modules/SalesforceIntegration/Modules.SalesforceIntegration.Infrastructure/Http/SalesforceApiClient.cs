@@ -1,10 +1,10 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
 using Modules.Common.Domain.Primitives;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
+using Modules.SalesforceIntegration.Infrastructure.Services;
 using Modules.SalesforceIntegration.PublicApi.Contracts;
 
 namespace Modules.SalesforceIntegration.Infrastructure.Http;
@@ -17,16 +17,22 @@ public sealed record SalesforceRawHttpResult(
 public sealed class SalesforceApiClient(
     HttpClient httpClient,
     SalesforceTokenService tokenService,
-    IOptionsMonitor<SalesforceOptions> optionsMonitor)
+    SalesforceEnvironmentResolver environmentResolver)
 {
+    public async Task<ResolvedSalesforceEnvironment> GetActiveEnvironmentAsync(CancellationToken cancellationToken) =>
+        await environmentResolver.GetActiveEnvironmentAsync(cancellationToken);
+
     public async Task<Result<SalesforceRawHttpResult>> GetAsync(
         SalesforceEnvironmentCode environment,
         string relativePath,
-        CancellationToken cancellationToken) =>
-        await SendWithTokenRefreshAsync(
-            environment,
-            () => new HttpRequestMessage(HttpMethod.Get, BuildAbsoluteUri(environment, relativePath)),
+        CancellationToken cancellationToken)
+    {
+        var resolvedEnv = await environmentResolver.ResolveEnvironmentAsync(environment, cancellationToken);
+        return await SendWithTokenRefreshAsync(
+            resolvedEnv,
+            () => new HttpRequestMessage(HttpMethod.Get, BuildAbsoluteUri(resolvedEnv, relativePath)),
             cancellationToken);
+    }
 
     public async Task<Result<SalesforceRawHttpResult>> PostJsonAsync<TRequest>(
         SalesforceEnvironmentCode environment,
@@ -34,10 +40,11 @@ public sealed class SalesforceApiClient(
         TRequest payload,
         CancellationToken cancellationToken)
     {
+        var resolvedEnv = await environmentResolver.ResolveEnvironmentAsync(environment, cancellationToken);
         var jsonPayload = JsonSerializer.Serialize(payload);
         return await SendWithTokenRefreshAsync(
-            environment,
-            () => new HttpRequestMessage(HttpMethod.Post, BuildAbsoluteUri(environment, relativePath))
+            resolvedEnv,
+            () => new HttpRequestMessage(HttpMethod.Post, BuildAbsoluteUri(resolvedEnv, relativePath))
             {
                 Content = new StringContent(jsonPayload, Encoding.UTF8, "application/json"),
             },
@@ -50,10 +57,11 @@ public sealed class SalesforceApiClient(
         TRequest payload,
         CancellationToken cancellationToken)
     {
+        var resolvedEnv = await environmentResolver.ResolveEnvironmentAsync(environment, cancellationToken);
         var jsonPayload = JsonSerializer.Serialize(payload);
         return await SendWithTokenRefreshAsync(
-            environment,
-            () => new HttpRequestMessage(HttpMethod.Patch, BuildAbsoluteUri(environment, relativePath))
+            resolvedEnv,
+            () => new HttpRequestMessage(HttpMethod.Patch, BuildAbsoluteUri(resolvedEnv, relativePath))
             {
                 Content = new StringContent(jsonPayload, Encoding.UTF8, "application/json"),
             },
@@ -67,8 +75,9 @@ public sealed class SalesforceApiClient(
         byte[] rawPdfBytes,
         CancellationToken cancellationToken)
     {
+        var resolvedEnv = await environmentResolver.ResolveEnvironmentAsync(environment, cancellationToken);
         return await SendWithTokenRefreshAsync(
-            environment,
+            resolvedEnv,
             () =>
             {
                 var multipartContent = new MultipartFormDataContent();
@@ -80,9 +89,10 @@ public sealed class SalesforceApiClient(
                 binaryContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
                 multipartContent.Add(binaryContent, "VersionData", fileName);
 
+                var apiVersion = string.IsNullOrWhiteSpace(resolvedEnv.ApiVersion) ? "v59.0" : resolvedEnv.ApiVersion.Trim();
                 return new HttpRequestMessage(
                     HttpMethod.Post,
-                    BuildAbsoluteUri(environment, "/services/data/v59.0/sobjects/ContentVersion"))
+                    BuildAbsoluteUri(resolvedEnv, $"/services/data/{apiVersion}/sobjects/ContentVersion"))
                 {
                     Content = multipartContent,
                 };
@@ -90,11 +100,62 @@ public sealed class SalesforceApiClient(
             cancellationToken);
     }
 
+    public async Task<SalesforceConnectionTestResultDto> TestConnectionAsync(
+        ResolvedSalesforceEnvironment resolvedEnv,
+        CancellationToken cancellationToken)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var tokenResult = await tokenService.AcquireDirectTokenAsync(resolvedEnv, cancellationToken);
+            if (tokenResult.IsFailure)
+            {
+                stopwatch.Stop();
+                return new SalesforceConnectionTestResultDto(
+                    false,
+                    stopwatch.ElapsedMilliseconds,
+                    tokenResult.Error.Description);
+            }
+
+            var apiVersion = string.IsNullOrWhiteSpace(resolvedEnv.ApiVersion) ? "v59.0" : resolvedEnv.ApiVersion.Trim();
+            var limitsUri = BuildAbsoluteUri(resolvedEnv, $"/services/data/{apiVersion}/limits");
+            using var request = new HttpRequestMessage(HttpMethod.Get, limitsUri);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenResult.Value);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            stopwatch.Stop();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new SalesforceConnectionTestResultDto(
+                    false,
+                    stopwatch.ElapsedMilliseconds,
+                    $"Salesforce limits check failed ({(int)response.StatusCode}): {body}");
+            }
+
+            return new SalesforceConnectionTestResultDto(
+                true,
+                stopwatch.ElapsedMilliseconds,
+                null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        {
+            stopwatch.Stop();
+            return new SalesforceConnectionTestResultDto(
+                false,
+                stopwatch.ElapsedMilliseconds,
+                ex.Message);
+        }
+    }
+
     private async Task<Result<SalesforceRawHttpResult>> SendWithTokenRefreshAsync(
-        SalesforceEnvironmentCode environment,
+        ResolvedSalesforceEnvironment resolvedEnv,
         Func<HttpRequestMessage> requestFactory,
         CancellationToken cancellationToken)
     {
+        var environment = resolvedEnv.Environment;
         var tokenResult = await tokenService.GetAccessTokenAsync(environment, forceRefresh: false, cancellationToken);
         if (tokenResult.IsFailure)
         {
@@ -148,16 +209,15 @@ public sealed class SalesforceApiClient(
         return await httpClient.SendAsync(requestMessage, cancellationToken);
     }
 
-    private Uri BuildAbsoluteUri(SalesforceEnvironmentCode environment, string relativePath)
+    private static Uri BuildAbsoluteUri(ResolvedSalesforceEnvironment resolvedEnv, string relativePath)
     {
-        var endpointOptions = optionsMonitor.CurrentValue.ResolveEnvironment(environment);
-        if (string.IsNullOrWhiteSpace(endpointOptions.BaseUrl))
+        if (string.IsNullOrWhiteSpace(resolvedEnv.BaseUrl))
         {
             throw new InvalidOperationException(
-                $"Salesforce BaseUrl is not configured for environment '{environment}'.");
+                $"Salesforce BaseUrl is not configured for environment '{resolvedEnv.EnvironmentKey}'.");
         }
 
-        var normalizedBase = endpointOptions.BaseUrl.TrimEnd('/');
+        var normalizedBase = resolvedEnv.BaseUrl.TrimEnd('/');
         var normalizedPath = relativePath.StartsWith('/') ? relativePath : $"/{relativePath}";
         return new Uri($"{normalizedBase}{normalizedPath}", UriKind.Absolute);
     }

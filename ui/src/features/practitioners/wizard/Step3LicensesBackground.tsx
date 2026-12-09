@@ -8,6 +8,7 @@ import {
 import { Check, Plus, Search, Trash2 } from 'lucide-react';
 import {
   ConditionalPanel,
+  ExpandableVerificationUploadCard,
   FormDatePicker,
   FormInput,
   FormSelect,
@@ -612,52 +613,66 @@ export function Step3LicensesBackground() {
           </ConditionalPanel>
 
           {/* Cultural Competency Training */}
-          <div className="md:col-span-2 pt-sm border-t border-border-subtle flex flex-col gap-md">
-            <div className="flex flex-wrap items-center justify-between gap-md">
-              <span className="font-label text-label-lg text-on-surface">
+          <div className="col-span-full pt-4 border-t border-border-subtle grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            <div className="lg:col-span-1 flex flex-col gap-1.5">
+              <span className="font-label text-label-lg text-on-surface leading-snug">
                 Have you been trained in cultural competency?{' '}
                 <span className="text-error">*</span>
               </span>
-              <div className="flex items-center gap-md">
-                <label className="inline-flex items-center gap-xs cursor-pointer">
-                  <input
-                    type="radio"
-                    value={YES_NO_CHOICE.YES}
-                    className="w-4 h-4 border-border text-primary focus:ring-primary"
-                    {...register('culturalCompetencyTrained')}
-                  />
-                  <span className="font-label text-label-lg text-on-surface">
-                    Yes
-                  </span>
-                </label>
-                <label className="inline-flex items-center gap-xs cursor-pointer">
-                  <input
-                    type="radio"
-                    value={YES_NO_CHOICE.NO}
-                    className="w-4 h-4 border-border text-primary focus:ring-primary"
-                    {...register('culturalCompetencyTrained', {
-                      onChange: (event) => {
-                        const value = (event.target as HTMLInputElement).value;
-                        if (value === YES_NO_CHOICE.NO) {
-                          setValue('culturalCompetencyDetails', '', {
-                            shouldDirty: true,
-                          });
-                        }
-                      },
-                    })}
-                  />
-                  <span className="font-label text-label-lg text-on-surface">
-                    No
-                  </span>
-                </label>
+              <div
+                role="radiogroup"
+                aria-label="Have you been trained in cultural competency?"
+                className="inline-grid grid-cols-2 w-full sm:w-[200px] h-[38px] p-1 rounded-[8px] border border-[#CBD5E1] dark:border-[#2A3454] bg-[#EFF2F6] dark:bg-[#1E2640] gap-1"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={culturalCompetencyTrained === YES_NO_CHOICE.YES}
+                  onClick={() =>
+                    setValue('culturalCompetencyTrained', YES_NO_CHOICE.YES, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                  className={[
+                    'rounded-[6px] font-label text-label-md transition-colors duration-150 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+                    culturalCompetencyTrained === YES_NO_CHOICE.YES
+                      ? 'bg-[#4F46E5] text-white shadow-xs'
+                      : 'text-on-surface-muted hover:text-on-surface',
+                  ].join(' ')}
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={culturalCompetencyTrained === YES_NO_CHOICE.NO}
+                  onClick={() => {
+                    setValue('culturalCompetencyTrained', YES_NO_CHOICE.NO, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setValue('culturalCompetencyDetails', '', {
+                      shouldDirty: true,
+                    });
+                  }}
+                  className={[
+                    'rounded-[6px] font-label text-label-md transition-colors duration-150 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+                    culturalCompetencyTrained === YES_NO_CHOICE.NO
+                      ? 'bg-[#4F46E5] text-white shadow-xs'
+                      : 'text-on-surface-muted hover:text-on-surface',
+                  ].join(' ')}
+                >
+                  No
+                </button>
               </div>
             </div>
 
             {culturalCompetencyTrained === YES_NO_CHOICE.YES && (
-              <div className="flex flex-col gap-xs">
+              <div className="lg:col-span-2 flex flex-col gap-1.5">
                 <label
                   htmlFor="cultural-competency-details"
-                  className="font-label text-label-lg text-on-surface"
+                  className="font-label text-label-lg text-on-surface leading-snug"
                 >
                   Cultural Competency Training Details{' '}
                   <span className="text-error">*</span>
@@ -666,7 +681,7 @@ export function Step3LicensesBackground() {
                   id="cultural-competency-details"
                   rows={3}
                   placeholder="Describe completed cultural and linguistic competency CEUs or training..."
-                  className="p-md rounded-md border border-border bg-surface-input text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="p-3 rounded-[8px] border border-border bg-surface-input text-body-md text-on-surface focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
                   {...register('culturalCompetencyDetails')}
                 />
                 {errors.culturalCompetencyDetails?.message && (
@@ -693,56 +708,38 @@ export function Step3LicensesBackground() {
         </header>
 
         {/* Block A: Certificate of Liability */}
-        <div className="flex flex-col gap-md">
-          <label className="flex items-center gap-sm cursor-pointer select-none">
-            <input
-              type="checkbox"
-              className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-              {...register('certificateOfLiabilityChecked')}
+        <Controller
+          control={control}
+          name="coiPdf"
+          render={({ field, fieldState }) => (
+            <ExpandableVerificationUploadCard
+              id="practitioner-coi-checkbox"
+              label="Certificate of Liability *"
+              helperText="General Liability, Professional Liability (Required $1 Million Per Occurrence)"
+              checked={Boolean(certificateOfLiabilityChecked)}
+              onCheckedChange={(checked) =>
+                setValue('certificateOfLiabilityChecked', checked, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              attachedFile={field.value}
+              expirationDate={coiExpirationDate}
+              onFileSelect={(nextFile) => field.onChange(nextFile)}
+              onFileRemove={() => field.onChange(null)}
+              onExpirationDateChange={(nextDate) =>
+                setValue('coiExpirationDate', nextDate, {
+                  shouldDirty: true,
+                })
+              }
+              pdfLabel="Certificate of Liability PDF"
+              requirementTag="Required"
+              errorMessage={
+                fieldState.error?.message ?? errors.coiExpirationDate?.message
+              }
             />
-            <div className="flex flex-col">
-              <span className="font-label text-label-lg text-on-surface">
-                Certificate of Liability <span className="text-error">*</span>
-              </span>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                General Liability, Professional Liability (Required $1 Million
-                Per Occurrence)
-              </span>
-            </div>
-          </label>
-
-          <ConditionalPanel
-            isVisible={Boolean(certificateOfLiabilityChecked)}
-            tone={CONDITIONAL_PANEL_TONE.INFO}
-          >
-            <div className="flex flex-col gap-md">
-              <Controller
-                control={control}
-                name="coiPdf"
-                render={({ field, fieldState }) => (
-                  <PdfDropzone
-                    label="Certificate of Liability PDF"
-                    required
-                    attachedFile={field.value}
-                    expirationDate={coiExpirationDate}
-                    onFileSelect={(nextFile) => field.onChange(nextFile)}
-                    onFileRemove={() => field.onChange(null)}
-                    onExpirationDateChange={(nextDate) =>
-                      setValue('coiExpirationDate', nextDate, {
-                        shouldDirty: true,
-                      })
-                    }
-                    errorMessage={
-                      fieldState.error?.message ??
-                      errors.coiExpirationDate?.message
-                    }
-                    className="bg-surface"
-                  />
-                )}
-              />
-            </div>
-          </ConditionalPanel>
-        </div>
+          )}
+        />
 
         {/* Block B: Current Malpractice Insurance Coverage (Authoritative) */}
         <div className="pt-md border-t border-border-subtle flex flex-col gap-md">

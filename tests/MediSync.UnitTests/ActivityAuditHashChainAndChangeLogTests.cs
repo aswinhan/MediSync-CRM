@@ -206,4 +206,95 @@ public sealed class ActivityAuditHashChainAndChangeLogTests
         massiveSummary.Length.Should().BeLessThanOrEqualTo(JsonDiffEngine.SalesforceChangeLogMaxLength);
         massiveSummary.Should().Contain("truncated to comply with 32,000-char");
     }
+
+    [Fact]
+    public async Task Summary_ActionFilter_Sorting_And_ChangeLogPreview_Should_Work_Correctly()
+    {
+        var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"audit-summary-{Guid.NewGuid():N}")
+            .Options;
+
+        await using var dbContext = new ActivityAuditDbContext(dbOptions);
+        var memoryCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var auditService = new AuditModuleApi(
+            dbContext,
+            memoryCache,
+            new JsonDiffEngine(),
+            new SystemDateTimeProvider());
+
+        var actorId = Guid.NewGuid();
+        var pracId = Guid.NewGuid();
+        var orgId = Guid.NewGuid();
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId, "aswin@medisync.local", "SuperAdmin", "127.0.0.1", "c-1",
+                AuditCategoryCode.ProfileLifecycle, AuditActionCode.Created,
+                "Practitioner", pracId, "Alexis Mitchell", "Created draft"),
+            CancellationToken.None);
+
+        var pushSucceededId = (await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId, "aswin@medisync.local", "SuperAdmin", "127.0.0.1", "c-2",
+                AuditCategoryCode.SalesforceIntegration, AuditActionCode.PushSucceeded,
+                "Practitioner", pracId, "Ebony Reynolds", "Synced to SIT",
+                PreviousSnapshotJson: """{"profileStatus":"Completed"}""",
+                CurrentSnapshotJson: """{"profileStatus":"Published"}"""),
+            CancellationToken.None)).Value;
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId, "aswin@medisync.local", "SuperAdmin", "127.0.0.1", "c-3",
+                AuditCategoryCode.SalesforceIntegration, AuditActionCode.PushFailed,
+                "Organization", orgId, "Detroit Community Recovery Center", "Timeout"),
+            CancellationToken.None);
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorId, "aswin@medisync.local", "SuperAdmin", "127.0.0.1", "c-4",
+                AuditCategoryCode.SecurityRbac, AuditActionCode.UserRoleChanged,
+                "User", actorId, "Samantha Reed", "Promoted to CvoSpecialist"),
+            CancellationToken.None);
+
+        var summaryResult = await auditService.GetSummaryAsync(actorId, hasFullAuditAccess: true, CancellationToken.None);
+        summaryResult.IsSuccess.Should().BeTrue();
+        summaryResult.Value.TotalLoggedEvents30d.Should().Be(4);
+        summaryResult.Value.ProfilesCreatedAndPublished.Should().Be(2);
+        summaryResult.Value.SalesforceDispatchesCount.Should().Be(2);
+        summaryResult.Value.SalesforceSuccessRatePercent.Should().Be(50.0);
+        summaryResult.Value.AdminDeletesAndRbacChangesCount.Should().Be(1);
+
+        var filteredPaged = await auditService.GetPagedAuditEventsAsync(
+            new Modules.ActivityAudit.Features.Abstractions.AuditQueryParameters(
+                Search: null,
+                Category: null,
+                EntityType: null,
+                EntityId: null,
+                FromUtc: null,
+                ToUtc: null,
+                Page: 1,
+                PageSize: 10,
+                Action: AuditActionCode.PushSucceeded,
+                SortBy: "entitydisplayname",
+                SortDir: "asc"),
+            actorId,
+            hasFullAuditAccess: true,
+            CancellationToken.None);
+
+        filteredPaged.IsSuccess.Should().BeTrue();
+        filteredPaged.Value.TotalCount.Should().Be(1);
+        filteredPaged.Value.Items.Single().EntityDisplayName.Should().Be("Ebony Reynolds");
+
+        var detailResult = await auditService.GetAuditEventByIdAsync(
+            pushSucceededId,
+            actorId,
+            hasFullAuditAccess: true,
+            CancellationToken.None);
+
+        detailResult.IsSuccess.Should().BeTrue();
+        detailResult.Value.BeforeAfterDiff.Should().ContainSingle(d => d.FieldPath == "profileStatus");
+        detailResult.Value.CompleteChangeLogPreview.Should().Contain("MDHHS Complete_ChangeLog__c Preview");
+        detailResult.Value.CompleteChangeLogPreview.Should().Contain("Completed");
+        detailResult.Value.CompleteChangeLogPreview.Should().Contain("Published");
+    }
 }

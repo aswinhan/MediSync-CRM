@@ -42,3 +42,23 @@ public interface ISalesforceSyncWorkflowService
         string correlationId,
         CancellationToken cancellationToken);
 }
+
+public interface ISalesforceSettingsWorkflowService
+{
+    Task<Result<SalesforceSettingsResponse>> GetSettingsAsync(
+        CancellationToken cancellationToken);
+
+    Task<Result<SalesforceSettingsResponse>> UpdateSettingsAsync(
+        string environmentKey,
+        UpdateSalesforceEnvironmentSettingsRequest request,
+        SalesforceActorContext actorContext,
+        CancellationToken cancellationToken);
+
+    Task<Result<SalesforceConnectionTestResultDto>> TestConnectionAsync(
+        string environmentKey,
+        CancellationToken cancellationToken);
+
+    Task<Result<SalesforceCatalogSyncResultDto>> SyncCatalogAsync(
+        SalesforceActorContext actorContext,
+        CancellationToken cancellationToken);
+}

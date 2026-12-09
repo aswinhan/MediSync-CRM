@@ -19,27 +19,28 @@ internal sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
     }
 }
 
-internal sealed class MfaVerifyRequestValidator : AbstractValidator<MfaVerifyRequest>
+internal sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
-    public MfaVerifyRequestValidator()
+    public RegisterRequestValidator()
     {
-        RuleFor(request => request.ChallengeToken)
+        RuleFor(request => request.FullName)
             .NotEmpty()
+            .MaximumLength(200);
+
+        RuleFor(request => request.Email)
+            .NotEmpty()
+            .EmailAddress()
             .MaximumLength(256);
 
-        RuleFor(request => request.Code)
+        RuleFor(request => request.Password)
             .NotEmpty()
-            .Matches("^[0-9]{6}$")
-            .WithMessage("MFA verification code must be 6 digits.");
-    }
-}
+            .MinimumLength(12)
+            .MaximumLength(200);
 
-internal sealed class PasskeyVerifyRequestValidator : AbstractValidator<PasskeyVerifyRequest>
-{
-    public PasskeyVerifyRequestValidator()
-    {
-        RuleFor(request => request.CredentialJson)
-            .NotEmpty();
+        RuleFor(request => request.ConfirmPassword)
+            .NotEmpty()
+            .Equal(request => request.Password)
+            .WithMessage("ConfirmPassword must match Password.");
     }
 }
 
@@ -78,5 +79,15 @@ internal sealed class CreateRbacUserRequestValidator : AbstractValidator<CreateR
             .NotEmpty()
             .MinimumLength(12)
             .MaximumLength(200);
+    }
+}
+
+internal sealed class UpdateUserRoleRequestValidator : AbstractValidator<UpdateUserRoleRequest>
+{
+    public UpdateUserRoleRequestValidator()
+    {
+        RuleFor(request => request.RoleName)
+            .NotEmpty()
+            .MaximumLength(100);
     }
 }

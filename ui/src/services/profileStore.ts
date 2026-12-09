@@ -793,17 +793,20 @@ export const profileStoreActions = {
       ownerEntityId: string;
       ownerEntityName: string;
       expirationDate: string;
+      statusLabel?: string;
     },
     actorName: string,
     actorRole: UserRole,
-  ): void {
+  ): { movedOwnerToAmendment: boolean } {
     const newId = `doc-vault-${Date.now()}`;
     const today = new Date().toISOString().slice(0, 10);
     const exp = payload.expirationDate;
 
     let risk: VaultDocumentRecord['expirationRisk'] = EXPIRATION_RISK.NONE;
-    let statusLabel = 'Active';
-    if (exp) {
+    let statusLabel = payload.statusLabel || 'Active';
+    if (statusLabel === 'Expired') {
+      risk = EXPIRATION_RISK.EXPIRED;
+    } else if (exp) {
       const diffDays = Math.ceil(
         (new Date(exp).getTime() - new Date(today).getTime()) / 86_400_000,
       );
@@ -852,6 +855,46 @@ export const profileStoreActions = {
         : doc,
     );
 
+    let movedOwnerToAmendment = false;
+    let nextPractitioners = currentSnapshot.practitioners;
+    let nextOrganizations = currentSnapshot.organizations;
+
+    if (payload.replaceDocumentId) {
+      if (payload.ownerEntityType === ENTITY_TYPE.PRACTITIONER) {
+        nextPractitioners = currentSnapshot.practitioners.map((p) => {
+          if (
+            p.id === payload.ownerEntityId &&
+            p.profileStatus === PROFILE_STATUS.PUBLISHED
+          ) {
+            movedOwnerToAmendment = true;
+            return {
+              ...p,
+              profileStatus: PROFILE_STATUS.AMENDMENT_DRAFT,
+              syncStatus: SYNC_STATUS.NOT_SYNCED,
+              updatedAgoLabel: 'Just now',
+            };
+          }
+          return p;
+        });
+      } else if (payload.ownerEntityType === ENTITY_TYPE.ORGANIZATION) {
+        nextOrganizations = currentSnapshot.organizations.map((o) => {
+          if (
+            o.id === payload.ownerEntityId &&
+            o.profileStatus === PROFILE_STATUS.PUBLISHED
+          ) {
+            movedOwnerToAmendment = true;
+            return {
+              ...o,
+              profileStatus: PROFILE_STATUS.AMENDMENT_DRAFT,
+              syncStatus: SYNC_STATUS.NOT_SYNCED,
+              updatedAgoLabel: 'Just now',
+            };
+          }
+          return o;
+        });
+      }
+    }
+
     const auditEntry = createAuditRecord(
       {
         actorName,
@@ -860,7 +903,7 @@ export const profileStoreActions = {
         entityType: payload.ownerEntityType,
         entityId: payload.ownerEntityId,
         entityLabel: payload.ownerEntityName,
-        summary: `${actorName} ${payload.replaceDocumentId ? 'replaced' : 'uploaded'} ${payload.ucDocumentType} (${payload.fileName})`,
+        summary: `${actorName} ${payload.replaceDocumentId ? 'DocumentReplaced' : 'uploaded'} ${payload.ucDocumentType} (${payload.fileName})${movedOwnerToAmendment ? ' — Profile moved to Amendment Draft' : ''}`,
         dotTone: 'primary',
       },
       'Document Vault',
@@ -868,7 +911,43 @@ export const profileStoreActions = {
 
     commitSnapshot({
       ...currentSnapshot,
+      practitioners: nextPractitioners,
+      organizations: nextOrganizations,
       documents: [newDoc, ...nextDocs],
+      auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
+    });
+
+    return { movedOwnerToAmendment };
+  },
+
+  archiveVaultDocument(
+    docId: string,
+    reason: string,
+    actorName: string,
+    actorRole: UserRole,
+  ): void {
+    const target = currentSnapshot.documents.find((doc) => doc.id === docId);
+    if (!target) {
+      return;
+    }
+
+    const auditEntry = createAuditRecord(
+      {
+        actorName,
+        actorRole,
+        actionType: AUDIT_ACTION_TYPE.DELETE,
+        entityType: target.ownerEntityType,
+        entityId: target.ownerEntityId,
+        entityLabel: target.ownerEntityName,
+        summary: `${actorName} archived document ${target.fileName} (${target.ucDocumentType}). Reason: ${reason}`,
+        dotTone: 'error',
+      },
+      'Document Vault Archive',
+    );
+
+    commitSnapshot({
+      ...currentSnapshot,
+      documents: currentSnapshot.documents.filter((doc) => doc.id !== docId),
       auditEvents: [auditEntry, ...currentSnapshot.auditEvents],
     });
   },

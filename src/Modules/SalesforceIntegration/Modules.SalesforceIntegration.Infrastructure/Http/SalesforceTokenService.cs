@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Modules.Common.Application.Abstractions.Time;
 using Modules.Common.Domain.Primitives;
 using Modules.SalesforceIntegration.Infrastructure.Configuration;
+using Modules.SalesforceIntegration.Infrastructure.Services;
 using Modules.SalesforceIntegration.PublicApi.Contracts;
 
 namespace Modules.SalesforceIntegration.Infrastructure.Http;
@@ -13,6 +14,7 @@ public sealed class SalesforceTokenService(
     HttpClient httpClient,
     IDistributedCache distributedCache,
     IOptionsMonitor<SalesforceOptions> optionsMonitor,
+    SalesforceEnvironmentResolver environmentResolver,
     IDateTimeProvider dateTimeProvider)
 {
     private const int DefaultTokenLifetimeSeconds = 3600;
@@ -49,23 +51,77 @@ public sealed class SalesforceTokenService(
             await distributedCache.RemoveAsync(cacheKey, cancellationToken);
         }
 
-        var endpointOptions = options.ResolveEnvironment(environment);
-        if (!endpointOptions.IsConfigured)
+        var resolvedEnv = await environmentResolver.ResolveEnvironmentAsync(environment, cancellationToken);
+        if (!resolvedEnv.IsConfigured)
         {
             return Error.Validation(
                 "Salesforce.EnvironmentNotConfigured",
-                $"Salesforce environment '{environment}' is missing BaseUrl, TokenUrl, ClientId, or ClientSecret in user-secrets/IConfiguration.");
+                $"Salesforce environment '{environment}' is missing BaseUrl, TokenUrl, ClientId, or ClientSecret.");
         }
 
+        var tokenResult = await RequestClientCredentialsTokenAsync(resolvedEnv, cancellationToken);
+        if (tokenResult.IsFailure)
+        {
+            return tokenResult.Error;
+        }
+
+        var parsed = tokenResult.Value;
+        var expiresInSeconds = parsed.ExpiresInSeconds > 0
+            ? parsed.ExpiresInSeconds
+            : DefaultTokenLifetimeSeconds;
+
+        var utcNow = dateTimeProvider.UtcNow;
+        var expiresAtUtc = utcNow.AddSeconds(expiresInSeconds);
+        var effectiveCacheSeconds = Math.Max(
+            MinimumCacheDurationSeconds,
+            expiresInSeconds - Math.Max(30, options.TokenRefreshBufferSeconds));
+
+        var serializedToken = JsonSerializer.Serialize(new CachedSalesforceToken(
+            parsed.AccessToken!,
+            expiresAtUtc));
+
+        await distributedCache.SetStringAsync(
+            cacheKey,
+            serializedToken,
+            new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(effectiveCacheSeconds),
+            },
+            cancellationToken);
+
+        return Result.Success(parsed.AccessToken!);
+    }
+
+    public async Task<Result<string>> AcquireDirectTokenAsync(
+        ResolvedSalesforceEnvironment resolvedEnv,
+        CancellationToken cancellationToken)
+    {
+        if (!resolvedEnv.IsConfigured)
+        {
+            return Error.Validation(
+                "Salesforce.EnvironmentNotConfigured",
+                $"Salesforce environment '{resolvedEnv.EnvironmentKey}' is missing BaseUrl, TokenUrl, ClientId, or ClientSecret.");
+        }
+
+        var tokenResult = await RequestClientCredentialsTokenAsync(resolvedEnv, cancellationToken);
+        return tokenResult.IsFailure
+            ? tokenResult.Error
+            : Result.Success(tokenResult.Value.AccessToken!);
+    }
+
+    private async Task<Result<SalesforceOAuthTokenResponse>> RequestClientCredentialsTokenAsync(
+        ResolvedSalesforceEnvironment resolvedEnv,
+        CancellationToken cancellationToken)
+    {
         using var formPayload = new FormUrlEncodedContent(
         [
             new KeyValuePair<string, string>("grant_type", "client_credentials"),
-            new KeyValuePair<string, string>("client_id", endpointOptions.ClientId),
-            new KeyValuePair<string, string>("client_secret", endpointOptions.ClientSecret),
+            new KeyValuePair<string, string>("client_id", resolvedEnv.ClientId),
+            new KeyValuePair<string, string>("client_secret", resolvedEnv.ClientSecret),
         ]);
 
         using var tokenResponse = await httpClient.PostAsync(
-            endpointOptions.TokenUrl,
+            resolvedEnv.TokenUrl,
             formPayload,
             cancellationToken);
 
@@ -85,30 +141,7 @@ public sealed class SalesforceTokenService(
                 "Salesforce OAuth token endpoint did not return an access_token.");
         }
 
-        var expiresInSeconds = parsed.ExpiresInSeconds > 0
-            ? parsed.ExpiresInSeconds
-            : DefaultTokenLifetimeSeconds;
-
-        var utcNow = dateTimeProvider.UtcNow;
-        var expiresAtUtc = utcNow.AddSeconds(expiresInSeconds);
-        var effectiveCacheSeconds = Math.Max(
-            MinimumCacheDurationSeconds,
-            expiresInSeconds - Math.Max(30, options.TokenRefreshBufferSeconds));
-
-        var serializedToken = JsonSerializer.Serialize(new CachedSalesforceToken(
-            parsed.AccessToken,
-            expiresAtUtc));
-
-        await distributedCache.SetStringAsync(
-            cacheKey,
-            serializedToken,
-            new DistributedCacheEntryOptions
-            {
-                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(effectiveCacheSeconds),
-            },
-            cancellationToken);
-
-        return Result.Success(parsed.AccessToken);
+        return Result.Success(parsed);
     }
 
     public Task InvalidateTokenAsync(

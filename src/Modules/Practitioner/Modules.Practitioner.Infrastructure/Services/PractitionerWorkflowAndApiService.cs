@@ -67,13 +67,33 @@ public sealed class PractitionerWorkflowAndApiService(
             queryable = queryable.Where(profile => profile.SyncStatus == syncStatus);
         }
 
-        if (query.ExpiryWindowDays.HasValue)
+        if (!string.IsNullOrWhiteSpace(query.ExpiryWindowDays) &&
+            !string.Equals(query.ExpiryWindowDays.Trim(), "all", StringComparison.OrdinalIgnoreCase))
         {
             var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
-            var threshold = today.AddDays(Math.Clamp(query.ExpiryWindowDays.Value, 1, 365));
-            queryable = queryable.Where(profile =>
-                profile.NearestDocumentExpiryUtc != null &&
-                profile.NearestDocumentExpiryUtc <= threshold);
+            var trimmedWindow = query.ExpiryWindowDays.Trim();
+            if (string.Equals(trimmedWindow, "expired", StringComparison.OrdinalIgnoreCase))
+            {
+                queryable = queryable.Where(profile =>
+                    profile.NearestDocumentExpiryUtc != null &&
+                    profile.NearestDocumentExpiryUtc < today);
+            }
+            else if (int.TryParse(trimmedWindow, out var parsedDays))
+            {
+                if (parsedDays <= 0)
+                {
+                    queryable = queryable.Where(profile =>
+                        profile.NearestDocumentExpiryUtc != null &&
+                        profile.NearestDocumentExpiryUtc < today);
+                }
+                else
+                {
+                    var threshold = today.AddDays(Math.Clamp(parsedDays, 1, 365));
+                    queryable = queryable.Where(profile =>
+                        profile.NearestDocumentExpiryUtc != null &&
+                        profile.NearestDocumentExpiryUtc <= threshold);
+                }
+            }
         }
 
         var candidateEntities = await queryable.ToListAsync(cancellationToken);
@@ -90,6 +110,8 @@ public sealed class PractitionerWorkflowAndApiService(
 
             filtered = filtered.Where(profile =>
                 profile.DisplayName.Contains(rawSearch, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(profile.ProfileDocument.PractitionerIdentity.PrimaryEmail) &&
+                    profile.ProfileDocument.PractitionerIdentity.PrimaryEmail.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrWhiteSpace(profile.NpiNumber) &&
                     profile.NpiNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrWhiteSpace(profile.SalesforceProfileId) &&
@@ -101,23 +123,33 @@ public sealed class PractitionerWorkflowAndApiService(
                     license.LicenseNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)));
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Specialty))
-        {
-            var specialtyFilter = query.Specialty.Trim();
-            filtered = filtered.Where(profile =>
-                profile.ProfileDocument.ProfessionalBackground.Specialties.Any(specialty =>
-                    string.Equals(specialty, specialtyFilter, StringComparison.OrdinalIgnoreCase)));
-        }
-
         var isDescending = string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
         filtered = (query.SortBy?.ToLowerInvariant()) switch
         {
             "displayname" => isDescending
                 ? filtered.OrderByDescending(profile => profile.DisplayName)
                 : filtered.OrderBy(profile => profile.DisplayName),
+            "email" => isDescending
+                ? filtered.OrderByDescending(profile => profile.ProfileDocument.PractitionerIdentity.PrimaryEmail ?? string.Empty)
+                : filtered.OrderBy(profile => profile.ProfileDocument.PractitionerIdentity.PrimaryEmail ?? string.Empty),
+            "npinumber" => isDescending
+                ? filtered.OrderByDescending(profile => profile.NpiNumber ?? string.Empty)
+                : filtered.OrderBy(profile => profile.NpiNumber ?? string.Empty),
             "completionpercentage" => isDescending
                 ? filtered.OrderByDescending(profile => profile.CompletionPercentage)
                 : filtered.OrderBy(profile => profile.CompletionPercentage),
+            "profilestatus" => isDescending
+                ? filtered.OrderByDescending(profile => profile.ProfileStatus.ToString())
+                : filtered.OrderBy(profile => profile.ProfileStatus.ToString()),
+            "psvstatus" => isDescending
+                ? filtered.OrderByDescending(profile => profile.PsvStatus.ToString())
+                : filtered.OrderBy(profile => profile.PsvStatus.ToString()),
+            "syncstatus" => isDescending
+                ? filtered.OrderByDescending(profile => profile.SyncStatus.ToString())
+                : filtered.OrderBy(profile => profile.SyncStatus.ToString()),
+            "lastsyncedatutc" => isDescending
+                ? filtered.OrderByDescending(profile => profile.LastSyncedAtUtc)
+                : filtered.OrderBy(profile => profile.LastSyncedAtUtc),
             "nearestdocumentexpiryutc" => isDescending
                 ? filtered.OrderByDescending(profile => profile.NearestDocumentExpiryUtc)
                 : filtered.OrderBy(profile => profile.NearestDocumentExpiryUtc),
@@ -568,10 +600,46 @@ public sealed class PractitionerWorkflowAndApiService(
         entity.ApplySyncOutcome(
             (PractitionerSyncStatus)request.SyncStatus,
             request.SalesforceProfileId,
-            snapshot);
+            snapshot,
+            dateTimeProvider.UtcNow);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    public async Task<Result<IReadOnlyList<PractitionerSyncQueueCandidateDto>>> GetSyncQueueCandidatesAsync(
+        CancellationToken cancellationToken)
+    {
+        var candidates = await dbContext.PractitionerProfiles
+            .AsNoTracking()
+            .Where(profile =>
+                profile.ProfileStatus == PractitionerProfileStatus.Completed ||
+                profile.ProfileStatus == PractitionerProfileStatus.AmendmentDraft ||
+                profile.ProfileStatus == PractitionerProfileStatus.Syncing ||
+                profile.SyncStatus == PractitionerSyncStatus.Queued ||
+                profile.SyncStatus == PractitionerSyncStatus.SyncFailed)
+            .OrderByDescending(profile => profile.UpdatedAtUtc ?? profile.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        IReadOnlyList<PractitionerSyncQueueCandidateDto> result = candidates
+            .Select(profile => new PractitionerSyncQueueCandidateDto(
+                profile.Id,
+                profile.SalesforceProfileId,
+                profile.DisplayName,
+                (PractitionerProfileStatusCode)profile.ProfileStatus,
+                (PractitionerPsvStatusCode)profile.PsvStatus,
+                (PractitionerSyncStatusCode)profile.SyncStatus,
+                profile.CompletionPercentage,
+                profile.ProfileStatus == PractitionerProfileStatus.AmendmentDraft || profile.LastPublishedSnapshot is not null,
+                profile.ProfileDocument.EducationRecords.Count +
+                    profile.ProfileDocument.PostGraduateMedicalTrainingRecords.Count +
+                    profile.ProfileDocument.HospitalAffiliations.Count +
+                    profile.ProfileDocument.LicensesAndCertifications.Count,
+                profile.UpdatedAtUtc,
+                profile.CreatedAtUtc))
+            .ToArray();
+
+        return Result.Success(result);
     }
 
     public async Task<Result<PractitionerDetailDto>> ApplySalesforcePullAsync(
@@ -610,6 +678,72 @@ public sealed class PractitionerWorkflowAndApiService(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success(existingEntity.ToDetailDto());
+    }
+
+    public async Task<Result<IReadOnlyDictionary<Guid, string>>> GetDisplayNamesByIdsAsync(
+        IEnumerable<Guid> practitionerIds,
+        CancellationToken cancellationToken)
+    {
+        var distinctIds = practitionerIds.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+        {
+            return Result.Success<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+        }
+
+        var namesById = await dbContext.PractitionerProfiles
+            .AsNoTracking()
+            .Where(profile => distinctIds.Contains(profile.Id))
+            .Select(profile => new { profile.Id, profile.DisplayName })
+            .ToDictionaryAsync(item => item.Id, item => item.DisplayName, cancellationToken);
+
+        return Result.Success<IReadOnlyDictionary<Guid, string>>(namesById);
+    }
+
+    public async Task<Result> SyncReplacedDocumentAsync(
+        Guid practitionerId,
+        Guid priorDocumentId,
+        Guid newDocumentId,
+        string newFileName,
+        DateOnly? newExpirationDate,
+        string newStatus,
+        DateOnly? nearestExpirationDate,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Success();
+        }
+
+        PractitionerProfileDocument? frozenSnapshot = null;
+        if (entity.ProfileStatus == PractitionerProfileStatus.Published &&
+            entity.LastPublishedSnapshot is null)
+        {
+            frozenSnapshot = JsonSerializer.Deserialize<PractitionerProfileDocument>(
+                JsonSerializer.Serialize(entity.ProfileDocument));
+        }
+
+        var workingDocumentCopy = JsonSerializer.Deserialize<PractitionerProfileDocument>(
+            JsonSerializer.Serialize(entity.ProfileDocument)) ?? entity.ProfileDocument;
+
+        if (entity.ProfileStatus == PractitionerProfileStatus.Published)
+        {
+            entity.BeginAmendment(frozenSnapshot ?? workingDocumentCopy);
+        }
+
+        entity.ApplyReplacedDocumentReference(
+            priorDocumentId,
+            newDocumentId,
+            newFileName,
+            newExpirationDate,
+            newStatus,
+            nearestExpirationDate,
+            frozenSnapshot);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 
     private static bool HasConcurrencyConflict(byte[] entityRowVersion, string? ifMatchHeader)

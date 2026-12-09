@@ -15,3 +15,29 @@ public interface ISubmissionsReadService
         int pageSize,
         CancellationToken cancellationToken);
 }
+
+public sealed record SyncQueueActorContext(
+    Guid ActorUserId,
+    string ActorEmail,
+    string ActorRoleSnapshot,
+    string ClientIp,
+    string CorrelationId);
+
+public interface ISyncQueueWorkflowService
+{
+    Task<Result<SyncQueueSummaryDto>> GetSummaryAsync(
+        CancellationToken cancellationToken);
+
+    Task<Result<PagedResult<SyncQueueItemDto>>> QuerySyncQueueAsync(
+        string? tab,
+        string? search,
+        string? entityType,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+
+    Task<Result<BatchSyncResponseDto>> BatchPushAsync(
+        BatchSyncRequest request,
+        SyncQueueActorContext actorContext,
+        CancellationToken cancellationToken);
+}

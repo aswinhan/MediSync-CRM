@@ -1,16 +1,14 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import {
-  FileText,
   Info,
   Lock,
   LockKeyhole,
-  RefreshCw,
-  Upload,
   X,
 } from 'lucide-react';
 import {
   ConditionalPanel,
+  ExpandableVerificationUploadCard,
   FormDatePicker,
   FormInput,
   FormSelect,
@@ -59,96 +57,6 @@ type PsvSlotFieldPath =
   | 'miPsorCheck'
   | 'nationalPsorCheck';
 
-interface InlinePsvPdfButtonProps {
-  label: string;
-  attachedFile: AttachedPdfFile | null;
-  onSelect: (nextFile: AttachedPdfFile) => void;
-  onRemove?: () => void;
-}
-
-function InlinePsvPdfControl({
-  label,
-  attachedFile,
-  onSelect,
-  onRemove,
-}: InlinePsvPdfButtonProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadError, setUploadError] = useState<string>('');
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const selectedFile = event.target.files?.[0];
-    event.target.value = '';
-    if (!selectedFile) {
-      return;
-    }
-    if (!selectedFile.name.toLowerCase().endsWith('.pdf')) {
-      setUploadError('Only .pdf files are accepted.');
-      return;
-    }
-    setUploadError('');
-    onSelect({
-      fileName: selectedFile.name,
-      fileSizeBytes: selectedFile.size,
-      previewUrl: URL.createObjectURL(selectedFile),
-    });
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf,application/pdf"
-        onChange={handleFileChange}
-        className="hidden"
-        aria-label={`Upload PDF for ${label}`}
-      />
-
-      {attachedFile ? (
-        <div className="flex flex-wrap items-center gap-xs">
-          <span className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-sm">
-            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="max-w-[200px] truncate">
-              {attachedFile.fileName}
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="h-[28px] px-sm rounded-sm border border-border bg-surface hover:bg-surface-subtle font-label text-label-sm text-on-surface inline-flex items-center gap-1"
-          >
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            <span>Replace</span>
-          </button>
-          {onRemove && (
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`Remove ${label} PDF`}
-              className="w-[28px] h-[28px] rounded-sm text-on-surface-muted hover:text-error hover:bg-error-subtle flex items-center justify-center"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="h-[32px] px-sm rounded-md border border-border bg-surface hover:border-primary hover:bg-surface-subtle text-on-surface font-label text-label-md inline-flex items-center gap-xs transition-colors"
-        >
-          <Upload className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>Upload PDF</span>
-        </button>
-      )}
-
-      {uploadError && (
-        <span className="font-body text-body-sm text-error">{uploadError}</span>
-      )}
-    </div>
-  );
-}
-
 export function Step5PractitionerPsv() {
   const {
     register,
@@ -180,6 +88,14 @@ export function Step5PractitionerPsv() {
 
   const ichatSlot = useWatch({ control, name: 'ichatBackgroundCheck' });
   const workforceSlot = useWatch({ control, name: 'workforceBackgroundCheck' });
+  const medicareBaseEnrollment = useWatch({
+    control,
+    name: 'medicareBaseEnrollment',
+  });
+  const medicareBaseEnrollmentPdf = useWatch({
+    control,
+    name: 'medicareBaseEnrollmentPdf',
+  });
   const medicareOptOutSlot = useWatch({ control, name: 'medicareOptOut' });
 
   const laraSlot = useWatch({ control, name: 'laraLicenseVerified' });
@@ -512,129 +428,105 @@ export function Step5PractitionerPsv() {
           />
         </header>
 
-        <div className="flex flex-col gap-md">
+        <div className="flex flex-col gap-3">
           {/* Ichat Background Check */}
-          <div className="rounded-md border border-border-subtle bg-neutral p-md flex flex-col gap-sm">
-            <div className="flex flex-wrap items-center justify-between gap-sm">
-              <label className="flex items-center gap-sm cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={ichatSlot.checked}
-                  onChange={(event) =>
-                    updateSlotChecked(
-                      'ichatBackgroundCheck',
-                      event.target.checked,
-                    )
-                  }
-                  className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                />
-                <span className="font-label text-label-lg text-on-surface">
-                  Ichat Background Check
-                </span>
-              </label>
-
-              {ichatSlot.checked && (
-                <InlinePsvPdfControl
-                  label="Ichat Background Check"
-                  attachedFile={ichatSlot.pdfDocument}
-                  onSelect={(nextFile) =>
-                    updateSlotPdf('ichatBackgroundCheck', nextFile)
-                  }
-                  onRemove={() => updateSlotPdf('ichatBackgroundCheck', null)}
-                />
-              )}
-            </div>
-          </div>
+          <ExpandableVerificationUploadCard
+            id="psv-ichat-background-check"
+            label="Ichat Background Check"
+            helperText="Michigan State Police Internet Criminal History Access Tool clearance report."
+            checked={ichatSlot.checked}
+            onCheckedChange={(checked) =>
+              updateSlotChecked('ichatBackgroundCheck', checked)
+            }
+            attachedFile={ichatSlot.pdfDocument}
+            onFileSelect={(nextFile) =>
+              updateSlotPdf('ichatBackgroundCheck', nextFile)
+            }
+            onFileRemove={() => updateSlotPdf('ichatBackgroundCheck', null)}
+            pdfLabel="Ichat Background Check PDF"
+            customBadgeLabel="1-of-2 Required"
+            errorMessage={errors.ichatBackgroundCheck?.pdfDocument?.message}
+          />
 
           {/* Workforce Background Check */}
-          <div className="rounded-md border border-border-subtle bg-neutral p-md flex flex-col gap-sm">
-            <div className="flex flex-wrap items-center justify-between gap-sm">
-              <label className="flex items-center gap-sm cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={workforceSlot.checked}
-                  onChange={(event) =>
-                    updateSlotChecked(
-                      'workforceBackgroundCheck',
-                      event.target.checked,
-                    )
-                  }
-                  className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                />
-                <span className="font-label text-label-lg text-on-surface">
-                  Workforce Background Check
-                </span>
-              </label>
-
-              {workforceSlot.checked && (
-                <InlinePsvPdfControl
-                  label="Workforce Background Check"
-                  attachedFile={workforceSlot.pdfDocument}
-                  onSelect={(nextFile) =>
-                    updateSlotPdf('workforceBackgroundCheck', nextFile)
-                  }
-                  onRemove={() =>
-                    updateSlotPdf('workforceBackgroundCheck', null)
-                  }
-                />
-              )}
-            </div>
-          </div>
-
-          {errors.workforceBackgroundCheck?.checked?.message && (
-            <p role="alert" className="font-body text-body-sm text-error">
-              {errors.workforceBackgroundCheck.checked.message}
-            </p>
-          )}
+          <ExpandableVerificationUploadCard
+            id="psv-workforce-background-check"
+            label="Workforce Background Check"
+            helperText="MDHHS Michigan Workforce Background Check registry clearance report."
+            checked={workforceSlot.checked}
+            onCheckedChange={(checked) =>
+              updateSlotChecked('workforceBackgroundCheck', checked)
+            }
+            attachedFile={workforceSlot.pdfDocument}
+            onFileSelect={(nextFile) =>
+              updateSlotPdf('workforceBackgroundCheck', nextFile)
+            }
+            onFileRemove={() =>
+              updateSlotPdf('workforceBackgroundCheck', null)
+            }
+            pdfLabel="Workforce Background Check PDF"
+            customBadgeLabel="1-of-2 Required"
+            errorMessage={
+              errors.workforceBackgroundCheck?.pdfDocument?.message ??
+              errors.workforceBackgroundCheck?.checked?.message
+            }
+          />
 
           {/* Optional Medicare Check Row */}
-          <div className="pt-sm border-t border-border-subtle flex flex-col gap-sm">
-            <span className="font-label text-label-md text-on-surface-muted">
-              OPTIONAL MEDICARE VERIFICATION
+          <div className="pt-3 border-t border-border-subtle flex flex-col gap-2.5">
+            <span className="font-label text-label-md text-on-surface-muted uppercase tracking-wide">
+              Optional Medicare Verification
             </span>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
-              <label className="flex items-center gap-sm p-sm rounded-md border border-border-subtle bg-surface cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                  {...register('medicareBaseEnrollment')}
-                />
-                <span className="font-label text-label-lg text-on-surface">
-                  Medicare Base Enrollment
-                </span>
-              </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+              <ExpandableVerificationUploadCard
+                id="psv-medicare-base-enrollment"
+                label="Medicare Base Enrollment"
+                helperText="Optional PECOS / Medicare base enrollment verification."
+                checked={Boolean(medicareBaseEnrollment)}
+                onCheckedChange={(checked) => {
+                  setValue('medicareBaseEnrollment', checked, {
+                    shouldDirty: true,
+                  });
+                  if (!checked) {
+                    setValue('medicareBaseEnrollmentPdf', null, {
+                      shouldDirty: true,
+                    });
+                  }
+                }}
+                attachedFile={medicareBaseEnrollmentPdf ?? null}
+                onFileSelect={(nextFile) => {
+                  setValue('medicareBaseEnrollment', true, {
+                    shouldDirty: true,
+                  });
+                  setValue('medicareBaseEnrollmentPdf', nextFile, {
+                    shouldDirty: true,
+                  });
+                }}
+                onFileRemove={() =>
+                  setValue('medicareBaseEnrollmentPdf', null, {
+                    shouldDirty: true,
+                  })
+                }
+                pdfLabel="Medicare Base Enrollment PDF"
+                requirementTag="Optional"
+              />
 
-              <div className="flex flex-col gap-xs p-sm rounded-md border border-border-subtle bg-surface">
-                <div className="flex flex-wrap items-center justify-between gap-sm">
-                  <label className="flex items-center gap-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={medicareOptOutSlot.checked}
-                      onChange={(event) =>
-                        updateSlotChecked(
-                          'medicareOptOut',
-                          event.target.checked,
-                        )
-                      }
-                      className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                    />
-                    <span className="font-label text-label-lg text-on-surface">
-                      Medicare Opt Out
-                    </span>
-                  </label>
-
-                  {medicareOptOutSlot.checked && (
-                    <InlinePsvPdfControl
-                      label="Medicare Opt Out"
-                      attachedFile={medicareOptOutSlot.pdfDocument}
-                      onSelect={(nextFile) =>
-                        updateSlotPdf('medicareOptOut', nextFile)
-                      }
-                      onRemove={() => updateSlotPdf('medicareOptOut', null)}
-                    />
-                  )}
-                </div>
-              </div>
+              <ExpandableVerificationUploadCard
+                id="psv-medicare-opt-out"
+                label="Medicare Opt Out"
+                helperText="Upload Medicare opt-out affidavit or CMS lookup confirmation if applicable."
+                checked={medicareOptOutSlot.checked}
+                onCheckedChange={(checked) =>
+                  updateSlotChecked('medicareOptOut', checked)
+                }
+                attachedFile={medicareOptOutSlot.pdfDocument}
+                onFileSelect={(nextFile) =>
+                  updateSlotPdf('medicareOptOut', nextFile)
+                }
+                onFileRemove={() => updateSlotPdf('medicareOptOut', null)}
+                pdfLabel="Medicare Opt Out PDF"
+                requirementTag="Optional"
+              />
             </div>
           </div>
         </div>
@@ -666,67 +558,40 @@ export function Step5PractitionerPsv() {
           />
         </header>
 
-        <div className="flex flex-col gap-sm">
+        <div className="flex flex-col gap-3">
           {/* Pathway 1: LARA License Uploaded (Reveals LARA License Type + PDF) */}
-          <div className="rounded-md border border-border-subtle bg-neutral p-md flex flex-col gap-md">
-            <label className="flex items-center gap-sm cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={laraSlot.checked}
-                onChange={(event) =>
-                  updateSlotChecked('laraLicenseVerified', event.target.checked)
-                }
-                className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-              />
-              <span className="font-label text-label-lg text-on-surface">
-                LARA License Verified / Uploaded
-              </span>
-            </label>
-
-            <ConditionalPanel
-              isVisible={laraSlot.checked}
-              tone={CONDITIONAL_PANEL_TONE.INFO}
-              className="bg-surface border-l-tertiary"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-md items-end">
-                <FormSelect
-                  label="LARA License Type"
-                  required
-                  options={LARA_LICENSE_TYPE_OPTIONS}
-                  placeholder="Select LARA License..."
-                  errorMessage={errors.psvLaraLicenseType?.message}
-                  {...register('psvLaraLicenseType')}
-                />
-
-                <div className="flex flex-col gap-xs">
-                  <span className="font-label text-label-lg text-on-surface">
-                    LARA License PDF <span className="text-error">*</span>
-                  </span>
-                  <div className="min-h-[40px] rounded-md border border-dashed border-border bg-neutral px-sm py-xs flex items-center justify-between gap-sm">
-                    <span className="font-body text-body-sm text-on-surface-muted">
-                      Primary Source LARA PDF
-                    </span>
-                    <InlinePsvPdfControl
-                      label="LARA License"
-                      attachedFile={laraSlot.pdfDocument}
-                      onSelect={(nextFile) =>
-                        updateSlotPdf('laraLicenseVerified', nextFile)
-                      }
-                      onRemove={() => updateSlotPdf('laraLicenseVerified', null)}
-                    />
-                  </div>
-                  {errors.laraLicenseVerified?.pdfDocument?.message && (
-                    <p role="alert" className="font-body text-body-sm text-error">
-                      {errors.laraLicenseVerified.pdfDocument.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </ConditionalPanel>
-          </div>
+          <ExpandableVerificationUploadCard
+            id="psv-lara-license-verified"
+            label="LARA License Verified / Uploaded"
+            helperText="Primary source Michigan LARA licensure lookup confirmation."
+            checked={laraSlot.checked}
+            onCheckedChange={(checked) =>
+              updateSlotChecked('laraLicenseVerified', checked)
+            }
+            attachedFile={laraSlot.pdfDocument}
+            onFileSelect={(nextFile) =>
+              updateSlotPdf('laraLicenseVerified', nextFile)
+            }
+            onFileRemove={() => updateSlotPdf('laraLicenseVerified', null)}
+            pdfLabel="LARA License PDF *"
+            customBadgeLabel="1-of-6 Required"
+            errorMessage={
+              errors.laraLicenseVerified?.pdfDocument?.message ??
+              errors.laraLicenseVerified?.checked?.message
+            }
+          >
+            <FormSelect
+              label="LARA License Type"
+              required
+              options={LARA_LICENSE_TYPE_OPTIONS}
+              placeholder="Select LARA License..."
+              errorMessage={errors.psvLaraLicenseType?.message}
+              {...register('psvLaraLicenseType')}
+            />
+          </ExpandableVerificationUploadCard>
 
           {/* Pathways 2-6 */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-sm">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
             {(
               [
                 {
@@ -758,89 +623,46 @@ export function Step5PractitionerPsv() {
                 },
               ] as const
             ).map((pathwayItem) => (
-              <div
+              <ExpandableVerificationUploadCard
                 key={pathwayItem.fieldPath}
-                className="rounded-md border border-border-subtle bg-neutral p-sm flex flex-col gap-xs"
-              >
-                <div className="flex items-start justify-between gap-sm">
-                  <label className="flex items-start gap-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={pathwayItem.slot.checked}
-                      onChange={(event) =>
-                        updateSlotChecked(
-                          pathwayItem.fieldPath,
-                          event.target.checked,
-                        )
-                      }
-                      className="w-4 h-4 mt-1 rounded-sm border-border text-primary focus:ring-primary"
-                    />
-                    <div className="flex flex-col">
-                      <span className="font-label text-label-lg text-on-surface">
-                        {pathwayItem.label}
-                      </span>
-                      {'helper' in pathwayItem && pathwayItem.helper && (
-                        <span className="font-body text-body-sm text-on-surface-muted">
-                          {pathwayItem.helper}
-                        </span>
-                      )}
-                    </div>
-                  </label>
-                </div>
-
-                {pathwayItem.slot.checked && (
-                  <div className="pt-xs border-t border-border-subtle flex items-center justify-between gap-sm">
-                    <span className="font-body text-body-sm text-on-surface-muted">
-                      Verification PDF
-                    </span>
-                    <InlinePsvPdfControl
-                      label={pathwayItem.label}
-                      attachedFile={pathwayItem.slot.pdfDocument}
-                      onSelect={(nextFile) =>
-                        updateSlotPdf(pathwayItem.fieldPath, nextFile)
-                      }
-                      onRemove={() => updateSlotPdf(pathwayItem.fieldPath, null)}
-                    />
-                  </div>
-                )}
-              </div>
+                id={`psv-${pathwayItem.fieldPath}`}
+                label={pathwayItem.label}
+                helperText={'helper' in pathwayItem ? pathwayItem.helper : undefined}
+                checked={pathwayItem.slot.checked}
+                onCheckedChange={(checked) =>
+                  updateSlotChecked(pathwayItem.fieldPath, checked)
+                }
+                attachedFile={pathwayItem.slot.pdfDocument}
+                onFileSelect={(nextFile) =>
+                  updateSlotPdf(pathwayItem.fieldPath, nextFile)
+                }
+                onFileRemove={() =>
+                  updateSlotPdf(pathwayItem.fieldPath, null)
+                }
+                pdfLabel={`${pathwayItem.label} PDF`}
+                customBadgeLabel="1-of-6 Required"
+              />
             ))}
           </div>
 
-          {errors.laraLicenseVerified?.checked?.message && (
-            <p role="alert" className="font-body text-body-sm text-error">
-              {errors.laraLicenseVerified.checked.message}
-            </p>
-          )}
-
           {/* Optional MCBAP */}
-          <div className="pt-sm border-t border-border-subtle">
-            <div className="rounded-md border border-border-subtle bg-surface p-sm flex flex-wrap items-center justify-between gap-sm">
-              <label className="flex items-center gap-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={mcbapSlot.checked}
-                  onChange={(event) =>
-                    updateSlotChecked('mcbapVerification', event.target.checked)
-                  }
-                  className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                />
-                <span className="font-label text-label-lg text-on-surface">
-                  MCBAP Verification (if applicable)
-                </span>
-              </label>
-
-              {mcbapSlot.checked && (
-                <InlinePsvPdfControl
-                  label="MCBAP Verification"
-                  attachedFile={mcbapSlot.pdfDocument}
-                  onSelect={(nextFile) =>
-                    updateSlotPdf('mcbapVerification', nextFile)
-                  }
-                  onRemove={() => updateSlotPdf('mcbapVerification', null)}
-                />
-              )}
-            </div>
+          <div className="pt-3 border-t border-border-subtle">
+            <ExpandableVerificationUploadCard
+              id="psv-mcbap-verification"
+              label="MCBAP Verification (if applicable)"
+              helperText="Michigan Certification Board for Addiction Professionals primary source lookup."
+              checked={mcbapSlot.checked}
+              onCheckedChange={(checked) =>
+                updateSlotChecked('mcbapVerification', checked)
+              }
+              attachedFile={mcbapSlot.pdfDocument}
+              onFileSelect={(nextFile) =>
+                updateSlotPdf('mcbapVerification', nextFile)
+              }
+              onFileRemove={() => updateSlotPdf('mcbapVerification', null)}
+              pdfLabel="MCBAP Verification PDF"
+              requirementTag="Optional"
+            />
           </div>
         </div>
       </section>
@@ -868,34 +690,31 @@ export function Step5PractitionerPsv() {
           />
         </header>
 
-        <div className="flex flex-col gap-sm">
-          {mandatoryRegistryRows.map((rowItem) => (
-            <div
-              key={rowItem.fieldPath}
-              className="rounded-md border border-border-subtle bg-neutral p-sm flex flex-wrap items-center justify-between gap-sm"
-            >
-              <label className="flex items-center gap-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rowItem.slot.checked}
-                  onChange={(event) =>
-                    updateSlotChecked(rowItem.fieldPath, event.target.checked)
-                  }
-                  className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                />
-                <span className="font-label text-label-lg text-on-surface">
-                  {rowItem.label} <span className="text-error">*</span>
-                </span>
-              </label>
-
-              <InlinePsvPdfControl
-                label={rowItem.label}
+        <div className="flex flex-col gap-3">
+          {mandatoryRegistryRows.map((rowItem) => {
+            const slotErr = errors[rowItem.fieldPath];
+            return (
+              <ExpandableVerificationUploadCard
+                key={rowItem.fieldPath}
+                id={`psv-${rowItem.fieldPath}`}
+                label={`${rowItem.label} *`}
+                checked={rowItem.slot.checked}
+                onCheckedChange={(checked) =>
+                  updateSlotChecked(rowItem.fieldPath, checked)
+                }
                 attachedFile={rowItem.slot.pdfDocument}
-                onSelect={(nextFile) => updateSlotPdf(rowItem.fieldPath, nextFile)}
-                onRemove={() => updateSlotPdf(rowItem.fieldPath, null)}
+                onFileSelect={(nextFile) =>
+                  updateSlotPdf(rowItem.fieldPath, nextFile)
+                }
+                onFileRemove={() => updateSlotPdf(rowItem.fieldPath, null)}
+                pdfLabel={`${rowItem.label} Proof PDF`}
+                requirementTag="Required"
+                errorMessage={
+                  slotErr?.checked?.message ?? slotErr?.pdfDocument?.message
+                }
               />
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>

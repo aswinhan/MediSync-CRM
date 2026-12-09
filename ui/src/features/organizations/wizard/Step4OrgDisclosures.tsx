@@ -2,6 +2,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { AlertTriangle, FileSignature, Scale } from 'lucide-react';
 import {
   ConditionalPanel,
+  CustomCheckbox,
   FormDatePicker,
   FormInput,
   StatusBadge,
@@ -168,10 +169,9 @@ export function Step4OrgDisclosures() {
 
         {/* 30-day Appeal Acknowledgement */}
         <div className="rounded-lg border border-primary/30 bg-primary-subtle p-4">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+          <label className="flex cursor-pointer items-start gap-3 select-none">
+            <CustomCheckbox
+              className="mt-0.5"
               {...register('appealNoticeAcknowledged')}
             />
             <div>

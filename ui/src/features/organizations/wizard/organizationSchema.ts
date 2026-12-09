@@ -209,12 +209,17 @@ export const organizationDraftSchema = z.object({
   mdhhsSanctionedCheck: orgPsvCheckSlotSchema,
   oigCheck: orgPsvCheckSlotSchema,
   samGovCheck: orgPsvCheckSlotSchema,
+  psvLaraLicenseVerified: z.boolean(),
   psvLaraLicenseType: z.string(),
   psvLaraLicensePdf: attachedPdfSchema,
   proofOfAccreditationVerified: z.boolean(),
+  proofOfAccreditationVerifiedPdf: attachedPdfSchema,
   disciplinaryStatusChecked: z.boolean(),
+  disciplinaryStatusCheckedPdf: attachedPdfSchema,
   orgLiabilityClaimsVerified: z.boolean(),
+  orgLiabilityClaimsVerifiedPdf: attachedPdfSchema,
   onSiteQualityAssessmentCompleted: z.boolean(),
+  onSiteQualityAssessmentPdf: attachedPdfSchema,
 });
 
 export type OrganizationWizardFormValues = z.infer<
@@ -966,15 +971,20 @@ export function createDefaultOrganizationValues(
           ? { fileName: 'SAM-Gov-Org.pdf', fileSizeBytes: 174080 }
           : null,
       },
+      psvLaraLicenseVerified: Boolean(isCompletedOrPublished),
       psvLaraLicenseType: 'Social Worker',
       psvLaraLicensePdf: {
         fileName: 'LARA-Facility-License.pdf',
         fileSizeBytes: 342016,
       },
       proofOfAccreditationVerified: isCompletedOrPublished,
+      proofOfAccreditationVerifiedPdf: null,
       disciplinaryStatusChecked: isCompletedOrPublished,
+      disciplinaryStatusCheckedPdf: null,
       orgLiabilityClaimsVerified: isCompletedOrPublished,
+      orgLiabilityClaimsVerifiedPdf: null,
       onSiteQualityAssessmentCompleted: false,
+      onSiteQualityAssessmentPdf: null,
     };
   }
 
@@ -1089,12 +1099,17 @@ export function createDefaultOrganizationValues(
     mdhhsSanctionedCheck: { checked: false, pdfDocument: null },
     oigCheck: { checked: false, pdfDocument: null },
     samGovCheck: { checked: false, pdfDocument: null },
+    psvLaraLicenseVerified: false,
     psvLaraLicenseType: '',
     psvLaraLicensePdf: null,
     proofOfAccreditationVerified: false,
+    proofOfAccreditationVerifiedPdf: null,
     disciplinaryStatusChecked: false,
+    disciplinaryStatusCheckedPdf: null,
     orgLiabilityClaimsVerified: false,
+    orgLiabilityClaimsVerifiedPdf: null,
     onSiteQualityAssessmentCompleted: false,
+    onSiteQualityAssessmentPdf: null,
   };
 }
 

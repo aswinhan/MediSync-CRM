@@ -1,21 +1,16 @@
-import { useRef, useState, type ChangeEvent } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import {
   CheckSquare,
-  FileText,
   Lock,
-  RefreshCw,
   ShieldCheck,
-  Upload,
-  X,
 } from 'lucide-react';
 import {
   ConditionalPanel,
+  ExpandableVerificationUploadCard,
   FormDatePicker,
   FormInput,
   FormSelect,
   StatusBadge,
-  type AttachedPdfFile,
   type SelectOption,
 } from '../../../components/ui';
 import {
@@ -71,96 +66,6 @@ const ORG_MANDATORY_SANCTIONS: readonly SanctionSpec[] = [
   },
 ];
 
-interface InlinePsvPdfControlProps {
-  label: string;
-  attachedFile: AttachedPdfFile | null;
-  onSelect: (nextFile: AttachedPdfFile) => void;
-  onRemove?: () => void;
-}
-
-function InlinePsvPdfControl({
-  label,
-  attachedFile,
-  onSelect,
-  onRemove,
-}: InlinePsvPdfControlProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadError, setUploadError] = useState<string>('');
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const selectedFile = event.target.files?.[0];
-    event.target.value = '';
-    if (!selectedFile) {
-      return;
-    }
-    if (!selectedFile.name.toLowerCase().endsWith('.pdf')) {
-      setUploadError('Only .pdf files are accepted.');
-      return;
-    }
-    setUploadError('');
-    onSelect({
-      fileName: selectedFile.name,
-      fileSizeBytes: selectedFile.size,
-      previewUrl: URL.createObjectURL(selectedFile),
-    });
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf,application/pdf"
-        onChange={handleFileChange}
-        className="hidden"
-        aria-label={`Upload PDF for ${label}`}
-      />
-
-      {attachedFile ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-subtle px-2.5 py-1 font-label text-label-sm text-on-primary-subtle">
-            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="max-w-[180px] truncate">
-              {attachedFile.fileName}
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex h-7 items-center gap-1 rounded border border-border bg-surface px-2 font-label text-label-sm text-on-surface hover:bg-surface-subtle"
-          >
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            <span>Replace</span>
-          </button>
-          {onRemove ? (
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`Remove ${label} PDF`}
-              className="flex h-7 w-7 items-center justify-center rounded text-on-surface-muted hover:bg-error-subtle hover:text-error"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 font-label text-label-md text-on-surface transition-colors hover:border-primary hover:bg-surface-subtle"
-        >
-          <Upload className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>Upload PDF</span>
-        </button>
-      )}
-
-      {uploadError ? (
-        <span className="font-body text-label-sm text-error">{uploadError}</span>
-      ) : null}
-    </div>
-  );
-}
-
 export function Step5OrgPsv() {
   const {
     register,
@@ -191,9 +96,45 @@ export function Step5OrgPsv() {
   });
   const oigCheck = useWatch({ control, name: 'oigCheck' });
   const samGovCheck = useWatch({ control, name: 'samGovCheck' });
+  const psvLaraLicenseVerified = useWatch({
+    control,
+    name: 'psvLaraLicenseVerified',
+  });
   const psvLaraLicensePdf = useWatch({
     control,
     name: 'psvLaraLicensePdf',
+  });
+  const proofOfAccreditationVerified = useWatch({
+    control,
+    name: 'proofOfAccreditationVerified',
+  });
+  const proofOfAccreditationVerifiedPdf = useWatch({
+    control,
+    name: 'proofOfAccreditationVerifiedPdf',
+  });
+  const disciplinaryStatusChecked = useWatch({
+    control,
+    name: 'disciplinaryStatusChecked',
+  });
+  const disciplinaryStatusCheckedPdf = useWatch({
+    control,
+    name: 'disciplinaryStatusCheckedPdf',
+  });
+  const orgLiabilityClaimsVerified = useWatch({
+    control,
+    name: 'orgLiabilityClaimsVerified',
+  });
+  const orgLiabilityClaimsVerifiedPdf = useWatch({
+    control,
+    name: 'orgLiabilityClaimsVerifiedPdf',
+  });
+  const onSiteQualityAssessmentCompleted = useWatch({
+    control,
+    name: 'onSiteQualityAssessmentCompleted',
+  });
+  const onSiteQualityAssessmentPdf = useWatch({
+    control,
+    name: 'onSiteQualityAssessmentPdf',
   });
 
   const sanctionValues = {
@@ -400,49 +341,46 @@ export function Step5OrgPsv() {
             const slotValue = sanctionValues[sanctionItem.fieldPath];
             const slotError = errors[sanctionItem.fieldPath];
             return (
-              <div
+              <ExpandableVerificationUploadCard
                 key={sanctionItem.fieldPath}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-border-subtle bg-surface-subtle p-4 sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1">
-                  <label className="flex cursor-pointer items-center gap-2.5 font-body text-body-sm font-semibold text-on-surface">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                      {...register(`${sanctionItem.fieldPath}.checked`)}
-                    />
-                    {sanctionItem.label} *
-                  </label>
-                  <p className="pl-6 font-body text-label-sm text-on-surface-muted">
-                    {sanctionItem.description}
-                  </p>
-                  {slotError?.checked?.message ||
-                  slotError?.pdfDocument?.message ? (
-                    <p className="pl-6 font-body text-label-sm font-medium text-error">
-                      {slotError?.checked?.message ??
-                        slotError?.pdfDocument?.message}
-                    </p>
-                  ) : null}
-                </div>
-
-                <InlinePsvPdfControl
-                  label={sanctionItem.label}
-                  attachedFile={slotValue?.pdfDocument ?? null}
-                  onSelect={(nextFile) =>
-                    setValue(
-                      `${sanctionItem.fieldPath}.pdfDocument`,
-                      nextFile,
-                      { shouldDirty: true, shouldValidate: true },
-                    )
-                  }
-                  onRemove={() =>
+                id={`org-psv-${sanctionItem.fieldPath}`}
+                label={`${sanctionItem.label} *`}
+                helperText={sanctionItem.description}
+                checked={Boolean(slotValue?.checked)}
+                onCheckedChange={(checked) => {
+                  setValue(`${sanctionItem.fieldPath}.checked`, checked, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  if (!checked) {
                     setValue(`${sanctionItem.fieldPath}.pdfDocument`, null, {
                       shouldDirty: true,
-                      shouldValidate: true,
-                    })
+                    });
                   }
-                />
-              </div>
+                }}
+                attachedFile={slotValue?.pdfDocument ?? null}
+                onFileSelect={(nextFile) => {
+                  setValue(`${sanctionItem.fieldPath}.checked`, true, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  setValue(`${sanctionItem.fieldPath}.pdfDocument`, nextFile, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                }}
+                onFileRemove={() =>
+                  setValue(`${sanctionItem.fieldPath}.pdfDocument`, null, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                pdfLabel={`${sanctionItem.label} Clearance PDF`}
+                requirementTag="Required"
+                errorMessage={
+                  slotError?.checked?.message ?? slotError?.pdfDocument?.message
+                }
+              />
             );
           })}
         </div>
@@ -457,63 +395,171 @@ export function Step5OrgPsv() {
           </h3>
         </div>
 
-        <div className="flex flex-col justify-between gap-4 rounded-lg border border-border-subtle bg-surface-subtle p-4 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <FormSelect
-              label="LARA License Type Verified (Optional)"
-              options={LARA_LICENSE_TYPE_OPTIONS}
-              placeholder="Select LARA license classification..."
-              {...register('psvLaraLicenseType')}
-            />
-          </div>
-          <InlinePsvPdfControl
-            label="LARA Organization Verification"
-            attachedFile={psvLaraLicensePdf ?? null}
-            onSelect={(nextFile) =>
-              setValue('psvLaraLicensePdf', nextFile, { shouldDirty: true })
+        <ExpandableVerificationUploadCard
+          id="org-psv-lara-license"
+          label="LARA License"
+          helperText="Check if organizational LARA facility/agency license primary verification applies."
+          checked={Boolean(psvLaraLicenseVerified)}
+          onCheckedChange={(checked) => {
+            setValue('psvLaraLicenseVerified', checked, {
+              shouldDirty: true,
+            });
+            if (!checked) {
+              setValue('psvLaraLicenseType', '', { shouldDirty: true });
+              setValue('psvLaraLicensePdf', null, { shouldDirty: true });
             }
-            onRemove={() =>
-              setValue('psvLaraLicensePdf', null, { shouldDirty: true })
-            }
+          }}
+          attachedFile={psvLaraLicensePdf ?? null}
+          onFileSelect={(nextFile) => {
+            setValue('psvLaraLicenseVerified', true, { shouldDirty: true });
+            setValue('psvLaraLicensePdf', nextFile, { shouldDirty: true });
+          }}
+          onFileRemove={() =>
+            setValue('psvLaraLicensePdf', null, { shouldDirty: true })
+          }
+          pdfLabel="LARA Organization Verification PDF"
+          requirementTag="Optional"
+        >
+          <FormSelect
+            label="LARA License Type Verified"
+            options={LARA_LICENSE_TYPE_OPTIONS}
+            placeholder="Select LARA license classification..."
+            {...register('psvLaraLicenseType')}
           />
-        </div>
+        </ExpandableVerificationUploadCard>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('proofOfAccreditationVerified')}
-            />
-            Proof of Accreditation Verified
-          </label>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 items-start">
+          <ExpandableVerificationUploadCard
+            id="org-psv-proof-accreditation"
+            label="Proof of Accreditation Verified"
+            helperText="Confirm national accrediting survey report and status."
+            checked={Boolean(proofOfAccreditationVerified)}
+            onCheckedChange={(checked) => {
+              setValue('proofOfAccreditationVerified', checked, {
+                shouldDirty: true,
+              });
+              if (!checked) {
+                setValue('proofOfAccreditationVerifiedPdf', null, {
+                  shouldDirty: true,
+                });
+              }
+            }}
+            attachedFile={proofOfAccreditationVerifiedPdf ?? null}
+            onFileSelect={(nextFile) => {
+              setValue('proofOfAccreditationVerified', true, {
+                shouldDirty: true,
+              });
+              setValue('proofOfAccreditationVerifiedPdf', nextFile, {
+                shouldDirty: true,
+              });
+            }}
+            onFileRemove={() =>
+              setValue('proofOfAccreditationVerifiedPdf', null, {
+                shouldDirty: true,
+              })
+            }
+            pdfLabel="Proof of Accreditation PDF"
+            requirementTag="Optional"
+          />
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('disciplinaryStatusChecked')}
-            />
-            Disciplinary Status Checked
-          </label>
+          <ExpandableVerificationUploadCard
+            id="org-psv-disciplinary-status"
+            label="Disciplinary Status with Regulatory Board"
+            helperText="State licensing & regulatory board disciplinary clearance check."
+            checked={Boolean(disciplinaryStatusChecked)}
+            onCheckedChange={(checked) => {
+              setValue('disciplinaryStatusChecked', checked, {
+                shouldDirty: true,
+              });
+              if (!checked) {
+                setValue('disciplinaryStatusCheckedPdf', null, {
+                  shouldDirty: true,
+                });
+              }
+            }}
+            attachedFile={disciplinaryStatusCheckedPdf ?? null}
+            onFileSelect={(nextFile) => {
+              setValue('disciplinaryStatusChecked', true, {
+                shouldDirty: true,
+              });
+              setValue('disciplinaryStatusCheckedPdf', nextFile, {
+                shouldDirty: true,
+              });
+            }}
+            onFileRemove={() =>
+              setValue('disciplinaryStatusCheckedPdf', null, {
+                shouldDirty: true,
+              })
+            }
+            pdfLabel="Disciplinary Status Clearance PDF"
+            requirementTag="Optional"
+          />
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('orgLiabilityClaimsVerified')}
-            />
-            5-Year Org Liability Claims Verified
-          </label>
+          <ExpandableVerificationUploadCard
+            id="org-psv-liability-claims"
+            label="Organizational Liability Claims"
+            helperText="5-year organizational liability & claims history verification."
+            checked={Boolean(orgLiabilityClaimsVerified)}
+            onCheckedChange={(checked) => {
+              setValue('orgLiabilityClaimsVerified', checked, {
+                shouldDirty: true,
+              });
+              if (!checked) {
+                setValue('orgLiabilityClaimsVerifiedPdf', null, {
+                  shouldDirty: true,
+                });
+              }
+            }}
+            attachedFile={orgLiabilityClaimsVerifiedPdf ?? null}
+            onFileSelect={(nextFile) => {
+              setValue('orgLiabilityClaimsVerified', true, {
+                shouldDirty: true,
+              });
+              setValue('orgLiabilityClaimsVerifiedPdf', nextFile, {
+                shouldDirty: true,
+              });
+            }}
+            onFileRemove={() =>
+              setValue('orgLiabilityClaimsVerifiedPdf', null, {
+                shouldDirty: true,
+              })
+            }
+            pdfLabel="Organizational Liability Claims PDF"
+            requirementTag="Optional"
+          />
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-body text-body-sm font-medium text-on-surface">
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('onSiteQualityAssessmentCompleted')}
-            />
-            On-Site Quality Assessment Completed
-          </label>
+          <ExpandableVerificationUploadCard
+            id="org-psv-onsite-quality"
+            label="On-Site Quality Assessment"
+            helperText="Region 4 PIHP On-Site Quality & Environmental Safety Assessment."
+            checked={Boolean(onSiteQualityAssessmentCompleted)}
+            onCheckedChange={(checked) => {
+              setValue('onSiteQualityAssessmentCompleted', checked, {
+                shouldDirty: true,
+              });
+              if (!checked) {
+                setValue('onSiteQualityAssessmentPdf', null, {
+                  shouldDirty: true,
+                });
+              }
+            }}
+            attachedFile={onSiteQualityAssessmentPdf ?? null}
+            onFileSelect={(nextFile) => {
+              setValue('onSiteQualityAssessmentCompleted', true, {
+                shouldDirty: true,
+              });
+              setValue('onSiteQualityAssessmentPdf', nextFile, {
+                shouldDirty: true,
+              });
+            }}
+            onFileRemove={() =>
+              setValue('onSiteQualityAssessmentPdf', null, {
+                shouldDirty: true,
+              })
+            }
+            pdfLabel="On-Site Quality Assessment Report PDF"
+            requirementTag="Optional"
+          />
         </div>
       </div>
 

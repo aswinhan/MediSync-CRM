@@ -42,15 +42,15 @@ public sealed class LoginEndpoint : IApiEndpoint
     }
 }
 
-public sealed class VerifyMfaEndpoint : IApiEndpoint
+public sealed class RegisterEndpoint : IApiEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
     {
         routeBuilder.MapPost(
-                "/auth/mfa/verify",
+                "/auth/register",
                 async (
-                    [FromBody] MfaVerifyRequest request,
-                    IValidator<MfaVerifyRequest> validator,
+                    [FromBody] RegisterRequest request,
+                    IValidator<RegisterRequest> validator,
                     IIdentityAuthWorkflowService authWorkflowService,
                     CancellationToken cancellationToken) =>
                 {
@@ -63,99 +63,11 @@ public sealed class VerifyMfaEndpoint : IApiEndpoint
                         return validationError.ToProblemDetailsResult();
                     }
 
-                    var verifyResult = await authWorkflowService.VerifyMfaChallengeAsync(request, cancellationToken);
-                    return verifyResult.ToHttpResult();
+                    var registerResult = await authWorkflowService.RegisterAsync(request, cancellationToken);
+                    return registerResult.ToHttpResult();
                 })
             .AllowAnonymous()
-            .WithName(nameof(VerifyMfaEndpoint))
-            .WithTags("Auth");
-    }
-}
-
-public sealed class MfaSetupEndpoint : IApiEndpoint
-{
-    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
-    {
-        routeBuilder.MapPost(
-                "/auth/mfa/setup",
-                async (
-                    ClaimsPrincipal userPrincipal,
-                    [FromBody] MfaConfirmRequest? confirmRequest,
-                    IIdentityAuthWorkflowService authWorkflowService,
-                    CancellationToken cancellationToken) =>
-                {
-                    var userIdClaim = userPrincipal.FindFirstValue(ClaimTypes.NameIdentifier);
-                    if (!Guid.TryParse(userIdClaim, out var userId))
-                    {
-                        return Results.Unauthorized();
-                    }
-
-                    if (confirmRequest is not null && !string.IsNullOrWhiteSpace(confirmRequest.Code))
-                    {
-                        var confirmResult = await authWorkflowService.ConfirmMfaEnrollmentAsync(
-                            userId,
-                            confirmRequest,
-                            cancellationToken);
-                        return confirmResult.ToHttpResult();
-                    }
-
-                    var setupResult = await authWorkflowService.BeginMfaEnrollmentAsync(userId, cancellationToken);
-                    return setupResult.ToHttpResult();
-                })
-            .RequireAuthorization()
-            .WithName(nameof(MfaSetupEndpoint))
-            .WithTags("Auth");
-    }
-}
-
-public sealed class PasskeyOptionsEndpoint : IApiEndpoint
-{
-    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
-    {
-        routeBuilder.MapPost(
-                "/auth/passkey/options",
-                async (
-                    [FromBody] PasskeyOptionsRequest request,
-                    IIdentityAuthWorkflowService authWorkflowService,
-                    CancellationToken cancellationToken) =>
-                {
-                    var optionsResult = await authWorkflowService.CreatePasskeyRequestOptionsAsync(
-                        request,
-                        cancellationToken);
-                    return optionsResult.ToHttpResult();
-                })
-            .AllowAnonymous()
-            .WithName(nameof(PasskeyOptionsEndpoint))
-            .WithTags("Auth");
-    }
-}
-
-public sealed class PasskeyVerifyEndpoint : IApiEndpoint
-{
-    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
-    {
-        routeBuilder.MapPost(
-                "/auth/passkey/verify",
-                async (
-                    [FromBody] PasskeyVerifyRequest request,
-                    IValidator<PasskeyVerifyRequest> validator,
-                    IIdentityAuthWorkflowService authWorkflowService,
-                    CancellationToken cancellationToken) =>
-                {
-                    var validationError = await EndpointRequestValidation.ValidateAsync(
-                        validator,
-                        request,
-                        cancellationToken);
-                    if (validationError is not null)
-                    {
-                        return validationError.ToProblemDetailsResult();
-                    }
-
-                    var verifyResult = await authWorkflowService.VerifyPasskeyAssertionAsync(request, cancellationToken);
-                    return verifyResult.ToHttpResult();
-                })
-            .AllowAnonymous()
-            .WithName(nameof(PasskeyVerifyEndpoint))
+            .WithName(nameof(RegisterEndpoint))
             .WithTags("Auth");
     }
 }

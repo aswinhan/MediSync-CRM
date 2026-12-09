@@ -50,6 +50,22 @@ public interface IDocumentWorkflowService
         DocumentActorContext actorContext,
         CancellationToken cancellationToken);
 
+    Task<Result<DocumentReferenceDto>> ReplaceDocumentAsync(
+        Guid documentId,
+        DateOnly? expirationDate,
+        DocumentStatusCode? documentStatus,
+        string fileName,
+        long fileSizeBytes,
+        Stream contentStream,
+        DocumentActorContext actorContext,
+        CancellationToken cancellationToken);
+
+    Task<Result> ArchiveDocumentAsync(
+        Guid documentId,
+        ArchiveDocumentRequest request,
+        DocumentActorContext actorContext,
+        CancellationToken cancellationToken);
+
     Task<Result<DocumentStreamPayload>> OpenPreviewStreamAsync(
         Guid documentId,
         DocumentActorContext actorContext,
@@ -64,5 +80,12 @@ public interface IDocumentWorkflowService
     Task<Result<IReadOnlyList<ExpiringDocumentDto>>> GetExpiringDocumentsAsync(
         int withinDays,
         bool includeExpired,
+        CancellationToken cancellationToken);
+
+    Task<Result<DocumentVaultSummaryDto>> GetVaultSummaryAsync(
+        CancellationToken cancellationToken);
+
+    Task<Result<PagedResult<DocumentVaultRowDto>>> GetVaultDocumentsAsync(
+        DocumentsVaultQuery query,
         CancellationToken cancellationToken);
 }

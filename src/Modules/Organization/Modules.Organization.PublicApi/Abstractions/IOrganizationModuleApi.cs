@@ -19,4 +19,21 @@ public interface IOrganizationModuleApi
     Task<Result<OrganizationDetailDto>> ApplySalesforcePullAsync(
         ApplyOrganizationPullRequest request,
         CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyDictionary<Guid, string>>> GetDisplayNamesByIdsAsync(
+        IEnumerable<Guid> organizationIds,
+        CancellationToken cancellationToken);
+
+    Task<Result> SyncReplacedDocumentAsync(
+        Guid organizationId,
+        Guid priorDocumentId,
+        Guid newDocumentId,
+        string newFileName,
+        DateOnly? newExpirationDate,
+        string newStatus,
+        DateOnly? nearestExpirationDate,
+        CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<OrganizationSyncQueueCandidateDto>>> GetSyncQueueCandidatesAsync(
+        CancellationToken cancellationToken);
 }

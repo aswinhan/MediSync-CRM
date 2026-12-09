@@ -52,7 +52,7 @@ public static class Permissions
         new(AuditView, nameof(AuditView), "ActivityAudit", "Inspect immutable audit events, field diffs, and change logs."),
         new(AuditExport, nameof(AuditExport), "ActivityAudit", "Export audit logs and compliance directories to CSV/JSON."),
 
-        new(RbacManage, nameof(RbacManage), "IdentityAccess", "Manage users, roles, MFA policies, and live RBAC permission grants."),
+        new(RbacManage, nameof(RbacManage), "IdentityAccess", "Manage users, roles, role assignments, and live RBAC permission grants."),
     ];
 
     public static readonly IReadOnlySet<string> AllCodes =

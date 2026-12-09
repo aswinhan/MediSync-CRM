@@ -8,10 +8,10 @@ public interface ISalesforceIntegrationModuleApi
     Task<Result<SalesforceIntegrationModuleStatusResponse>> GetStatusAsync(
         CancellationToken cancellationToken);
 
-    Task<Result<SalesforceEnvironmentConfigDto>> GetEnvironmentConfigurationAsync(
+    Task<Result<SalesforceEnvironmentOverviewDto>> GetEnvironmentConfigurationAsync(
         CancellationToken cancellationToken);
 
-    Task<Result<SalesforceEnvironmentConfigDto>> SwitchEnvironmentAsync(
+    Task<Result<SalesforceEnvironmentOverviewDto>> SwitchEnvironmentAsync(
         SalesforceEnvironmentCode targetEnvironment,
         string actorEmail,
         CancellationToken cancellationToken);
@@ -30,6 +30,24 @@ public interface ISalesforceIntegrationModuleApi
         SalesforceSyncEntityType entityType,
         Guid entityId,
         SalesforceEnvironmentCode? environment,
+        CancellationToken cancellationToken);
+
+    Task<Result<SalesforcePushPreflightResponse>> EvaluatePreFlightAsync(
+        SalesforceSyncEntityType entityType,
+        Guid entityId,
+        SalesforceEnvironmentCode? environment,
+        CancellationToken cancellationToken);
+
+    Task<Result<SalesforcePushResponse>> PushPractitionerAsync(
+        Guid practitionerId,
+        SalesforcePushRequest request,
+        SalesforcePushActorDto actor,
+        CancellationToken cancellationToken);
+
+    Task<Result<SalesforcePushResponse>> PushOrganizationAsync(
+        Guid organizationId,
+        SalesforcePushRequest request,
+        SalesforcePushActorDto actor,
         CancellationToken cancellationToken);
 
     Task<Result<SalesforcePullResponse>> PullCredentialingProfileAsync(

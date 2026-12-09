@@ -59,6 +59,9 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("LastSyncedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly?>("NearestDocumentExpiryUtc")
                         .HasColumnType("date");
 

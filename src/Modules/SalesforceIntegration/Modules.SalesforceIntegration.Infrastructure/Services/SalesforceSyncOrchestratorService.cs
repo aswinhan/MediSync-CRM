@@ -2,6 +2,7 @@ using Modules.ActivityAudit.PublicApi.Abstractions;
 using Modules.ActivityAudit.PublicApi.Contracts;
 using Modules.Common.Application.Abstractions.Time;
 using Modules.Common.Domain.Primitives;
+using Modules.Documents.PublicApi.Abstractions;
 using Modules.Organization.PublicApi.Abstractions;
 using Modules.Organization.PublicApi.Contracts;
 using Modules.Practitioner.PublicApi.Abstractions;
@@ -21,9 +22,10 @@ public sealed class SalesforceSyncOrchestratorService(
     ISubmissionsModuleApi submissionsModuleApi,
     IPractitionerModuleApi practitionerModuleApi,
     IOrganizationModuleApi organizationModuleApi,
+    IDocumentsModuleApi documentsModuleApi,
     IAuditModuleApi auditModuleApi,
     IDateTimeProvider dateTimeProvider)
-    : ISalesforceIntegrationModuleApi, ISalesforceIntegrationReadService, ISalesforceSyncWorkflowService
+    : ISalesforceIntegrationModuleApi, ISalesforceIntegrationReadService, ISalesforceSyncWorkflowService, ISalesforceSettingsWorkflowService
 {
     public Task<Result<SalesforceIntegrationModuleStatusResponse>> GetStatusAsync(
         CancellationToken cancellationToken) =>
@@ -41,15 +43,91 @@ public sealed class SalesforceSyncOrchestratorService(
         return Task.FromResult(Result.Success(response));
     }
 
-    public Task<Result<SalesforceEnvironmentConfigDto>> GetEnvironmentConfigurationAsync(
+    public Task<Result<SalesforceEnvironmentOverviewDto>> GetEnvironmentConfigurationAsync(
         CancellationToken cancellationToken) =>
         metadataService.GetEnvironmentConfigurationAsync(cancellationToken);
 
-    public Task<Result<SalesforceEnvironmentConfigDto>> SwitchEnvironmentAsync(
+    public Task<Result<SalesforceEnvironmentOverviewDto>> SwitchEnvironmentAsync(
         SalesforceEnvironmentCode targetEnvironment,
         string actorEmail,
         CancellationToken cancellationToken) =>
         metadataService.SwitchEnvironmentAsync(targetEnvironment, actorEmail, cancellationToken);
+
+    public Task<Result<SalesforceSettingsResponse>> GetSettingsAsync(
+        CancellationToken cancellationToken) =>
+        metadataService.GetSettingsAsync(cancellationToken);
+
+    public Task<Result<SalesforceSettingsResponse>> UpdateSettingsAsync(
+        string environmentKey,
+        UpdateSalesforceEnvironmentSettingsRequest request,
+        SalesforceActorContext actorContext,
+        CancellationToken cancellationToken) =>
+        metadataService.UpdateSettingsAsync(
+            environmentKey,
+            request,
+            actorContext.ActorUserId,
+            actorContext.ActorEmail,
+            actorContext.ActorRoleSnapshot,
+            actorContext.ClientIp,
+            actorContext.CorrelationId,
+            cancellationToken);
+
+    public Task<Result<SalesforceConnectionTestResultDto>> TestConnectionAsync(
+        string environmentKey,
+        CancellationToken cancellationToken) =>
+        metadataService.TestConnectionAsync(environmentKey, cancellationToken);
+
+    public Task<Result<SalesforceCatalogSyncResultDto>> SyncCatalogAsync(
+        SalesforceActorContext actorContext,
+        CancellationToken cancellationToken) =>
+        metadataService.SyncCatalogAsync(
+            actorContext.ActorUserId,
+            actorContext.ActorEmail,
+            actorContext.ActorRoleSnapshot,
+            actorContext.ClientIp,
+            actorContext.CorrelationId,
+            cancellationToken);
+
+    public Task<Result<SalesforcePushPreflightResponse>> EvaluatePreFlightAsync(
+        SalesforceSyncEntityType entityType,
+        Guid entityId,
+        SalesforceEnvironmentCode? environment,
+        CancellationToken cancellationToken) =>
+        PreflightPushAsync(entityType, entityId, environment, cancellationToken);
+
+    public Task<Result<SalesforcePushResponse>> PushPractitionerAsync(
+        Guid practitionerId,
+        SalesforcePushRequest request,
+        SalesforcePushActorDto actor,
+        CancellationToken cancellationToken) =>
+        PushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            request,
+            new SalesforceActorContext(
+                actor.ActorUserId,
+                actor.ActorEmail,
+                actor.ActorRoleSnapshot,
+                actor.ClientIp,
+                actor.CorrelationId),
+            cancellationToken);
+
+    public Task<Result<SalesforcePushResponse>> PushOrganizationAsync(
+        Guid organizationId,
+        SalesforcePushRequest request,
+        SalesforcePushActorDto actor,
+        CancellationToken cancellationToken) =>
+        PushAsync(
+            SalesforceSyncEntityType.Organization,
+            organizationId,
+            request,
+            new SalesforceActorContext(
+                actor.ActorUserId,
+                actor.ActorEmail,
+                actor.ActorRoleSnapshot,
+                actor.ClientIp,
+                actor.CorrelationId),
+            cancellationToken);
 
     public Task<Result<IReadOnlyList<SalesforceServiceListingItemDto>>> GetServiceListingsAsync(
         bool forceRefresh,
@@ -254,6 +332,14 @@ public sealed class SalesforceSyncOrchestratorService(
             outcome.SalesforceProfileId,
             cancellationToken);
 
+        if (outcome.OverallSuccess &&
+            outcome.DocumentToContentVersionIdMap is { Count: > 0 })
+        {
+            await documentsModuleApi.MarkDocumentsSyncedAsync(
+                outcome.DocumentToContentVersionIdMap,
+                cancellationToken);
+        }
+
         await auditModuleApi.RecordEventAsync(
             new RecordAuditEventRequest(
                 actorContext.ActorUserId,
@@ -282,7 +368,8 @@ public sealed class SalesforceSyncOrchestratorService(
             outcome.FailedSubrequestReferenceId,
             outcome.ErrorCode,
             outcome.ErrorMessage,
-            outcome.CreatedRecords));
+            outcome.CreatedRecords,
+            outcome.DocumentToContentVersionIdMap));
     }
 
     public Task<Result<SalesforcePullResponse>> PullCredentialingProfileAsync(

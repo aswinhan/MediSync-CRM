@@ -10,8 +10,6 @@ public sealed class ApplicationUser : IdentityUser<Guid>, IIdentityAccessDomainE
 
     public bool IsActive { get; set; } = true;
 
-    public bool MfaEnabled { get; set; }
-
     public DateTime? LastLoginUtc { get; set; }
 
     public DateTime CreatedAtUtc { get; private set; }

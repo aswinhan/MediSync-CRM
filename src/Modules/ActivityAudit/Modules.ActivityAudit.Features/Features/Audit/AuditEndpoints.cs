@@ -12,6 +12,40 @@ using Modules.IdentityAccess.PublicApi.Contracts;
 
 namespace Modules.ActivityAudit.Features.Features.Audit;
 
+public sealed class GetAuditSummaryEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapGet(
+                "/audit/summary",
+                async (
+                    ClaimsPrincipal userPrincipal,
+                    IAuthorizationService authorizationService,
+                    IAuditQueryAndExportService auditQueryService,
+                    CancellationToken cancellationToken) =>
+                {
+                    if (!AuditAuthorizationHelper.TryGetActorUserId(userPrincipal, out var actorUserId))
+                    {
+                        return Results.Unauthorized();
+                    }
+
+                    var hasFullAuditAccess = await AuditAuthorizationHelper.HasFullAuditViewAsync(
+                        userPrincipal,
+                        authorizationService);
+
+                    var result = await auditQueryService.GetSummaryAsync(
+                        actorUserId,
+                        hasFullAuditAccess,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.AuditView)
+            .WithName(nameof(GetAuditSummaryEndpoint))
+            .WithTags("ActivityAudit");
+    }
+}
+
 public sealed class GetAuditEventsEndpoint : IApiEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
@@ -23,8 +57,11 @@ public sealed class GetAuditEventsEndpoint : IApiEndpoint
                     [FromQuery] AuditCategoryCode? category,
                     [FromQuery] string? entityType,
                     [FromQuery] Guid? entityId,
+                    [FromQuery] AuditActionCode? action,
                     [FromQuery] DateTime? fromUtc,
                     [FromQuery] DateTime? toUtc,
+                    [FromQuery] string? sortBy,
+                    [FromQuery] string? sortDir,
                     [FromQuery] int? page,
                     [FromQuery] int? pageSize,
                     ClaimsPrincipal userPrincipal,
@@ -49,7 +86,10 @@ public sealed class GetAuditEventsEndpoint : IApiEndpoint
                         fromUtc,
                         toUtc,
                         page ?? 1,
-                        pageSize ?? 25);
+                        pageSize ?? 25,
+                        action,
+                        sortBy,
+                        sortDir);
 
                     var result = await auditQueryService.GetPagedAuditEventsAsync(
                         query,

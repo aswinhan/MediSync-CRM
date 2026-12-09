@@ -44,8 +44,10 @@ import {
   PullFromSalesforceModal,
 } from '../../components/directory';
 import {
+  AnchoredPortalMenu,
   Button,
   ConfirmDeleteModal,
+  CustomCheckbox,
   CustomSelect,
   StatusBadge,
 } from '../../components/ui';
@@ -102,8 +104,7 @@ interface ActiveFilterPill {
 
 interface OverflowMenuState {
   record: OrganizationProfileRecord;
-  topPx: number;
-  leftPx: number;
+  anchorEl: HTMLButtonElement;
 }
 
 const PROFILE_STATUS_BADGE_MAP: Record<ProfileStatus, BadgeVariant> = {
@@ -460,21 +461,20 @@ export function OrganizationDirectoryPage() {
         id: 'select',
         enableHiding: false,
         header: ({ table }) => (
-          <input
-            type="checkbox"
+          <CustomCheckbox
             aria-label="Select all organizations"
             checked={table.getIsAllRowsSelected()}
+            indeterminate={
+              table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
+            }
             onChange={table.getToggleAllRowsSelectedHandler()}
-            className="w-[16px] h-[16px] rounded-sm border-border text-primary focus:ring-primary"
           />
         ),
         cell: ({ row }) => (
-          <input
-            type="checkbox"
+          <CustomCheckbox
             aria-label={`Select ${row.original.organizationName}`}
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
-            className="w-[16px] h-[16px] rounded-sm border-border text-primary focus:ring-primary"
           />
         ),
       }),
@@ -667,12 +667,12 @@ export function OrganizationDirectoryPage() {
                 aria-label={`More actions for ${record.organizationName}`}
                 onClick={(event) => {
                   event.stopPropagation();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  setOverflowMenu({
-                    record,
-                    topPx: rect.bottom + 4,
-                    leftPx: Math.max(16, rect.right - 290),
-                  });
+                  const buttonEl = event.currentTarget;
+                  setOverflowMenu((prev) =>
+                    prev?.record.id === record.id
+                      ? null
+                      : { record, anchorEl: buttonEl },
+                  );
                 }}
                 className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors duration-150"
               >
@@ -798,8 +798,7 @@ export function OrganizationDirectoryPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isColumnsPopoverOpen}
                 leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() => {
                   setIsExportPopoverOpen(false);
                   setIsColumnsPopoverOpen((previous) => !previous);
                 }}
@@ -807,32 +806,34 @@ export function OrganizationDirectoryPage() {
                 Columns
               </Button>
 
-              {isColumnsPopoverOpen && (
-                <div className="absolute right-0 mt-1 z-30 w-[240px] rounded-lg border border-border-subtle bg-surface p-sm shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col gap-xs">
-                  <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
-                    Visible Columns
-                  </span>
-                  {table
-                    .getAllLeafColumns()
-                    .filter((columnItem) => columnItem.getCanHide())
-                    .map((columnItem) => (
-                      <label
-                        key={columnItem.id}
-                        className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={columnItem.getIsVisible()}
-                          onChange={columnItem.getToggleVisibilityHandler()}
-                          className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                        />
-                        <span>
-                          {COLUMN_LABEL_MAP[columnItem.id] ?? columnItem.id}
-                        </span>
-                      </label>
-                    ))}
-                </div>
-              )}
+              <AnchoredPortalMenu
+                isOpen={isColumnsPopoverOpen}
+                onClose={() => setIsColumnsPopoverOpen(false)}
+                anchorRef={columnsMenuRef}
+                minWidth={240}
+                className="p-sm flex flex-col gap-xs"
+              >
+                <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
+                  Visible Columns
+                </span>
+                {table
+                  .getAllLeafColumns()
+                  .filter((columnItem) => columnItem.getCanHide())
+                  .map((columnItem) => (
+                    <label
+                      key={columnItem.id}
+                      className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface select-none"
+                    >
+                      <CustomCheckbox
+                        checked={columnItem.getIsVisible()}
+                        onChange={columnItem.getToggleVisibilityHandler()}
+                      />
+                      <span>
+                        {COLUMN_LABEL_MAP[columnItem.id] ?? columnItem.id}
+                      </span>
+                    </label>
+                  ))}
+              </AnchoredPortalMenu>
             </div>
 
             {/* Export CSV/JSON Popover */}
@@ -841,8 +842,7 @@ export function OrganizationDirectoryPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isExportPopoverOpen}
                 leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() => {
                   setIsColumnsPopoverOpen(false);
                   setIsExportPopoverOpen((previous) => !previous);
                 }}
@@ -850,24 +850,29 @@ export function OrganizationDirectoryPage() {
                 Export CSV/JSON
               </Button>
 
-              {isExportPopoverOpen && (
-                <div className="absolute right-0 mt-1 z-30 w-[180px] rounded-lg border border-border-subtle bg-surface py-xs shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col">
-                  <button
-                    type="button"
-                    onClick={handleExportCsv}
-                    className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
-                  >
-                    Export Filtered CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportJson}
-                    className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
-                  >
-                    Export Filtered JSON
-                  </button>
-                </div>
-              )}
+              <AnchoredPortalMenu
+                isOpen={isExportPopoverOpen}
+                onClose={() => setIsExportPopoverOpen(false)}
+                anchorRef={exportMenuRef}
+                minWidth={180}
+                estimatedHeight={110}
+                className="py-xs flex flex-col"
+              >
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                >
+                  Export Filtered CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                >
+                  Export Filtered JSON
+                </button>
+              </AnchoredPortalMenu>
             </div>
           </div>
         </div>
@@ -1067,97 +1072,102 @@ export function OrganizationDirectoryPage() {
       </section>
 
       {/* 3-Dot Row Overflow Menu */}
-      {overflowMenu && (
-        <div
-          role="menu"
-          style={{ top: overflowMenu.topPx, left: overflowMenu.leftPx }}
-          className="fixed z-40 w-[290px] bg-surface border border-border-subtle rounded-lg shadow-[0_12px_32px_rgba(15,23,42,0.12)] py-xs"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!canEdit}
-            onClick={() => {
-              navigate(`/organizations/${overflowMenu.record.id}/edit`);
-              setOverflowMenu(null);
-            }}
-            className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
-          >
-            <Edit3 className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
-            <span>Edit Organization</span>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!canEdit}
-            onClick={() => {
-              navigate(`/organizations/${overflowMenu.record.id}/edit?step=2`);
-              setOverflowMenu(null);
-            }}
-            className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
-          >
-            <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
-            <span>Manage Service Locations</span>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!canEdit}
-            onClick={() => {
-              navigate(`/organizations/${overflowMenu.record.id}/edit?step=5`);
-              setOverflowMenu(null);
-            }}
-            className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
-          >
-            <FileCheck2 className="h-4 w-4 text-tertiary" aria-hidden="true" />
-            <span>Open Org PSV</span>
-          </button>
-
-          {canViewAudit && (
+      <AnchoredPortalMenu
+        isOpen={overflowMenu !== null}
+        onClose={() => setOverflowMenu(null)}
+        anchorEl={overflowMenu?.anchorEl ?? null}
+        minWidth={290}
+        estimatedHeight={250}
+        className="py-xs"
+      >
+        {overflowMenu && (
+          <div role="menu">
             <button
               type="button"
               role="menuitem"
+              disabled={!canEdit}
               onClick={() => {
-                navigate(ROUTE_PATH.AUDIT);
+                navigate(`/organizations/${overflowMenu.record.id}/edit`);
                 setOverflowMenu(null);
               }}
-              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
             >
-              <History
-                className="h-4 w-4 text-on-surface-muted"
-                aria-hidden="true"
-              />
-              <span>Activity Audit</span>
+              <Edit3 className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <span>Edit Organization</span>
             </button>
-          )}
 
-          {canDelete && (
-            <>
-              <div className="my-xs border-t border-border-subtle" />
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!canEdit}
+              onClick={() => {
+                navigate(`/organizations/${overflowMenu.record.id}/edit?step=2`);
+                setOverflowMenu(null);
+              }}
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
+            >
+              <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Manage Service Locations</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!canEdit}
+              onClick={() => {
+                navigate(`/organizations/${overflowMenu.record.id}/edit?step=5`);
+                setOverflowMenu(null);
+              }}
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50"
+            >
+              <FileCheck2 className="h-4 w-4 text-tertiary" aria-hidden="true" />
+              <span>Open Org PSV</span>
+            </button>
+
+            {canViewAudit && (
               <button
                 type="button"
                 role="menuitem"
-                title="RBAC Permission: organization:delete"
                 onClick={() => {
-                  setDeleteTarget(overflowMenu.record);
+                  navigate(ROUTE_PATH.AUDIT);
                   setOverflowMenu(null);
                 }}
-                className="w-full px-md py-sm text-left text-body-md text-error hover:bg-error-subtle flex items-center justify-between gap-sm"
+                className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
               >
-                <span className="flex items-center gap-sm">
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Delete Organization</span>
-                </span>
-                <span className="mono-id text-label-sm px-xs py-0.5 rounded-sm bg-error-subtle text-on-error-subtle">
-                  Admin Only
-                </span>
+                <History
+                  className="h-4 w-4 text-on-surface-muted"
+                  aria-hidden="true"
+                />
+                <span>Activity Audit</span>
               </button>
-            </>
-          )}
-        </div>
-      )}
+            )}
+
+            {canDelete && (
+              <>
+                <div className="my-xs border-t border-border-subtle" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  title="RBAC Permission: organization:delete"
+                  onClick={() => {
+                    setDeleteTarget(overflowMenu.record);
+                    setOverflowMenu(null);
+                  }}
+                  className="w-full px-md py-sm text-left text-body-md text-error hover:bg-error-subtle flex items-center justify-between gap-sm"
+                >
+                  <span className="flex items-center gap-sm">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Delete Organization</span>
+                  </span>
+                  <span className="mono-id text-label-sm px-xs py-0.5 rounded-sm bg-error-subtle text-on-error-subtle">
+                    Admin Only
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </AnchoredPortalMenu>
 
       <PullFromSalesforceModal
         isOpen={isPullModalOpen}

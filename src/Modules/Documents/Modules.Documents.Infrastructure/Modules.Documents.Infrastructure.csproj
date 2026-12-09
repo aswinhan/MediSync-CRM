@@ -8,6 +8,8 @@
     <ProjectReference Include="..\Modules.Documents.PublicApi\Modules.Documents.PublicApi.csproj" />
     <ProjectReference Include="..\Modules.Documents.Features\Modules.Documents.Features.csproj" />
     <ProjectReference Include="..\..\ActivityAudit\Modules.ActivityAudit.PublicApi\Modules.ActivityAudit.PublicApi.csproj" />
+    <ProjectReference Include="..\..\Practitioner\Modules.Practitioner.PublicApi\Modules.Practitioner.PublicApi.csproj" />
+    <ProjectReference Include="..\..\Organization\Modules.Organization.PublicApi\Modules.Organization.PublicApi.csproj" />
     <ProjectReference Include="..\..\..\Common\Modules.Common.Infrastructure\Modules.Common.Infrastructure.csproj" />
   </ItemGroup>
 

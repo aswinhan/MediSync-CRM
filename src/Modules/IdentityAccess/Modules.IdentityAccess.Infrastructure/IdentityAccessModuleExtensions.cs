@@ -68,14 +68,6 @@ public static class IdentityAccessModuleExtensions
         .AddEntityFrameworkStores<IdentityAccessDbContext>()
         .AddDefaultTokenProviders();
 
-        services.AddOpenIddict()
-            .AddCore(options =>
-            {
-                options.UseEntityFrameworkCore()
-                    .UseDbContext<IdentityAccessDbContext>()
-                    .ReplaceDefaultEntities<Guid>();
-            });
-
         services.AddOptions<MemoryDistributedCacheOptions>();
         services.TryAddSingleton<IDistributedCache, MemoryDistributedCache>();
         services.AddSingleton<RedisAuthTicketStore>();

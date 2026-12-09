@@ -9,6 +9,7 @@ import { Building2, Download, MapPin, Plus, Trash2, Users } from 'lucide-react';
 import {
   Button,
   ConditionalPanel,
+  CustomCheckbox,
   FormInput,
   FormSelect,
   StatusBadge,
@@ -271,14 +272,10 @@ export function Step1OrgIdentityContacts() {
                 Active CHAMPS enrollment
               </p>
             </div>
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('medicaidEnrolled')}
-            />
+            <CustomCheckbox {...register('medicaidEnrolled')} />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border select-none">
             <div>
               <p className="font-body text-body-sm font-semibold text-on-surface">
                 Medicare Enrolled
@@ -287,14 +284,10 @@ export function Step1OrgIdentityContacts() {
                 Medicare Part A/B certified
               </p>
             </div>
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('medicareEnrolled')}
-            />
+            <CustomCheckbox {...register('medicareEnrolled')} />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border select-none">
             <div>
               <p className="font-body text-body-sm font-semibold text-on-surface">
                 Interpretation Services
@@ -303,14 +296,10 @@ export function Step1OrgIdentityContacts() {
                 ASL &amp; multi-lingual support
               </p>
             </div>
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('interpretationServicesOffered')}
-            />
+            <CustomCheckbox {...register('interpretationServicesOffered')} />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2.5 hover:border-border select-none">
             <div>
               <p className="font-body text-body-sm font-semibold text-on-surface">
                 Organization Accredited
@@ -319,21 +308,13 @@ export function Step1OrgIdentityContacts() {
                 Synced with Step 3
               </p>
             </div>
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('isAccredited')}
-            />
+            <CustomCheckbox {...register('isAccredited')} />
           </label>
         </div>
 
         <div className="space-y-3 border-t border-border-subtle pt-4">
-          <label className="inline-flex cursor-pointer items-center gap-2.5 font-label text-label-lg text-on-surface">
-            <input
-              type="checkbox"
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              {...register('hasSpecialtyKnownFor')}
-            />
+          <label className="inline-flex cursor-pointer items-center gap-2.5 font-label text-label-lg text-on-surface select-none">
+            <CustomCheckbox {...register('hasSpecialtyKnownFor')} />
             Please indicate if you have a specialty known for
           </label>
 

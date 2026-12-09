@@ -1,6 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Search, X } from 'lucide-react';
 import type { SelectOption } from './FormSelect';
+import { computePortalPosition } from './portalPosition';
 
 export interface TagComboboxProps<TValue extends string = string> {
   label: string;
@@ -34,9 +36,28 @@ export function TagCombobox<TValue extends string = string>({
   const inputId = useId();
   const listboxId = `${inputId}-listbox`;
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerBoxRef = useRef<HTMLDivElement>(null);
+  const menuPortalRef = useRef<HTMLUListElement>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(0);
+  const [portalStyle, setPortalStyle] = useState<CSSProperties>({
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    zIndex: 9999,
+  });
+
+  const updateMenuPosition = useCallback(() => {
+    setPortalStyle(
+      computePortalPosition(triggerBoxRef.current, {
+        estimatedHeight: 240,
+        minWidth: 220,
+        matchTriggerWidth: true,
+        align: 'left',
+      }),
+    );
+  }, []);
 
   const optionLookup = useMemo(() => {
     const map = new Map<TValue, SelectOption<TValue>>();
@@ -60,20 +81,35 @@ export function TagCombobox<TValue extends string = string>({
   }, [options, searchQuery]);
 
   useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    updateMenuPosition();
+
     function handleOutsideClick(event: MouseEvent) {
       if (
-        containerRef.current &&
         event.target instanceof Node &&
-        !containerRef.current.contains(event.target)
+        !containerRef.current?.contains(event.target) &&
+        !menuPortalRef.current?.contains(event.target)
       ) {
         setIsOpen(false);
       }
     }
+
+    function handleViewportChange() {
+      updateMenuPosition();
+    }
+
     document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, []);
+  }, [isOpen, updateMenuPosition]);
 
   function toggleValue(optionValue: TValue) {
     if (disabled) {
@@ -163,6 +199,7 @@ export function TagCombobox<TValue extends string = string>({
 
       <div className="relative">
         <div
+          ref={triggerBoxRef}
           className={[
             'rounded-md border bg-surface p-sm flex flex-col gap-sm transition-colors duration-150',
             hasError ? 'border-error' : 'border-border focus-within:border-primary',
@@ -231,60 +268,67 @@ export function TagCombobox<TValue extends string = string>({
           </div>
         </div>
 
-        {isOpen && !disabled && (
-          <ul
-            id={listboxId}
-            role="listbox"
-            aria-multiselectable="true"
-            className="absolute z-30 mt-1 w-full max-h-60 overflow-y-auto rounded-md border border-border-subtle bg-surface py-xs shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
-          >
-            {filteredOptions.length === 0 ? (
-              <li className="px-md py-sm text-body-sm text-on-surface-muted">
-                {emptySearchMessage}
-              </li>
-            ) : (
-              filteredOptions.map((optionItem, optionIndex) => {
-                const isSelected = selectedValues.includes(optionItem.value);
-                const isHighlighted = optionIndex === highlightedIndex;
+        {isOpen &&
+          !disabled &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <ul
+              ref={menuPortalRef}
+              id={listboxId}
+              role="listbox"
+              aria-multiselectable="true"
+              data-medisync-select-portal="true"
+              style={portalStyle}
+              className="max-h-60 overflow-y-auto rounded-[8px] border border-border bg-surface py-1 shadow-[var(--shadow-overlay)]"
+            >
+              {filteredOptions.length === 0 ? (
+                <li className="px-md py-sm text-body-sm text-on-surface-muted">
+                  {emptySearchMessage}
+                </li>
+              ) : (
+                filteredOptions.map((optionItem, optionIndex) => {
+                  const isSelected = selectedValues.includes(optionItem.value);
+                  const isHighlighted = optionIndex === highlightedIndex;
 
-                return (
-                  <li
-                    key={optionItem.value}
-                    role="option"
-                    aria-selected={isSelected}
-                    aria-disabled={optionItem.disabled}
-                    onMouseEnter={() => setHighlightedIndex(optionIndex)}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      if (!optionItem.disabled) {
-                        toggleValue(optionItem.value);
-                      }
-                    }}
-                    className={[
-                      'px-md py-sm flex items-center justify-between gap-sm text-body-sm cursor-pointer transition-colors duration-100',
-                      isHighlighted ? 'bg-surface-subtle' : '',
-                      optionItem.disabled
-                        ? 'text-on-surface-muted opacity-50 cursor-not-allowed'
-                        : 'text-on-surface',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    <span className={isSelected ? 'font-label text-on-primary-subtle' : ''}>
-                      {optionItem.label}
-                    </span>
-                    {isSelected && (
-                      <Check
-                        className="h-4 w-4 text-primary shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </li>
-                );
-              })
-            )}
-          </ul>
-        )}
+                  return (
+                    <li
+                      key={optionItem.value}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-disabled={optionItem.disabled}
+                      onMouseEnter={() => setHighlightedIndex(optionIndex)}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        if (!optionItem.disabled) {
+                          toggleValue(optionItem.value);
+                        }
+                      }}
+                      className={[
+                        'px-md py-sm flex items-center justify-between gap-sm text-body-sm cursor-pointer transition-colors duration-100',
+                        isHighlighted ? 'bg-primary-subtle/60' : '',
+                        optionItem.disabled
+                          ? 'text-on-surface-muted opacity-50 cursor-not-allowed'
+                          : 'text-on-surface',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      <span className={isSelected ? 'font-label text-on-primary-subtle' : ''}>
+                        {optionItem.label}
+                      </span>
+                      {isSelected && (
+                        <Check
+                          className="h-4 w-4 text-primary shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </li>
+                  );
+                })
+              )}
+            </ul>,
+            document.body,
+          )}
       </div>
 
       {hasError ? (

@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ThemeToggleButton } from '../../components/theme/ThemeProvider';
-import { Button } from '../../components/ui';
+import { Button, CustomCheckbox } from '../../components/ui';
 import { BUTTON_VARIANT, ROUTE_PATH } from '../../types/constants';
 import { useAuth } from './authContextStore';
 
@@ -306,12 +306,10 @@ export function LoginPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-sm">
-                  <label className="inline-flex items-center gap-xs font-body text-body-sm text-on-surface cursor-pointer">
-                    <input
-                      type="checkbox"
+                  <label className="inline-flex items-center gap-2 font-body text-body-sm text-on-surface cursor-pointer select-none">
+                    <CustomCheckbox
                       checked={rememberMe}
                       onChange={(event) => setRememberMe(event.target.checked)}
-                      className="h-4 w-4 rounded border-border text-primary focus:ring-primary/25"
                     />
                     <span>Remember me</span>
                   </label>

@@ -18,4 +18,9 @@ public enum AuditAction
     LoginFailed = 13,
     RolePermissionUpdated = 14,
     UserStatusChanged = 15,
+    UserRegistered = 16,
+    UserRoleChanged = 17,
+    DocumentArchived = 18,
+    SalesforceSettingsUpdated = 19,
+    ServiceCatalogSynced = 20,
 }

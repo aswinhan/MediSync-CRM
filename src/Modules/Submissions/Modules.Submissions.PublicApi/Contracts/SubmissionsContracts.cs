@@ -102,3 +102,57 @@ public sealed record PagedSubmissionJobsResponse(
     int Page,
     int PageSize,
     int TotalCount);
+
+public sealed record SyncQueueSummaryDto(
+    int ReadyToSync,
+    int Syncing,
+    int SyncedToday,
+    int SyncFailed);
+
+public sealed record SyncQueueItemDto(
+    string ItemKey,
+    SubmissionEntityTypeCode EntityType,
+    Guid EntityId,
+    string DisplayName,
+    string? SalesforceProfileId,
+    string ProfileStatus,
+    string PsvStatus,
+    string SyncStatus,
+    SubmissionDispatchTierCode RecommendedTier,
+    int EstimatedSubrequests,
+    long EstimatedBase64Bytes,
+    bool ReadinessPassed,
+    int ValidationErrorCount,
+    bool IsPostPublishAmendment,
+    string? ChangeLogSummary,
+    Guid? SubmissionJobId,
+    string? JobStatus,
+    string? ErrorMessage,
+    DateTime? LastActivityUtc);
+
+public sealed record BatchSyncItemRequest(
+    SubmissionEntityTypeCode EntityType,
+    Guid EntityId);
+
+public sealed record BatchSyncRequest(
+    IReadOnlyList<BatchSyncItemRequest> Items,
+    string? TargetEnvironment = null);
+
+public sealed record BatchSyncItemResultDto(
+    SubmissionEntityTypeCode EntityType,
+    Guid EntityId,
+    string DisplayName,
+    bool Succeeded,
+    Guid? SubmissionJobId,
+    string? SalesforceProfileId,
+    string? DispatchTier,
+    int SyncedDocumentCount,
+    string? ErrorCode,
+    string? ErrorMessage);
+
+public sealed record BatchSyncResponseDto(
+    Guid BatchId,
+    int TotalRequested,
+    int SucceededCount,
+    int FailedCount,
+    IReadOnlyList<BatchSyncItemResultDto> Results);

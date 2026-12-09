@@ -1,3 +1,7 @@
+export {
+  AnchoredPortalMenu,
+  type AnchoredPortalMenuProps,
+} from './AnchoredPortalMenu';
 export { Button, type ButtonProps } from './Button';
 export {
   ConditionalPanel,
@@ -8,6 +12,10 @@ export {
   type ConfirmDeleteModalProps,
 } from './ConfirmDeleteModal';
 export {
+  CustomCheckbox,
+  type CustomCheckboxProps,
+} from './CustomCheckbox';
+export {
   CustomDatePicker,
   FormDatePicker,
   type CustomDatePickerProps,
@@ -17,6 +25,10 @@ export {
   CustomSelect,
   type CustomSelectProps,
 } from './CustomSelect';
+export {
+  ExpandableVerificationUploadCard,
+  type ExpandableVerificationUploadCardProps,
+} from './ExpandableVerificationUploadCard';
 export { FormInput, type FormInputProps } from './FormInput';
 export {
   FormSelect,

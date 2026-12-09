@@ -3,6 +3,10 @@
     <ProjectReference Include="..\Modules.Submissions.Domain\Modules.Submissions.Domain.csproj" />
     <ProjectReference Include="..\Modules.Submissions.PublicApi\Modules.Submissions.PublicApi.csproj" />
     <ProjectReference Include="..\Modules.Submissions.Features\Modules.Submissions.Features.csproj" />
+    <ProjectReference Include="..\..\Practitioner\Modules.Practitioner.PublicApi\Modules.Practitioner.PublicApi.csproj" />
+    <ProjectReference Include="..\..\Organization\Modules.Organization.PublicApi\Modules.Organization.PublicApi.csproj" />
+    <ProjectReference Include="..\..\Documents\Modules.Documents.PublicApi\Modules.Documents.PublicApi.csproj" />
+    <ProjectReference Include="..\..\SalesforceIntegration\Modules.SalesforceIntegration.PublicApi\Modules.SalesforceIntegration.PublicApi.csproj" />
     <ProjectReference Include="..\..\..\Common\Modules.Common.Infrastructure\Modules.Common.Infrastructure.csproj" />
   </ItemGroup>
 

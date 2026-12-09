@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -59,5 +60,99 @@ public sealed class GetSubmissionByIdEndpoint : IApiEndpoint
             .RequireAuthorization(IdentityPermissionCodes.AuditView)
             .WithName(nameof(GetSubmissionByIdEndpoint))
             .WithTags("Submissions");
+    }
+}
+
+public sealed class GetSyncQueueSummaryEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapGet(
+                "/sync-queue/summary",
+                async (
+                    ISyncQueueWorkflowService syncQueueService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var result = await syncQueueService.GetSummaryAsync(cancellationToken);
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.SalesforcePush)
+            .WithName(nameof(GetSyncQueueSummaryEndpoint))
+            .WithTags("SyncQueue");
+    }
+}
+
+public sealed class GetSyncQueueEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapGet(
+                "/sync-queue",
+                async (
+                    [FromQuery] string? tab,
+                    [FromQuery] string? search,
+                    [FromQuery] string? entityType,
+                    [FromQuery] int? page,
+                    [FromQuery] int? pageSize,
+                    ISyncQueueWorkflowService syncQueueService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var result = await syncQueueService.QuerySyncQueueAsync(
+                        tab,
+                        search,
+                        entityType,
+                        page ?? 1,
+                        pageSize ?? 25,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.SalesforcePush)
+            .WithName(nameof(GetSyncQueueEndpoint))
+            .WithTags("SyncQueue");
+    }
+}
+
+public sealed class BatchPushSyncQueueEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapPost(
+                "/sync-queue/batch-push",
+                async (
+                    [FromBody] BatchSyncRequest request,
+                    HttpContext httpContext,
+                    ISyncQueueWorkflowService syncQueueService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var actor = ResolveActor(httpContext);
+                    var result = await syncQueueService.BatchPushAsync(
+                        request,
+                        actor,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.SalesforcePush)
+            .WithName(nameof(BatchPushSyncQueueEndpoint))
+            .WithTags("SyncQueue");
+    }
+
+    private static SyncQueueActorContext ResolveActor(HttpContext httpContext)
+    {
+        var user = httpContext.User;
+        var rawUserId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
+        var userId = Guid.TryParse(rawUserId, out var parsed) ? parsed : Guid.Empty;
+        var email = user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name ?? "system@medisync.local";
+        var roles = string.Join(",", user.FindAll(ClaimTypes.Role).Select(claim => claim.Value));
+        if (string.IsNullOrWhiteSpace(roles))
+        {
+            roles = "System";
+        }
+
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var correlationId = httpContext.TraceIdentifier;
+
+        return new SyncQueueActorContext(userId, email, roles, ip, correlationId);
     }
 }

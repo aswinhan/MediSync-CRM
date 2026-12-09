@@ -16,12 +16,15 @@ using Modules.SalesforceIntegration.Domain.Enums;
 using Modules.SalesforceIntegration.Infrastructure.Configuration;
 using Modules.SalesforceIntegration.Infrastructure.Http;
 using Modules.SalesforceIntegration.Infrastructure.Persistence;
+using Modules.SalesforceIntegration.Infrastructure.Security;
 using Modules.SalesforceIntegration.PublicApi.Contracts;
 
 namespace Modules.SalesforceIntegration.Infrastructure.Services;
 
 public sealed class SalesforceMetadataService(
     SalesforceApiClient apiClient,
+    SalesforceEnvironmentResolver environmentResolver,
+    SalesforceSecretProtector secretProtector,
     SalesforceIntegrationDbContext dbContext,
     IDistributedCache distributedCache,
     IOptionsMonitor<SalesforceOptions> optionsMonitor,
@@ -30,7 +33,6 @@ public sealed class SalesforceMetadataService(
     IAuditModuleApi auditModuleApi,
     IDateTimeProvider dateTimeProvider)
 {
-    private const string ActiveEnvironmentCacheKey = "sf:active_environment";
     private static readonly TimeSpan MetadataCacheTtl = TimeSpan.FromHours(24);
     private static readonly Guid DefaultStateRowId = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
@@ -43,60 +45,58 @@ public sealed class SalesforceMetadataService(
             return requestedOverride.Value;
         }
 
-        var cachedValue = await distributedCache.GetStringAsync(ActiveEnvironmentCacheKey, cancellationToken);
-        if (!string.IsNullOrWhiteSpace(cachedValue) &&
-            Enum.TryParse<SalesforceEnvironmentCode>(cachedValue, ignoreCase: true, out var parsedFromCache))
-        {
-            return parsedFromCache;
-        }
-
-        var dbState = await dbContext.EnvironmentStates
-            .AsNoTracking()
-            .SingleOrDefaultAsync(state => state.Id == DefaultStateRowId, cancellationToken);
-
-        if (dbState is not null)
-        {
-            var resolved = (SalesforceEnvironmentCode)dbState.ActiveEnvironment;
-            await distributedCache.SetStringAsync(
-                ActiveEnvironmentCacheKey,
-                resolved.ToString(),
-                cancellationToken);
-            return resolved;
-        }
-
-        return optionsMonitor.CurrentValue.ActiveEnvironment;
+        var active = await environmentResolver.GetActiveEnvironmentAsync(cancellationToken);
+        return active.Environment;
     }
 
-    public async Task<Result<SalesforceEnvironmentConfigDto>> GetEnvironmentConfigurationAsync(
+    public async Task<Result<SalesforceEnvironmentOverviewDto>> GetEnvironmentConfigurationAsync(
         CancellationToken cancellationToken)
     {
-        var active = await ResolveActiveEnvironmentAsync(null, cancellationToken);
-        var options = optionsMonitor.CurrentValue;
+        var active = await environmentResolver.GetActiveEnvironmentAsync(cancellationToken);
+        var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
+            dbContext,
+            optionsMonitor.CurrentValue,
+            cancellationToken);
 
-        var items = Enum.GetValues<SalesforceEnvironmentCode>()
-            .Select(env =>
-            {
-                var endpoint = options.ResolveEnvironment(env);
-                return new SalesforceEnvironmentItemDto(
-                    env,
-                    endpoint.BaseUrl,
-                    endpoint.TokenUrl,
-                    string.IsNullOrWhiteSpace(endpoint.ApiVersion) ? options.ApiVersion : endpoint.ApiVersion,
-                    endpoint.IsConfigured);
-            })
+        var items = rows
+            .Select(row => SalesforceEnvironmentResolver.MergeWithConfiguration(
+                row,
+                optionsMonitor.CurrentValue,
+                secretProtector))
+            .Select(resolved => new SalesforceEnvironmentItemDto(
+                resolved.Environment,
+                resolved.BaseUrl,
+                resolved.TokenUrl,
+                resolved.ApiVersion,
+                resolved.IsConfigured))
             .ToArray();
 
-        return Result.Success(new SalesforceEnvironmentConfigDto(
-            active,
-            options.ApiVersion,
+        return Result.Success(new SalesforceEnvironmentOverviewDto(
+            active.Environment,
+            active.ApiVersion,
             items));
     }
 
-    public async Task<Result<SalesforceEnvironmentConfigDto>> SwitchEnvironmentAsync(
+    public async Task<Result<SalesforceEnvironmentOverviewDto>> SwitchEnvironmentAsync(
         SalesforceEnvironmentCode targetEnvironment,
         string actorEmail,
         CancellationToken cancellationToken)
     {
+        var utcNow = dateTimeProvider.UtcNow;
+        var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
+            dbContext,
+            optionsMonitor.CurrentValue,
+            cancellationToken);
+
+        var targetKey = targetEnvironment.ToString();
+        foreach (var row in rows)
+        {
+            row.SetActive(
+                string.Equals(row.EnvironmentKey, targetKey, StringComparison.OrdinalIgnoreCase),
+                actorEmail,
+                utcNow);
+        }
+
         var dbState = await dbContext.EnvironmentStates
             .SingleOrDefaultAsync(state => state.Id == DefaultStateRowId, cancellationToken);
 
@@ -115,13 +115,261 @@ public sealed class SalesforceMetadataService(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        await distributedCache.SetStringAsync(
-            ActiveEnvironmentCacheKey,
-            targetEnvironment.ToString(),
-            cancellationToken);
+        await environmentResolver.EvictAllCachesAsync(cancellationToken);
 
         return await GetEnvironmentConfigurationAsync(cancellationToken);
     }
+
+    public async Task<Result<SalesforceSettingsResponse>> GetSettingsAsync(
+        CancellationToken cancellationToken)
+    {
+        var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
+            dbContext,
+            optionsMonitor.CurrentValue,
+            cancellationToken);
+
+        var orderedRows = rows
+            .OrderBy(row => GetEnvironmentSortOrder(row.EnvironmentKey))
+            .ToArray();
+
+        var activeRow = orderedRows.FirstOrDefault(row => row.IsActiveEnvironment) ?? orderedRows[0];
+
+        var dtos = orderedRows
+            .Select(row =>
+            {
+                var resolved = SalesforceEnvironmentResolver.MergeWithConfiguration(
+                    row,
+                    optionsMonitor.CurrentValue,
+                    secretProtector);
+
+                return new SalesforceEnvironmentConfigDto(
+                    row.Id,
+                    row.EnvironmentKey,
+                    row.DisplayName,
+                    resolved.BaseUrl,
+                    resolved.TokenUrl,
+                    resolved.ApiVersion,
+                    resolved.ClientId,
+                    SalesforceSecretProtector.Mask(resolved.ClientSecret),
+                    resolved.IntegrationUsername,
+                    row.IsActiveEnvironment,
+                    row.LastConnectionTestUtc,
+                    row.LastConnectionTestSucceeded,
+                    row.LastCatalogSyncUtc,
+                    row.ActiveServiceListingCount,
+                    row.ModifiedBy,
+                    row.ModifiedOnUtc);
+            })
+            .ToArray();
+
+        return Result.Success(new SalesforceSettingsResponse(activeRow.EnvironmentKey, dtos));
+    }
+
+    public async Task<Result<SalesforceSettingsResponse>> UpdateSettingsAsync(
+        string environmentKey,
+        UpdateSalesforceEnvironmentSettingsRequest request,
+        Guid actorUserId,
+        string actorEmail,
+        string actorRoleSnapshot,
+        string clientIp,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
+            dbContext,
+            optionsMonitor.CurrentValue,
+            cancellationToken);
+
+        var targetEntity = rows.FirstOrDefault(row =>
+            string.Equals(row.EnvironmentKey, environmentKey.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (targetEntity is null)
+        {
+            return Error.NotFound(
+                "Salesforce.EnvironmentNotFound",
+                $"Salesforce environment '{environmentKey}' was not found.");
+        }
+
+        if (!Uri.TryCreate(request.BaseUrl?.Trim(), UriKind.Absolute, out _) ||
+            !Uri.TryCreate(request.TokenUrl?.Trim(), UriKind.Absolute, out _))
+        {
+            return Error.Validation(
+                "Salesforce.InvalidEndpointUrls",
+                "Valid absolute BaseUrl and TokenUrl values are required.");
+        }
+
+        var utcNow = dateTimeProvider.UtcNow;
+        var encryptedSecret = SalesforceSecretProtector.IsMaskedOrEmpty(request.NewClientSecret)
+            ? null
+            : secretProtector.Protect(request.NewClientSecret!);
+
+        var willActivate = request.IsActiveEnvironment;
+        if (willActivate)
+        {
+            foreach (var row in rows.Where(candidate => candidate.Id != targetEntity.Id))
+            {
+                if (row.IsActiveEnvironment)
+                {
+                    row.SetActive(false, actorEmail, utcNow);
+                }
+            }
+        }
+
+        var effectiveActiveFlag = willActivate ||
+            (targetEntity.IsActiveEnvironment && rows.All(candidate => candidate.Id == targetEntity.Id || !candidate.IsActiveEnvironment));
+
+        var previousBaseUrl = targetEntity.BaseUrl;
+        var previousClientId = targetEntity.ClientId;
+        var previousWasActive = targetEntity.IsActiveEnvironment;
+
+        targetEntity.UpdateSettings(
+            request.BaseUrl!,
+            request.TokenUrl!,
+            request.ApiVersion,
+            request.ClientId ?? string.Empty,
+            request.IntegrationUsername ?? string.Empty,
+            effectiveActiveFlag,
+            encryptedSecret,
+            actorEmail,
+            utcNow);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await environmentResolver.EvictAllCachesAsync(cancellationToken);
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorUserId,
+                actorEmail,
+                actorRoleSnapshot,
+                clientIp,
+                correlationId,
+                AuditCategoryCode.SalesforceIntegration,
+                AuditActionCode.SalesforceSettingsUpdated,
+                "SalesforceEnvironment",
+                targetEntity.Id,
+                targetEntity.DisplayName,
+                $"Updated Salesforce settings for '{targetEntity.EnvironmentKey}'" +
+                (encryptedSecret is not null ? " (ClientSecret rotated)" : string.Empty),
+                ExplicitDiffs:
+                [
+                    new AuditFieldDiffDto("BaseUrl", "Base URL", previousBaseUrl, targetEntity.BaseUrl),
+                    new AuditFieldDiffDto("ClientId", "Client ID", previousClientId, targetEntity.ClientId),
+                    new AuditFieldDiffDto("IsActiveEnvironment", "Active Environment", previousWasActive.ToString(), targetEntity.IsActiveEnvironment.ToString()),
+                    new AuditFieldDiffDto("ClientSecret", "Client Secret", "••••••••", encryptedSecret is not null ? "Rotated" : "Unchanged"),
+                ]),
+            cancellationToken);
+
+        return await GetSettingsAsync(cancellationToken);
+    }
+
+    public async Task<Result<SalesforceConnectionTestResultDto>> TestConnectionAsync(
+        string environmentKey,
+        CancellationToken cancellationToken)
+    {
+        var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
+            dbContext,
+            optionsMonitor.CurrentValue,
+            cancellationToken);
+
+        var targetEntity = rows.FirstOrDefault(row =>
+            string.Equals(row.EnvironmentKey, environmentKey.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (targetEntity is null)
+        {
+            return Error.NotFound(
+                "Salesforce.EnvironmentNotFound",
+                $"Salesforce environment '{environmentKey}' was not found.");
+        }
+
+        var resolvedEnv = SalesforceEnvironmentResolver.MergeWithConfiguration(
+            targetEntity,
+            optionsMonitor.CurrentValue,
+            secretProtector);
+
+        var testResult = await apiClient.TestConnectionAsync(resolvedEnv, cancellationToken);
+        targetEntity.RecordConnectionTest(testResult.Succeeded, dateTimeProvider.UtcNow);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await distributedCache.RemoveAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey, cancellationToken);
+
+        return Result.Success(testResult);
+    }
+
+    public async Task<Result<SalesforceCatalogSyncResultDto>> SyncCatalogAsync(
+        Guid actorUserId,
+        string actorEmail,
+        string actorRoleSnapshot,
+        string clientIp,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        var activeEnv = await environmentResolver.GetActiveEnvironmentAsync(cancellationToken);
+
+        var listingsResult = await GetServiceListingsAsync(
+            forceRefresh: true,
+            activeEnv.Environment,
+            cancellationToken);
+
+        if (listingsResult.IsFailure)
+        {
+            return listingsResult.Error;
+        }
+
+        var recordTypesResult = await GetRecordTypesAsync(
+            forceRefresh: true,
+            activeEnv.Environment,
+            cancellationToken);
+
+        if (recordTypesResult.IsFailure)
+        {
+            return recordTypesResult.Error;
+        }
+
+        var syncedAtUtc = dateTimeProvider.UtcNow;
+        var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
+            dbContext,
+            optionsMonitor.CurrentValue,
+            cancellationToken);
+
+        var activeRow = rows.FirstOrDefault(row =>
+            string.Equals(row.EnvironmentKey, activeEnv.EnvironmentKey, StringComparison.OrdinalIgnoreCase));
+
+        if (activeRow is not null)
+        {
+            activeRow.RecordCatalogSync(listingsResult.Value.Count, syncedAtUtc);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await distributedCache.RemoveAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey, cancellationToken);
+        }
+
+        await auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                actorUserId,
+                actorEmail,
+                actorRoleSnapshot,
+                clientIp,
+                correlationId,
+                AuditCategoryCode.SalesforceIntegration,
+                AuditActionCode.ServiceCatalogSynced,
+                "SalesforceEnvironment",
+                activeRow?.Id ?? Guid.Empty,
+                activeEnv.DisplayName,
+                $"Synchronized {listingsResult.Value.Count} active Service_Listing__c and {recordTypesResult.Value.Count} RecordType records from '{activeEnv.EnvironmentKey}'."),
+            cancellationToken);
+
+        return Result.Success(new SalesforceCatalogSyncResultDto(
+            syncedAtUtc,
+            listingsResult.Value.Count,
+            recordTypesResult.Value.Count));
+    }
+
+    private static int GetEnvironmentSortOrder(string key) => key.ToUpperInvariant() switch
+    {
+        "SIT" => 1,
+        "UAT" => 2,
+        "TRAINING" => 3,
+        "PROD" => 4,
+        _ => 99,
+    };
 
     public async Task<Result<IReadOnlyList<SalesforceServiceListingItemDto>>> GetServiceListingsAsync(
         bool forceRefresh,

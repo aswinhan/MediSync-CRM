@@ -173,7 +173,59 @@ public sealed class AuditModuleApi(
             currentSnapshotJson,
             updatedDocumentTypes);
 
-    public async Task<Result<PagedAuditEventsResponse>> GetPagedAuditEventsAsync(
+    public async Task<Result<AuditSummaryDto>> GetSummaryAsync(
+        Guid currentUserId,
+        bool hasFullAuditAccess,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.ActivityEvents.AsNoTracking();
+        if (!hasFullAuditAccess)
+        {
+            query = query.Where(activityEvent => activityEvent.ActorUserId == currentUserId);
+        }
+
+        var thirtyDaysAgo = dateTimeProvider.UtcNow.AddDays(-30);
+
+        var totalLoggedEvents30d = await query
+            .CountAsync(activityEvent => activityEvent.TimestampUtc >= thirtyDaysAgo, cancellationToken);
+
+        var profilesCreatedAndPublished = await query
+            .CountAsync(
+                activityEvent =>
+                    (activityEvent.EntityType == "Practitioner" || activityEvent.EntityType == "Organization") &&
+                    (activityEvent.Action == AuditAction.Created || activityEvent.Action == AuditAction.PushSucceeded),
+                cancellationToken);
+
+        var pushSucceededCount = await query
+            .CountAsync(activityEvent => activityEvent.Action == AuditAction.PushSucceeded, cancellationToken);
+
+        var pushFailedCount = await query
+            .CountAsync(activityEvent => activityEvent.Action == AuditAction.PushFailed, cancellationToken);
+
+        var dispatchesCount = pushSucceededCount + pushFailedCount;
+        var successRate = dispatchesCount == 0
+            ? 100.0
+            : Math.Round(pushSucceededCount * 100.0 / dispatchesCount, 1);
+
+        var adminDeletesAndRbacChangesCount = await query
+            .CountAsync(
+                activityEvent =>
+                    activityEvent.Action == AuditAction.SoftDeleted ||
+                    activityEvent.Action == AuditAction.DocumentArchived ||
+                    activityEvent.Action == AuditAction.RolePermissionUpdated ||
+                    activityEvent.Action == AuditAction.UserStatusChanged ||
+                    activityEvent.Action == AuditAction.UserRoleChanged,
+                cancellationToken);
+
+        return Result.Success(new AuditSummaryDto(
+            totalLoggedEvents30d,
+            profilesCreatedAndPublished,
+            dispatchesCount,
+            successRate,
+            adminDeletesAndRbacChangesCount));
+    }
+
+    public async Task<Result<PagedResult<AuditEventSummaryDto>>> GetPagedAuditEventsAsync(
         AuditQueryParameters query,
         Guid currentUserId,
         bool hasFullAuditAccess,
@@ -183,16 +235,16 @@ public sealed class AuditModuleApi(
         var normalizedPageSize = Math.Clamp(query.PageSize, 1, 200);
 
         var filteredQuery = BuildFilteredQuery(query, currentUserId, hasFullAuditAccess);
+        var sortedQuery = ApplySort(filteredQuery, query.SortBy, query.SortDir);
 
-        var totalCount = await filteredQuery.CountAsync(cancellationToken);
+        var totalCount = await sortedQuery.CountAsync(cancellationToken);
 
-        var rows = await filteredQuery
-            .OrderByDescending(activityEvent => activityEvent.SequenceNumber)
+        var rows = await sortedQuery
             .Skip((normalizedPage - 1) * normalizedPageSize)
             .Take(normalizedPageSize)
             .ToListAsync(cancellationToken);
 
-        var items = rows.Select(row => new AuditEventSummaryResponse(
+        var items = rows.Select(row => new AuditEventSummaryDto(
             row.SequenceNumber,
             row.EventId,
             row.TimestampUtc,
@@ -209,7 +261,7 @@ public sealed class AuditModuleApi(
             row.BeforeAfterDiff?.Count ?? 0,
             row.CurrentRowHash)).ToArray();
 
-        return Result.Success(new PagedAuditEventsResponse(
+        return Result.Success(new PagedResult<AuditEventSummaryDto>(
             items,
             normalizedPage,
             normalizedPageSize,
@@ -222,28 +274,29 @@ public sealed class AuditModuleApi(
         bool hasFullAuditAccess,
         CancellationToken cancellationToken)
     {
-        var query = dbContext.ActivityEvents
-            .AsNoTracking()
-            .Where(activityEvent => activityEvent.EventId == eventId);
-
-        if (!hasFullAuditAccess)
-        {
-            query = query.Where(activityEvent => activityEvent.ActorUserId == currentUserId);
-        }
-
-        var row = await query.SingleOrDefaultAsync(cancellationToken);
+        var row = await BuildReadQuery()
+            .Where(activityEvent => activityEvent.EventId == eventId)
+            .Where(activityEvent => hasFullAuditAccess || activityEvent.ActorUserId == currentUserId)
+            .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
         {
             return Error.NotFound("ActivityAudit.EventNotFound", $"Audit event '{eventId}' was not found.");
         }
 
-        var diffDtos = (row.BeforeAfterDiff ?? [])
+        var diffList = row.BeforeAfterDiff ?? [];
+        var diffDtos = diffList
             .Select(diff => new AuditFieldDiffDto(
                 diff.FieldPath,
                 diff.FieldLabel,
                 diff.BeforeValue,
                 diff.AfterValue))
             .ToArray();
+
+        var changeLogPreview = jsonDiffEngine.GenerateChangeLogPreview(
+            diffList,
+            row.EntityDisplayName,
+            row.Action.ToString(),
+            row.Reason);
 
         return Result.Success(new AuditEventDetailResponse(
             row.SequenceNumber,
@@ -262,7 +315,8 @@ public sealed class AuditModuleApi(
             row.Reason,
             diffDtos,
             row.PreviousRowHash,
-            row.CurrentRowHash));
+            row.CurrentRowHash,
+            changeLogPreview));
     }
 
     public async Task<Result<AuditChainVerificationResponse>> VerifyHashChainAsync(
@@ -356,7 +410,7 @@ public sealed class AuditModuleApi(
         Guid currentUserId,
         bool hasFullAuditAccess)
     {
-        var queryable = dbContext.ActivityEvents.AsNoTracking();
+        var queryable = BuildReadQuery();
 
         if (!hasFullAuditAccess)
         {
@@ -367,6 +421,12 @@ public sealed class AuditModuleApi(
         {
             var domainCategory = (AuditCategory)query.Category.Value;
             queryable = queryable.Where(activityEvent => activityEvent.Category == domainCategory);
+        }
+
+        if (query.Action.HasValue)
+        {
+            var domainAction = (AuditAction)query.Action.Value;
+            queryable = queryable.Where(activityEvent => activityEvent.Action == domainAction);
         }
 
         if (!string.IsNullOrWhiteSpace(query.EntityType))
@@ -401,6 +461,43 @@ public sealed class AuditModuleApi(
         }
 
         return queryable;
+    }
+
+    private IQueryable<ActivityEventEntity> BuildReadQuery() =>
+        dbContext.Database.IsRelational()
+            ? dbContext.ActivityEvents.AsNoTracking()
+            : dbContext.ActivityEvents;
+
+    private static IQueryable<ActivityEventEntity> ApplySort(
+        IQueryable<ActivityEventEntity> queryable,
+        string? sortBy,
+        string? sortDir)
+    {
+        var isAscending = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        return (sortBy?.ToLowerInvariant()) switch
+        {
+            "timestamputc" => isAscending
+                ? queryable.OrderBy(e => e.TimestampUtc)
+                : queryable.OrderByDescending(e => e.TimestampUtc),
+            "actoremail" => isAscending
+                ? queryable.OrderBy(e => e.ActorEmail)
+                : queryable.OrderByDescending(e => e.ActorEmail),
+            "category" => isAscending
+                ? queryable.OrderBy(e => e.Category)
+                : queryable.OrderByDescending(e => e.Category),
+            "action" => isAscending
+                ? queryable.OrderBy(e => e.Action)
+                : queryable.OrderByDescending(e => e.Action),
+            "entitytype" => isAscending
+                ? queryable.OrderBy(e => e.EntityType)
+                : queryable.OrderByDescending(e => e.EntityType),
+            "entitydisplayname" => isAscending
+                ? queryable.OrderBy(e => e.EntityDisplayName)
+                : queryable.OrderByDescending(e => e.EntityDisplayName),
+            _ => isAscending
+                ? queryable.OrderBy(e => e.SequenceNumber)
+                : queryable.OrderByDescending(e => e.SequenceNumber),
+        };
     }
 
     private IReadOnlyList<AuditFieldDiff> BuildFieldDiffList(RecordAuditEventRequest request)

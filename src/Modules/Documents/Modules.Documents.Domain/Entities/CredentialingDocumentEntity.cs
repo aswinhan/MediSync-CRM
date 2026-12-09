@@ -17,6 +17,8 @@ public sealed class CredentialingDocumentEntity
 
     public UcDocumentType UcDocumentType { get; init; }
 
+    public DocumentCategory DocumentCategory { get; private set; }
+
     public string FileName { get; init; } = string.Empty;
 
     public long SizeBytes { get; init; }
@@ -28,6 +30,14 @@ public sealed class CredentialingDocumentEntity
     public DateOnly? ExpirationDate { get; private set; }
 
     public CredentialingDocumentStatus DocumentStatus { get; private set; }
+
+    public DocumentSyncStatus SyncStatus { get; private set; }
+
+    public string? SalesforceContentVersionId { get; private set; }
+
+    public Guid UploadedByUserId { get; private set; }
+
+    public string UploadedByEmail { get; private set; } = string.Empty;
 
     public bool IsSuperseded { get; private set; }
 
@@ -64,7 +74,10 @@ public sealed class CredentialingDocumentEntity
         string sha256Hash,
         string blobPath,
         DateOnly? expirationDate,
-        DateOnly currentDate)
+        DateOnly currentDate,
+        Guid uploadedByUserId,
+        string uploadedByEmail,
+        DocumentCategory? explicitCategory = null)
     {
         var computedStatus = expirationDate.HasValue && expirationDate.Value < currentDate
             ? CredentialingDocumentStatus.Expired
@@ -77,12 +90,19 @@ public sealed class CredentialingDocumentEntity
             OwnerEntityId = ownerEntityId,
             ChildItemKey = string.IsNullOrWhiteSpace(childItemKey) ? null : childItemKey.Trim(),
             UcDocumentType = ucDocumentType,
+            DocumentCategory = explicitCategory ?? ucDocumentType.ResolveDefaultCategory(),
             FileName = fileName,
             SizeBytes = sizeBytes,
             Sha256Hash = sha256Hash,
             BlobPath = blobPath,
             ExpirationDate = expirationDate,
             DocumentStatus = computedStatus,
+            SyncStatus = DocumentSyncStatus.PendingSync,
+            SalesforceContentVersionId = null,
+            UploadedByUserId = uploadedByUserId,
+            UploadedByEmail = string.IsNullOrWhiteSpace(uploadedByEmail)
+                ? "system@medisync.local"
+                : uploadedByEmail.Trim(),
             IsSuperseded = false,
             SupersededById = null,
         };
@@ -92,6 +112,18 @@ public sealed class CredentialingDocumentEntity
     {
         IsSuperseded = true;
         SupersededById = replacementDocumentId;
+        SyncStatus = DocumentSyncStatus.Superseded;
+    }
+
+    public void MarkSynced(string contentVersionId)
+    {
+        if (string.IsNullOrWhiteSpace(contentVersionId))
+        {
+            return;
+        }
+
+        SalesforceContentVersionId = contentVersionId.Trim();
+        SyncStatus = DocumentSyncStatus.Synced;
     }
 
     public void UpdateMetadata(

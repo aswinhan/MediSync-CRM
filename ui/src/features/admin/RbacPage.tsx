@@ -36,7 +36,9 @@ import {
 } from 'lucide-react';
 import { DataTablePagination } from '../../components/directory';
 import {
+  AnchoredPortalMenu,
   Button,
+  CustomCheckbox,
   CustomSelect,
   FormInput,
   FormSelect,
@@ -932,8 +934,7 @@ export function RbacPage() {
                   variant={BUTTON_VARIANT.SECONDARY}
                   aria-expanded={isColumnsPopoverOpen}
                   leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
-                  onClick={(event) => {
-                    event.stopPropagation();
+                  onClick={() => {
                     setIsExportPopoverOpen(false);
                     setIsColumnsPopoverOpen((previous) => !previous);
                   }}
@@ -941,32 +942,34 @@ export function RbacPage() {
                   Columns
                 </Button>
 
-                {isColumnsPopoverOpen && (
-                  <div className="absolute right-0 mt-1 z-30 w-[220px] rounded-lg border border-border-subtle bg-surface p-sm shadow-[0_12px_32px_rgba(15,23,42,0.16)] flex flex-col gap-xs">
-                    <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
-                      Visible Columns
-                    </span>
-                    {table
-                      .getAllLeafColumns()
-                      .filter((columnItem) => columnItem.getCanHide())
-                      .map((columnItem) => (
-                        <label
-                          key={columnItem.id}
-                          className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={columnItem.getIsVisible()}
-                            onChange={columnItem.getToggleVisibilityHandler()}
-                            className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                          />
-                          <span>
-                            {COLUMN_LABEL_MAP[columnItem.id] ?? columnItem.id}
-                          </span>
-                        </label>
-                      ))}
-                  </div>
-                )}
+                <AnchoredPortalMenu
+                  isOpen={isColumnsPopoverOpen}
+                  onClose={() => setIsColumnsPopoverOpen(false)}
+                  anchorRef={columnsMenuRef}
+                  minWidth={220}
+                  className="p-sm flex flex-col gap-xs"
+                >
+                  <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
+                    Visible Columns
+                  </span>
+                  {table
+                    .getAllLeafColumns()
+                    .filter((columnItem) => columnItem.getCanHide())
+                    .map((columnItem) => (
+                      <label
+                        key={columnItem.id}
+                        className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface select-none"
+                      >
+                        <CustomCheckbox
+                          checked={columnItem.getIsVisible()}
+                          onChange={columnItem.getToggleVisibilityHandler()}
+                        />
+                        <span>
+                          {COLUMN_LABEL_MAP[columnItem.id] ?? columnItem.id}
+                        </span>
+                      </label>
+                    ))}
+                </AnchoredPortalMenu>
               </div>
 
               {/* Export CSV/JSON Popover */}
@@ -975,8 +978,7 @@ export function RbacPage() {
                   variant={BUTTON_VARIANT.SECONDARY}
                   aria-expanded={isExportPopoverOpen}
                   leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                  onClick={(event) => {
-                    event.stopPropagation();
+                  onClick={() => {
                     setIsColumnsPopoverOpen(false);
                     setIsExportPopoverOpen((previous) => !previous);
                   }}
@@ -984,24 +986,29 @@ export function RbacPage() {
                   Export CSV/JSON
                 </Button>
 
-                {isExportPopoverOpen && (
-                  <div className="absolute right-0 mt-1 z-30 w-[180px] rounded-lg border border-border-subtle bg-surface py-xs shadow-[0_12px_32px_rgba(15,23,42,0.16)] flex flex-col">
-                    <button
-                      type="button"
-                      onClick={handleExportCsv}
-                      className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
-                    >
-                      Export Filtered CSV
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportJson}
-                      className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
-                    >
-                      Export Filtered JSON
-                    </button>
-                  </div>
-                )}
+                <AnchoredPortalMenu
+                  isOpen={isExportPopoverOpen}
+                  onClose={() => setIsExportPopoverOpen(false)}
+                  anchorRef={exportMenuRef}
+                  minWidth={180}
+                  estimatedHeight={110}
+                  className="py-xs flex flex-col"
+                >
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                  >
+                    Export Filtered CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                  >
+                    Export Filtered JSON
+                  </button>
+                </AnchoredPortalMenu>
               </div>
             </div>
           </div>

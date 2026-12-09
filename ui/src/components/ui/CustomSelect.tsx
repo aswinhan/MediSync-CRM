@@ -1,13 +1,17 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Lock, Search } from 'lucide-react';
 import type { SelectOption } from './FormSelect';
+import { computePortalPosition } from './portalPosition';
 
 export interface CustomSelectProps<TValue extends string = string> {
   label?: string;
@@ -53,11 +57,30 @@ export function CustomSelect<TValue extends string = string>({
   const helperId = `${controlId}-helper`;
   const errorId = `${controlId}-error`;
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [portalStyle, setPortalStyle] = useState<CSSProperties>({
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    zIndex: 9999,
+  });
+
+  const updateMenuPosition = useCallback(() => {
+    setPortalStyle(
+      computePortalPosition(triggerRef.current, {
+        estimatedHeight: showSearch ? 290 : 240,
+        minWidth: 210,
+        matchTriggerWidth: true,
+        align: 'left',
+      }),
+    );
+  }, []);
 
   const isDisabled = Boolean(disabled || isFormulaReadOnly);
   const hasError = Boolean(errorMessage);
@@ -85,6 +108,8 @@ export function CustomSelect<TValue extends string = string>({
       return;
     }
 
+    updateMenuPosition();
+
     const activeIdx = filteredOptions.findIndex(
       (option) => option.value === value && !option.disabled,
     );
@@ -95,9 +120,11 @@ export function CustomSelect<TValue extends string = string>({
     }
 
     function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
       if (
         rootRef.current &&
-        !rootRef.current.contains(event.target as Node)
+        !rootRef.current.contains(target) &&
+        !(menuRef.current && menuRef.current.contains(target))
       ) {
         setIsOpen(false);
         setSearchTerm('');
@@ -105,11 +132,19 @@ export function CustomSelect<TValue extends string = string>({
       }
     }
 
+    function handleViewportChange() {
+      updateMenuPosition();
+    }
+
     document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [isOpen, showSearch, onBlur, filteredOptions, value]);
+  }, [isOpen, showSearch, onBlur, filteredOptions, value, updateMenuPosition]);
 
   function selectValue(nextValue: string) {
     onChange?.(nextValue);
@@ -193,6 +228,7 @@ export function CustomSelect<TValue extends string = string>({
       )}
 
       <button
+        ref={triggerRef}
         type="button"
         id={controlId}
         disabled={isDisabled}
@@ -244,78 +280,86 @@ export function CustomSelect<TValue extends string = string>({
         </span>
       </button>
 
-      {isOpen && (
-        <div className="absolute left-0 top-full mt-1.5 w-full min-w-[210px] rounded-[8px] border border-border bg-surface shadow-[var(--shadow-overlay)] z-50 overflow-hidden">
-          {showSearch && (
-            <div className="p-2 border-b border-border-subtle bg-surface">
-              <div className="relative">
-                <Search
-                  className="h-3.5 w-3.5 text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchTerm}
-                  onChange={(event) => {
-                    setSearchTerm(event.target.value);
-                    setHighlightedIndex(0);
-                  }}
-                  placeholder="Search options..."
-                  className="w-full h-[32px] pl-8 pr-2.5 rounded-md border border-border bg-surface-input text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
-            </div>
-          )}
-
-          <ul
-            role="listbox"
-            className="max-h-[240px] overflow-y-auto p-1 flex flex-col gap-0.5"
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            data-medisync-select-portal="true"
+            style={portalStyle}
+            className="rounded-[8px] border border-border bg-surface shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col"
           >
-            {filteredOptions.length === 0 ? (
-              <li className="px-3 py-2 text-body-sm text-on-surface-muted text-center">
-                No matching options
-              </li>
-            ) : (
-              filteredOptions.map((option, index) => {
-                const isSelected = option.value === value;
-                const isHighlighted = index === highlightedIndex;
-
-                return (
-                  <li key={`${option.value}-${index}`}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      disabled={option.disabled}
-                      onMouseEnter={() => setHighlightedIndex(index)}
-                      onClick={() => selectValue(option.value)}
-                      className={[
-                        'w-full px-2.5 py-2 rounded-md text-left text-body-md flex items-center justify-between gap-2 transition-colors duration-100',
-                        option.disabled
-                          ? 'opacity-50 cursor-not-allowed text-on-surface-muted'
-                          : isSelected
-                            ? 'bg-primary-subtle text-on-primary-subtle font-label'
-                            : isHighlighted
-                              ? 'bg-primary-subtle/60 text-on-surface'
-                              : 'text-on-surface hover:bg-primary-subtle/50',
-                      ].join(' ')}
-                    >
-                      <span className="truncate">{option.label}</span>
-                      {isSelected && (
-                        <Check
-                          className="h-4 w-4 text-primary shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  </li>
-                );
-              })
+            {showSearch && (
+              <div className="p-2 border-b border-border-subtle bg-surface shrink-0">
+                <div className="relative">
+                  <Search
+                    className="h-3.5 w-3.5 text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchTerm}
+                    onChange={(event) => {
+                      setSearchTerm(event.target.value);
+                      setHighlightedIndex(0);
+                    }}
+                    placeholder="Search options..."
+                    className="w-full h-[32px] pl-8 pr-2.5 rounded-md border border-border bg-surface-input text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
             )}
-          </ul>
-        </div>
-      )}
+
+            <ul
+              role="listbox"
+              className="max-h-[220px] overflow-y-auto p-1 flex flex-col gap-0.5"
+            >
+              {filteredOptions.length === 0 ? (
+                <li className="px-3 py-2 text-body-sm text-on-surface-muted text-center">
+                  No matching options
+                </li>
+              ) : (
+                filteredOptions.map((option, index) => {
+                  const isSelected = option.value === value;
+                  const isHighlighted = index === highlightedIndex;
+
+                  return (
+                    <li key={`${option.value}-${index}`}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        disabled={option.disabled}
+                        onMouseEnter={() => setHighlightedIndex(index)}
+                        onClick={() => selectValue(option.value)}
+                        className={[
+                          'w-full px-2.5 py-2 rounded-md text-left text-body-md flex items-center justify-between gap-2 transition-colors duration-100',
+                          option.disabled
+                            ? 'opacity-50 cursor-not-allowed text-on-surface-muted'
+                            : isSelected
+                              ? 'bg-primary-subtle text-on-primary-subtle font-label'
+                              : isHighlighted
+                                ? 'bg-primary-subtle/60 text-on-surface'
+                                : 'text-on-surface hover:bg-primary-subtle/50',
+                        ].join(' ')}
+                      >
+                        <span className="truncate">{option.label}</span>
+                        {isSelected && (
+                          <Check
+                            className="h-4 w-4 text-primary shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>,
+          document.body,
+        )}
 
       {hasError ? (
         <p id={errorId} role="alert" className="font-body text-body-sm text-error">

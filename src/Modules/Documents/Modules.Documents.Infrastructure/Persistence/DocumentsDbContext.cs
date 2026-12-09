@@ -37,6 +37,11 @@ public sealed class DocumentsDbContext(
                 .HasMaxLength(80)
                 .IsRequired();
 
+            entityBuilder.Property(document => document.DocumentCategory)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .IsRequired();
+
             entityBuilder.Property(document => document.FileName)
                 .HasMaxLength(260)
                 .IsRequired();
@@ -53,6 +58,22 @@ public sealed class DocumentsDbContext(
             entityBuilder.Property(document => document.DocumentStatus)
                 .HasConversion<string>()
                 .HasMaxLength(24)
+                .IsRequired();
+
+            entityBuilder.Property(document => document.SyncStatus)
+                .HasConversion<string>()
+                .HasMaxLength(24)
+                .IsRequired();
+
+            entityBuilder.Property(document => document.SalesforceContentVersionId)
+                .HasMaxLength(18)
+                .IsUnicode(false);
+
+            entityBuilder.Property(document => document.UploadedByUserId)
+                .IsRequired();
+
+            entityBuilder.Property(document => document.UploadedByEmail)
+                .HasMaxLength(256)
                 .IsRequired();
 
             entityBuilder.Property(document => document.CreatedBy)
@@ -79,6 +100,13 @@ public sealed class DocumentsDbContext(
                 document.ExpirationDate,
                 document.DocumentStatus,
             }).HasDatabaseName("IX_CredentialingDocuments_Expiration_Status");
+
+            entityBuilder.HasIndex(document => new
+            {
+                document.IsSuperseded,
+                document.DocumentCategory,
+                document.SyncStatus,
+            }).HasDatabaseName("IX_CredentialingDocuments_Vault_Filters");
 
             entityBuilder.HasQueryFilter(document => !document.IsDeleted);
         });

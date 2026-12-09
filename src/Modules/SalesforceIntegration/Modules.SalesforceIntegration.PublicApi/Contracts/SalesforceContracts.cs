@@ -57,7 +57,15 @@ public sealed record SalesforcePushResponse(
     string? FailedSubrequestReferenceId,
     string? ErrorCode,
     string? ErrorMessage,
-    IReadOnlyList<SalesforceCreatedRecordDto> CreatedRecords);
+    IReadOnlyList<SalesforceCreatedRecordDto> CreatedRecords,
+    IReadOnlyDictionary<Guid, string>? DocumentToContentVersionIdMap = null);
+
+public sealed record SalesforcePushActorDto(
+    Guid ActorUserId,
+    string ActorEmail,
+    string ActorRoleSnapshot,
+    string ClientIp,
+    string CorrelationId);
 
 public sealed record SalesforcePullRequest(
     string SalesforceProfileId,
@@ -94,10 +102,51 @@ public sealed record SalesforceEnvironmentItemDto(
     string ApiVersion,
     bool IsConfigured);
 
-public sealed record SalesforceEnvironmentConfigDto(
+public sealed record SalesforceEnvironmentOverviewDto(
     SalesforceEnvironmentCode ActiveEnvironment,
     string ApiVersion,
     IReadOnlyList<SalesforceEnvironmentItemDto> AvailableEnvironments);
 
 public sealed record SwitchSalesforceEnvironmentRequest(
     SalesforceEnvironmentCode Environment);
+
+public sealed record SalesforceEnvironmentConfigDto(
+    Guid Id,
+    string EnvironmentKey,
+    string DisplayName,
+    string BaseUrl,
+    string TokenUrl,
+    string ApiVersion,
+    string ClientId,
+    string ClientSecret,
+    string IntegrationUsername,
+    bool IsActiveEnvironment,
+    DateTime? LastConnectionTestUtc,
+    bool? LastConnectionTestSucceeded,
+    DateTime? LastCatalogSyncUtc,
+    int ActiveServiceListingCount,
+    string? ModifiedBy,
+    DateTime? ModifiedOnUtc);
+
+public sealed record SalesforceSettingsResponse(
+    string ActiveEnvironmentKey,
+    IReadOnlyList<SalesforceEnvironmentConfigDto> Environments);
+
+public sealed record UpdateSalesforceEnvironmentSettingsRequest(
+    string BaseUrl,
+    string TokenUrl,
+    string ApiVersion,
+    string ClientId,
+    string IntegrationUsername,
+    bool IsActiveEnvironment,
+    string? NewClientSecret);
+
+public sealed record SalesforceConnectionTestResultDto(
+    bool Succeeded,
+    long LatencyMs,
+    string? ErrorMessage);
+
+public sealed record SalesforceCatalogSyncResultDto(
+    DateTime SyncedAtUtc,
+    int ActiveServiceListingCount,
+    int RecordTypeCount);

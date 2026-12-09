@@ -9,6 +9,7 @@ using Modules.SalesforceIntegration.Infrastructure.Abstractions;
 using Modules.SalesforceIntegration.Infrastructure.Configuration;
 using Modules.SalesforceIntegration.Infrastructure.Http;
 using Modules.SalesforceIntegration.Infrastructure.Persistence;
+using Modules.SalesforceIntegration.Infrastructure.Security;
 using Modules.SalesforceIntegration.Infrastructure.Services;
 using Modules.SalesforceIntegration.PublicApi.Abstractions;
 using Polly;
@@ -23,6 +24,9 @@ public static class SalesforceIntegrationModuleExtensions
     {
         services.AddSalesforceIntegrationFeatures();
         services.AddDistributedMemoryCache();
+        services.AddDataProtection();
+        services.AddSingleton<SalesforceSecretProtector>();
+        services.AddSingleton<SalesforceEnvironmentResolver>();
 
         services.AddOptions<SalesforceOptions>()
             .Bind(configuration.GetSection(SalesforceOptions.SectionName));
@@ -98,6 +102,8 @@ public static class SalesforceIntegrationModuleExtensions
         services.AddScoped<ISalesforceIntegrationReadService>(serviceProvider =>
             serviceProvider.GetRequiredService<SalesforceSyncOrchestratorService>());
         services.AddScoped<ISalesforceSyncWorkflowService>(serviceProvider =>
+            serviceProvider.GetRequiredService<SalesforceSyncOrchestratorService>());
+        services.AddScoped<ISalesforceSettingsWorkflowService>(serviceProvider =>
             serviceProvider.GetRequiredService<SalesforceSyncOrchestratorService>());
 
         return services;

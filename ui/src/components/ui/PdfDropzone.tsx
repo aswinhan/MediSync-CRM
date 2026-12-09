@@ -25,10 +25,10 @@ export interface PdfDropzoneProps {
   required?: boolean;
   maxSizeMegabytes?: number;
   attachedFile: AttachedPdfFile | null;
-  expirationDate: string;
+  expirationDate?: string;
   onFileSelect: (nextFile: AttachedPdfFile) => void;
   onFileRemove?: () => void;
-  onExpirationDateChange: (nextDate: string) => void;
+  onExpirationDateChange?: (nextDate: string) => void;
   onPreviewRequest?: (file: AttachedPdfFile) => void;
   errorMessage?: string;
   disabled?: boolean;
@@ -41,7 +41,7 @@ export function PdfDropzone({
   required = false,
   maxSizeMegabytes = 10,
   attachedFile,
-  expirationDate,
+  expirationDate = '',
   onFileSelect,
   onFileRemove,
   onExpirationDateChange,
@@ -245,31 +245,33 @@ export function PdfDropzone({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm pt-xs">
-        <div className="flex flex-col gap-xs">
-          <CustomDatePicker
-            id={expirationInputId}
-            compact
-            label="Expiration Date"
-            required={required}
-            disabled={disabled}
-            value={expirationDate}
-            onChange={(nextIso) => onExpirationDateChange(nextIso)}
-          />
-        </div>
+      {onExpirationDateChange && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm pt-xs">
+          <div className="flex flex-col gap-xs">
+            <CustomDatePicker
+              id={expirationInputId}
+              compact
+              label="Expiration Date"
+              required={required}
+              disabled={disabled}
+              value={expirationDate}
+              onChange={(nextIso) => onExpirationDateChange(nextIso)}
+            />
+          </div>
 
-        <div className="flex flex-col gap-xs">
-          <span className="font-label text-label-sm text-on-surface-muted">
-            Document Status
-          </span>
-          <div className="h-[36px] px-sm rounded-md border border-border-subtle bg-surface-subtle flex items-center justify-between">
-            <span className="font-body text-body-sm text-on-surface">
-              {computedStatus}
+          <div className="flex flex-col gap-xs">
+            <span className="font-label text-label-sm text-on-surface-muted">
+              Document Status
             </span>
-            <StatusBadge variant={badgeVariant} label={computedStatus} />
+            <div className="h-[36px] px-sm rounded-md border border-border-subtle bg-surface-subtle flex items-center justify-between">
+              <span className="font-body text-body-sm text-on-surface">
+                {computedStatus}
+              </span>
+              <StatusBadge variant={badgeVariant} label={computedStatus} />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {effectiveError && (
         <p role="alert" className="font-body text-body-sm text-error">

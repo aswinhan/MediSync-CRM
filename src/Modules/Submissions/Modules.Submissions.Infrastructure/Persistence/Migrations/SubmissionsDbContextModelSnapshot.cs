@@ -33,6 +33,9 @@ namespace Modules.Submissions.Infrastructure.Persistence.Migrations
                     b.Property<int>("AttemptCount")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -194,12 +197,18 @@ namespace Modules.Submissions.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("IX_SubmissionJobs_BatchId");
+
                     b.HasIndex("CorrelationId")
                         .HasDatabaseName("IX_SubmissionJobs_CorrelationId");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("UX_SubmissionJobs_IdempotencyKey");
+
+                    b.HasIndex("Status", "CompletedAtUtc")
+                        .HasDatabaseName("IX_SubmissionJobs_Status_CompletedAt");
 
                     b.HasIndex("EntityType", "EntityId", "CreatedAtUtc")
                         .HasDatabaseName("IX_SubmissionJobs_Entity_Created");

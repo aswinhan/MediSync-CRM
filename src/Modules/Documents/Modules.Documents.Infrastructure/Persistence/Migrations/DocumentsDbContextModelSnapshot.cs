@@ -56,6 +56,11 @@ namespace Modules.Documents.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("DocumentCategory")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("DocumentStatus")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -83,6 +88,11 @@ namespace Modules.Documents.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("SalesforceContentVersionId")
+                        .HasMaxLength(18)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(18)");
+
                     b.Property<string>("Sha256Hash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -94,6 +104,11 @@ namespace Modules.Documents.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("SupersededById")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
 
                     b.Property<string>("UcDocumentType")
                         .IsRequired()
@@ -107,10 +122,21 @@ namespace Modules.Documents.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("UploadedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExpirationDate", "DocumentStatus")
                         .HasDatabaseName("IX_CredentialingDocuments_Expiration_Status");
+
+                    b.HasIndex("IsSuperseded", "DocumentCategory", "SyncStatus")
+                        .HasDatabaseName("IX_CredentialingDocuments_Vault_Filters");
 
                     b.HasIndex("OwnerEntityType", "OwnerEntityId", "IsSuperseded")
                         .HasDatabaseName("IX_CredentialingDocuments_Owner_Superseded");

@@ -23,6 +23,138 @@ namespace Modules.SalesforceIntegration.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Modules.SalesforceIntegration.Domain.Entities.SalesforceEnvironmentConfigEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActiveServiceListingCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApiVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasDefaultValue("v59.0");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ClientSecretEncrypted")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("EnvironmentKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("IntegrationUsername")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsActiveEnvironment")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastCatalogSyncUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool?>("LastConnectionTestSucceeded")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastConnectionTestUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("ModifiedOnUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenUrl")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnvironmentKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_EnvironmentConfigurations_EnvironmentKey");
+
+                    b.ToTable("EnvironmentConfigurations", "salesforce");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("22222222-0001-0001-0001-000000000001"),
+                            ActiveServiceListingCount = 0,
+                            ApiVersion = "v59.0",
+                            BaseUrl = "https://mdhhs--sit.sandbox.my.salesforce.com",
+                            ClientId = "",
+                            DisplayName = "SIT Sandbox",
+                            EnvironmentKey = "SIT",
+                            IntegrationUsername = "",
+                            IsActiveEnvironment = true,
+                            TokenUrl = "https://mdhhs--sit.sandbox.my.salesforce.com/services/oauth2/token"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-0001-0001-0001-000000000002"),
+                            ActiveServiceListingCount = 0,
+                            ApiVersion = "v59.0",
+                            BaseUrl = "https://mdhhs--uat.sandbox.my.salesforce.com",
+                            ClientId = "",
+                            DisplayName = "UAT Sandbox",
+                            EnvironmentKey = "UAT",
+                            IntegrationUsername = "",
+                            IsActiveEnvironment = false,
+                            TokenUrl = "https://mdhhs--uat.sandbox.my.salesforce.com/services/oauth2/token"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-0001-0001-0001-000000000003"),
+                            ActiveServiceListingCount = 0,
+                            ApiVersion = "v59.0",
+                            BaseUrl = "https://mdhhs--training.sandbox.my.salesforce.com",
+                            ClientId = "",
+                            DisplayName = "Training",
+                            EnvironmentKey = "Training",
+                            IntegrationUsername = "",
+                            IsActiveEnvironment = false,
+                            TokenUrl = "https://mdhhs--training.sandbox.my.salesforce.com/services/oauth2/token"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-0001-0001-0001-000000000004"),
+                            ActiveServiceListingCount = 0,
+                            ApiVersion = "v59.0",
+                            BaseUrl = "https://mdhhs.my.salesforce.com",
+                            ClientId = "",
+                            DisplayName = "Production",
+                            EnvironmentKey = "Prod",
+                            IntegrationUsername = "",
+                            IsActiveEnvironment = false,
+                            TokenUrl = "https://mdhhs.my.salesforce.com/services/oauth2/token"
+                        });
+                });
+
             modelBuilder.Entity("Modules.SalesforceIntegration.Domain.Entities.SalesforceEnvironmentStateEntity", b =>
                 {
                     b.Property<Guid>("Id")

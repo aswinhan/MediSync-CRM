@@ -7,7 +7,7 @@ import {
   Send,
   ShieldCheck,
 } from 'lucide-react';
-import { Button, StatusBadge } from '../../components/ui';
+import { Button, CustomCheckbox, StatusBadge } from '../../components/ui';
 import {
   profileStoreActions,
   useProfileStore,
@@ -401,8 +401,7 @@ export function SalesforceSyncQueuePage() {
                             className="px-md py-sm"
                             onClick={(event) => event.stopPropagation()}
                           >
-                            <input
-                              type="checkbox"
+                            <CustomCheckbox
                               aria-label={`Select ${item.displayName}`}
                               checked={Boolean(selectedKeys[item.key])}
                               disabled={item.preFlightErrors > 0}
@@ -412,7 +411,6 @@ export function SalesforceSyncQueuePage() {
                                   [item.key]: event.target.checked,
                                 }))
                               }
-                              className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
                             />
                           </td>
                           <td className="px-sm py-sm">

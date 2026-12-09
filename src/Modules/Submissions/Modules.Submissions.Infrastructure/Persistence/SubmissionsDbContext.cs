@@ -77,6 +77,12 @@ public sealed class SubmissionsDbContext(
             entityBuilder.Property(job => job.ErrorMessage)
                 .HasMaxLength(2000);
 
+            entityBuilder.HasIndex(job => job.BatchId)
+                .HasDatabaseName("IX_SubmissionJobs_BatchId");
+
+            entityBuilder.HasIndex(job => new { job.Status, job.CompletedAtUtc })
+                .HasDatabaseName("IX_SubmissionJobs_Status_CompletedAt");
+
             entityBuilder.Property(job => job.RowVersion)
                 .IsRowVersion();
 

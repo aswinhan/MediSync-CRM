@@ -23,4 +23,11 @@ public interface IDocumentsModuleApi
         CredentialingEntityType entityType,
         Guid entityId,
         CancellationToken cancellationToken);
+
+    Task<Result> MarkDocumentsSyncedAsync(
+        IReadOnlyDictionary<Guid, string> documentToContentVersionIdMap,
+        CancellationToken cancellationToken);
+
+    Task<Result<DocumentVaultSummaryDto>> GetDocumentVaultSummaryAsync(
+        CancellationToken cancellationToken);
 }

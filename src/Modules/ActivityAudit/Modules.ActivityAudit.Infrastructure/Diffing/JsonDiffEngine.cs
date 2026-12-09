@@ -107,6 +107,48 @@ public sealed class JsonDiffEngine
             : output[..SalesforceChangeLogMaxLength];
     }
 
+    public string GenerateChangeLogPreview(
+        IReadOnlyList<AuditFieldDiff> diffs,
+        string entityDisplayName,
+        string actionName,
+        string? reason)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine($"MDHHS Complete_ChangeLog__c Preview ({entityDisplayName} — {actionName}):");
+
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            if (!TryAppendLineWithinCap(builder, $"- Reason: {reason.Trim()}"))
+            {
+                return ApplyTruncationNotice(builder);
+            }
+        }
+
+        if (diffs.Count == 0)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                builder.AppendLine($"- Action '{actionName}' recorded with no field-level modifications.");
+            }
+
+            return builder.ToString().TrimEnd();
+        }
+
+        foreach (var diffItem in diffs)
+        {
+            var line = $"- {diffItem.FieldLabel}: \"{diffItem.BeforeValue}\" -> \"{diffItem.AfterValue}\"";
+            if (!TryAppendLineWithinCap(builder, line))
+            {
+                return ApplyTruncationNotice(builder);
+            }
+        }
+
+        var output = builder.ToString().TrimEnd();
+        return output.Length <= SalesforceChangeLogMaxLength
+            ? output
+            : output[..SalesforceChangeLogMaxLength];
+    }
+
     private static bool TryAppendLineWithinCap(StringBuilder builder, string line)
     {
         var projectedLength = builder.Length + line.Length + Environment.NewLine.Length;

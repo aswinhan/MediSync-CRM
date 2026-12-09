@@ -43,6 +43,8 @@ public sealed class SubmissionJobEntity : ISubmissionsDomainEntity, IAuditableEn
 
     public string? ErrorMessage { get; private set; }
 
+    public Guid? BatchId { get; private set; }
+
     public SubmissionRequestSummary RequestSummary { get; private set; } = new();
 
     public SubmissionSalesforceResponse? SalesforceResponse { get; private set; }
@@ -135,6 +137,11 @@ public sealed class SubmissionJobEntity : ISubmissionsDomainEntity, IAuditableEn
         {
             NextRetryUtc = null;
         }
+    }
+
+    public void AssignBatch(Guid batchId)
+    {
+        BatchId = batchId;
     }
 
     public void SetCreatedAudit(DateTime createdAtUtc, string? createdBy)

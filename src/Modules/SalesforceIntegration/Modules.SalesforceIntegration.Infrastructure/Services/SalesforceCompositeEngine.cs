@@ -41,7 +41,8 @@ public sealed record SalesforceDispatchOutcome(
     string? ErrorCode,
     string? ErrorMessage,
     string RawResponseExcerpt,
-    IReadOnlyList<SalesforceCreatedRecordDto> CreatedRecords);
+    IReadOnlyList<SalesforceCreatedRecordDto> CreatedRecords,
+    IReadOnlyDictionary<Guid, string>? DocumentToContentVersionIdMap = null);
 
 public sealed class SalesforceCompositeEngine(
     SalesforceApiClient apiClient,
@@ -511,7 +512,16 @@ public sealed class SalesforceCompositeEngine(
             return httpResult.Error;
         }
 
-        return Result.Success(ParseCompositeResponse(httpResult.Value, plan.ExistingSalesforceProfileId));
+        var outcome = ParseCompositeResponse(httpResult.Value, plan.ExistingSalesforceProfileId);
+        if (outcome.OverallSuccess)
+        {
+            outcome = outcome with
+            {
+                DocumentToContentVersionIdMap = BuildInlineDocumentMap(plan, outcome.CreatedRecords),
+            };
+        }
+
+        return Result.Success(outcome);
     }
 
     private async Task<Result<SalesforceDispatchOutcome>> DispatchCompressedCollectionsAsync(
@@ -595,7 +605,20 @@ public sealed class SalesforceCompositeEngine(
             return httpResult.Error;
         }
 
-        return Result.Success(ParseCompositeResponse(httpResult.Value, plan.ExistingSalesforceProfileId));
+        var outcome = ParseCompositeResponse(httpResult.Value, plan.ExistingSalesforceProfileId);
+        if (outcome.OverallSuccess)
+        {
+            outcome = outcome with
+            {
+                DocumentToContentVersionIdMap = BuildCompressedDocumentMap(
+                    plan,
+                    outcome.CreatedRecords,
+                    plan.ChildOperations.Count,
+                    recordsPerBatch),
+            };
+        }
+
+        return Result.Success(outcome);
     }
 
     private async Task<Result<SalesforceDispatchOutcome>> DispatchCompositeGraphMultipartAsync(
@@ -636,6 +659,14 @@ public sealed class SalesforceCompositeEngine(
 
         if (!useMultipartStreaming || plan.Attachments.Count == 0)
         {
+            if (outcome.OverallSuccess && plan.Attachments.Count > 0)
+            {
+                outcome = outcome with
+                {
+                    DocumentToContentVersionIdMap = BuildInlineDocumentMap(plan, outcome.CreatedRecords),
+                };
+            }
+
             return Result.Success(outcome);
         }
 
@@ -645,6 +676,7 @@ public sealed class SalesforceCompositeEngine(
             ?.SalesforceId;
 
         var createdList = outcome.CreatedRecords.ToList();
+        var multipartDocMap = new Dictionary<Guid, string>();
 
         for (var index = 0; index < plan.Attachments.Count; index++)
         {
@@ -684,6 +716,11 @@ public sealed class SalesforceCompositeEngine(
             }
 
             var contentVersionId = ExtractSingleCreateId(uploadResult.Value.ResponseBody);
+            if (!string.IsNullOrWhiteSpace(contentVersionId))
+            {
+                multipartDocMap[attachment.DocumentId] = contentVersionId;
+            }
+
             createdList.Add(new SalesforceCreatedRecordDto(
                 $"refAttachment{index + 1}",
                 contentVersionId,
@@ -722,7 +759,11 @@ public sealed class SalesforceCompositeEngine(
             }
         }
 
-        return Result.Success(outcome with { CreatedRecords = createdList });
+        return Result.Success(outcome with
+        {
+            CreatedRecords = createdList,
+            DocumentToContentVersionIdMap = multipartDocMap,
+        });
     }
 
     private static List<SalesforceCompositeSubrequest> BuildOrderedSubrequests(
@@ -1205,6 +1246,71 @@ public sealed class SalesforceCompositeEngine(
         }
 
         return "SObject";
+    }
+
+    private static IReadOnlyDictionary<Guid, string> BuildInlineDocumentMap(
+        SalesforceExecutionPlan plan,
+        IReadOnlyList<SalesforceCreatedRecordDto> createdRecords)
+    {
+        var map = new Dictionary<Guid, string>();
+        for (var index = 0; index < plan.Attachments.Count; index++)
+        {
+            var refId = $"refAttachment{index + 1}";
+            var matched = createdRecords.FirstOrDefault(record =>
+                string.Equals(record.ReferenceId, refId, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(record.SalesforceId));
+
+            if (matched is not null)
+            {
+                map[plan.Attachments[index].DocumentId] = matched.SalesforceId!;
+            }
+        }
+
+        return map;
+    }
+
+    private static IReadOnlyDictionary<Guid, string> BuildCompressedDocumentMap(
+        SalesforceExecutionPlan plan,
+        IReadOnlyList<SalesforceCreatedRecordDto> createdRecords,
+        int childOperationCount,
+        int recordsPerBatch)
+    {
+        var map = new Dictionary<Guid, string>();
+        if (plan.Attachments.Count == 0 || recordsPerBatch <= 0)
+        {
+            return map;
+        }
+
+        foreach (var record in createdRecords)
+        {
+            if (string.IsNullOrWhiteSpace(record.SalesforceId) ||
+                !record.ReferenceId.StartsWith("refCollectionsBatch", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var bracketOpen = record.ReferenceId.IndexOf('[');
+            var bracketClose = record.ReferenceId.IndexOf(']');
+            if (bracketOpen <= "refCollectionsBatch".Length || bracketClose <= bracketOpen + 1)
+            {
+                continue;
+            }
+
+            if (!int.TryParse(record.ReferenceId["refCollectionsBatch".Length..bracketOpen], out var batchNumber) ||
+                !int.TryParse(record.ReferenceId[(bracketOpen + 1)..bracketClose], out var localIndex))
+            {
+                continue;
+            }
+
+            var globalIndex = ((batchNumber - 1) * recordsPerBatch) + localIndex;
+            var attachmentIndex = globalIndex - childOperationCount;
+            if (attachmentIndex >= 0 && attachmentIndex < plan.Attachments.Count)
+            {
+                map[plan.Attachments[attachmentIndex].DocumentId] = record.SalesforceId!;
+            }
+        }
+
+        return map;
     }
 
     private static string Truncate(string value, int maxLength) =>

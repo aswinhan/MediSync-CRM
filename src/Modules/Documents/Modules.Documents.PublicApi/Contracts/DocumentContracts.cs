@@ -12,6 +12,19 @@ public enum DocumentStatusCode
     Expired = 1,
 }
 
+public enum DocumentCategoryCode
+{
+    CvoApplication = 1,
+    PsvVerification = 2,
+}
+
+public enum DocumentSyncStatusCode
+{
+    PendingSync = 1,
+    Synced = 2,
+    Superseded = 3,
+}
+
 public enum UcDocumentTypeCode
 {
     CertificateOfLiability = 0,
@@ -49,7 +62,55 @@ public sealed record DocumentReferenceDto(
     DocumentStatusCode DocumentStatus,
     bool IsSuperseded,
     Guid? SupersededById,
+    DateTime CreatedAtUtc,
+    DocumentCategoryCode DocumentCategory = DocumentCategoryCode.CvoApplication,
+    DocumentSyncStatusCode SyncStatus = DocumentSyncStatusCode.PendingSync,
+    string? SalesforceContentVersionId = null,
+    Guid UploadedByUserId = default,
+    string UploadedByEmail = "");
+
+public sealed record DocumentVaultSummaryDto(
+    int TotalActivePdfs,
+    long TotalStoredBytes,
+    int ExpiringWithin30Days,
+    int ExpiringIn60To90Days,
+    int ExpiredCount);
+
+public sealed record DocumentVaultRowDto(
+    Guid DocumentId,
+    CredentialingEntityType OwnerEntityType,
+    Guid OwnerEntityId,
+    string OwnerDisplayName,
+    string? ChildItemKey,
+    UcDocumentTypeCode UcDocumentType,
+    string UcDocumentTypeApiName,
+    DocumentCategoryCode DocumentCategory,
+    string FileName,
+    long SizeBytes,
+    string Sha256Hash,
+    DateOnly? ExpirationDate,
+    DocumentStatusCode DocumentStatus,
+    DocumentSyncStatusCode SyncStatus,
+    string? SalesforceContentVersionId,
+    Guid UploadedByUserId,
+    string UploadedByEmail,
+    bool IsSuperseded,
+    Guid? SupersededById,
     DateTime CreatedAtUtc);
+
+public sealed record DocumentsVaultQuery(
+    string? Search = null,
+    string? EntityType = null,
+    string? DocumentCategory = null,
+    string? ExpirationStatus = null,
+    string? SyncStatus = null,
+    string? SortBy = null,
+    string? SortDir = null,
+    int Page = 1,
+    int PageSize = 25);
+
+public sealed record ArchiveDocumentRequest(
+    string Reason);
 
 public sealed record HydratedBase64DocumentDto(
     Guid DocumentId,

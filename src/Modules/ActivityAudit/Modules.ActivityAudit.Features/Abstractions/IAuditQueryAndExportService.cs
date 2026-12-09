@@ -11,11 +11,19 @@ public sealed record AuditQueryParameters(
     DateTime? FromUtc,
     DateTime? ToUtc,
     int Page = 1,
-    int PageSize = 25);
+    int PageSize = 25,
+    AuditActionCode? Action = null,
+    string? SortBy = null,
+    string? SortDir = null);
 
 public interface IAuditQueryAndExportService
 {
-    Task<Result<PagedAuditEventsResponse>> GetPagedAuditEventsAsync(
+    Task<Result<AuditSummaryDto>> GetSummaryAsync(
+        Guid currentUserId,
+        bool hasFullAuditAccess,
+        CancellationToken cancellationToken);
+
+    Task<Result<PagedResult<AuditEventSummaryDto>>> GetPagedAuditEventsAsync(
         AuditQueryParameters query,
         Guid currentUserId,
         bool hasFullAuditAccess,

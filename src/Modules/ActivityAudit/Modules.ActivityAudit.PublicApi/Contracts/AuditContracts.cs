@@ -26,6 +26,11 @@ public enum AuditActionCode
     LoginFailed = 13,
     RolePermissionUpdated = 14,
     UserStatusChanged = 15,
+    UserRegistered = 16,
+    UserRoleChanged = 17,
+    DocumentArchived = 18,
+    SalesforceSettingsUpdated = 19,
+    ServiceCatalogSynced = 20,
 }
 
 public sealed record AuditFieldDiffDto(
@@ -64,7 +69,7 @@ public sealed record RecordDraftCheckpointRequest(
     string? PreviousSnapshotJson = null,
     string? CurrentSnapshotJson = null);
 
-public sealed record AuditEventSummaryResponse(
+public sealed record AuditEventSummaryDto(
     long SequenceNumber,
     Guid EventId,
     DateTime TimestampUtc,
@@ -98,13 +103,15 @@ public sealed record AuditEventDetailResponse(
     string? Reason,
     IReadOnlyList<AuditFieldDiffDto> BeforeAfterDiff,
     string PreviousRowHash,
-    string CurrentRowHash);
+    string CurrentRowHash,
+    string CompleteChangeLogPreview);
 
-public sealed record PagedAuditEventsResponse(
-    IReadOnlyList<AuditEventSummaryResponse> Items,
-    int Page,
-    int PageSize,
-    int TotalCount);
+public sealed record AuditSummaryDto(
+    int TotalLoggedEvents30d,
+    int ProfilesCreatedAndPublished,
+    int SalesforceDispatchesCount,
+    double SalesforceSuccessRatePercent,
+    int AdminDeletesAndRbacChangesCount);
 
 public sealed record AuditChainVerificationResponse(
     bool IsValid,

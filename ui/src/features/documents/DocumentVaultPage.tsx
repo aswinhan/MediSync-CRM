@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -24,17 +24,23 @@ import {
   CheckCircle2,
   Columns3,
   Download,
+  ExternalLink,
   Eye,
   FileText,
   MoreVertical,
+  RefreshCw,
   Search,
   SlidersHorizontal,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { DataTablePagination } from '../../components/directory';
 import {
+  AnchoredPortalMenu,
   Button,
+  ConfirmDeleteModal,
+  CustomCheckbox,
   CustomDatePicker,
   CustomSelect,
   SlideOverDrawer,
@@ -61,7 +67,8 @@ import {
 } from '../../types/constants';
 import { exportRecordsAsCsv, exportRecordsAsJson } from '../../utils/exportHelpers';
 import { PERMISSION_KEY, useAuth } from '../auth';
-import { DocumentPreviewDrawer } from './DocumentPreviewDrawer';
+import { DocumentPreviewModal } from './DocumentPreviewModal';
+import { DocumentRenewModal } from './DocumentRenewModal';
 
 const vaultTableFeatures = tableFeatures({
   columnVisibilityFeature,
@@ -129,7 +136,13 @@ const UC_TYPE_UPLOAD_OPTIONS = [
   { value: 'MDHHS Sanctioned Provider Check', label: 'MDHHS Sanctioned Provider Check' },
 ] as const;
 
+interface VaultOverflowMenuState {
+  record: VaultDocumentRecord;
+  anchorEl: HTMLButtonElement;
+}
+
 export function DocumentVaultPage() {
+  const navigate = useNavigate();
   const { user, hasAnyPermission } = useAuth();
   const { documents, practitioners, organizations } = useProfileStore();
 
@@ -138,6 +151,10 @@ export function DocumentVaultPage() {
     PERMISSION_KEY.PRACTITIONER_EDIT_PSV,
     PERMISSION_KEY.ORGANIZATION_EDIT_CVO,
     PERMISSION_KEY.ORGANIZATION_EDIT_PSV,
+  ]);
+  const canArchive = hasAnyPermission([
+    PERMISSION_KEY.PRACTITIONER_DELETE,
+    PERMISSION_KEY.ORGANIZATION_DELETE,
   ]);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -160,7 +177,14 @@ export function DocumentVaultPage() {
 
   const [isColumnsPopoverOpen, setIsColumnsPopoverOpen] = useState<boolean>(false);
   const [isExportPopoverOpen, setIsExportPopoverOpen] = useState<boolean>(false);
-  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+  const [previewDocId, setPreviewDocId] = useState<string | null>(null);
+  const [renewDocId, setRenewDocId] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<VaultDocumentRecord | null>(
+    null,
+  );
+  const [overflowMenu, setOverflowMenu] = useState<VaultOverflowMenuState | null>(
+    null,
+  );
   const [isUploadDrawerOpen, setIsUploadDrawerOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
 
@@ -181,27 +205,6 @@ export function DocumentVaultPage() {
 
   const columnsMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleDocumentClick(event: MouseEvent) {
-      if (
-        columnsMenuRef.current &&
-        event.target instanceof Node &&
-        !columnsMenuRef.current.contains(event.target)
-      ) {
-        setIsColumnsPopoverOpen(false);
-      }
-      if (
-        exportMenuRef.current &&
-        event.target instanceof Node &&
-        !exportMenuRef.current.contains(event.target)
-      ) {
-        setIsExportPopoverOpen(false);
-      }
-    }
-    document.addEventListener('click', handleDocumentClick);
-    return () => document.removeEventListener('click', handleDocumentClick);
-  }, []);
 
   useEffect(() => {
     if (!toastMessage) {
@@ -285,10 +288,30 @@ export function DocumentVaultPage() {
     syncStateFilter,
   ]);
 
-  const selectedDocument = useMemo(
-    () => documents.find((doc) => doc.id === selectedDocId) ?? null,
-    [documents, selectedDocId],
+  const previewDocument = useMemo(
+    () => documents.find((doc) => doc.id === previewDocId) ?? null,
+    [documents, previewDocId],
   );
+  const renewDocument = useMemo(
+    () => documents.find((doc) => doc.id === renewDocId) ?? null,
+    [documents, renewDocId],
+  );
+
+  function handleDownloadRawPdf(doc: VaultDocumentRecord) {
+    const pdfPayload = `%PDF-1.7\n% MediSync Enterprise CVO Vault Custody Copy\n% Document: ${doc.fileName}\n% Type: ${doc.ucDocumentType}\n% Owner: ${doc.ownerEntityName}\n% SHA256: ${doc.sha256Short}\n%%EOF\n`;
+    const blob = new Blob([pdfPayload], { type: 'application/pdf' });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = doc.fileName.toLowerCase().endsWith('.pdf')
+      ? doc.fileName
+      : `${doc.fileName}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(objectUrl);
+    setToastMessage(`Downloading ${link.download}...`);
+  }
 
   function handleClearAllFilters() {
     setSearchQuery('');
@@ -369,21 +392,20 @@ export function DocumentVaultPage() {
           id: 'select',
           enableHiding: false,
           header: ({ table }) => (
-            <input
-              type="checkbox"
+            <CustomCheckbox
               aria-label="Select all documents"
               checked={table.getIsAllRowsSelected()}
+              indeterminate={
+                table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
+              }
               onChange={table.getToggleAllRowsSelectedHandler()}
-              className="w-[16px] h-[16px] rounded-sm border-border text-primary focus:ring-primary"
             />
           ),
           cell: ({ row }) => (
-            <input
-              type="checkbox"
+            <CustomCheckbox
               aria-label={`Select ${row.original.fileName}`}
               checked={row.getIsSelected()}
               onChange={row.getToggleSelectedHandler()}
-              className="w-[16px] h-[16px] rounded-sm border-border text-primary focus:ring-primary"
             />
           ),
         }),
@@ -513,22 +535,31 @@ export function DocumentVaultPage() {
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
                   leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-                  onClick={() => setSelectedDocId(doc.id)}
+                  onClick={() => setPreviewDocId(doc.id)}
                 >
                   Preview
                 </Button>
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                   disabled={!canUpload || doc.isSuperseded}
-                  onClick={() => setSelectedDocId(doc.id)}
+                  onClick={() => setRenewDocId(doc.id)}
                 >
                   Renew / Replace
                 </Button>
                 <button
                   type="button"
-                  aria-label={`Inspect ${doc.fileName}`}
-                  onClick={() => setSelectedDocId(doc.id)}
+                  aria-label={`More actions for ${doc.fileName}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    const buttonEl = event.currentTarget;
+                    setOverflowMenu((prev) =>
+                      prev?.record.id === doc.id
+                        ? null
+                        : { record: doc, anchorEl: buttonEl },
+                    );
+                  }}
                   className="w-[32px] h-[32px] rounded-md border border-border bg-surface-input hover:bg-surface-subtle text-on-surface flex items-center justify-center transition-colors"
                 >
                   <MoreVertical className="h-4 w-4" aria-hidden="true" />
@@ -705,8 +736,7 @@ export function DocumentVaultPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isColumnsPopoverOpen}
                 leftIcon={<Columns3 className="h-4 w-4" aria-hidden="true" />}
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() => {
                   setIsExportPopoverOpen(false);
                   setIsColumnsPopoverOpen((prev) => !prev);
                 }}
@@ -714,30 +744,32 @@ export function DocumentVaultPage() {
                 Columns
               </Button>
 
-              {isColumnsPopoverOpen && (
-                <div className="absolute right-0 mt-1 z-30 w-[240px] rounded-lg border border-border-subtle bg-surface p-sm shadow-[var(--shadow-overlay)] flex flex-col gap-xs">
-                  <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
-                    Visible Columns
-                  </span>
-                  {table
-                    .getAllLeafColumns()
-                    .filter((col) => col.getCanHide())
-                    .map((col) => (
-                      <label
-                        key={col.id}
-                        className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={col.getIsVisible()}
-                          onChange={col.getToggleVisibilityHandler()}
-                          className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
-                        />
-                        <span>{COLUMN_LABEL_MAP[col.id] ?? col.id}</span>
-                      </label>
-                    ))}
-                </div>
-              )}
+              <AnchoredPortalMenu
+                isOpen={isColumnsPopoverOpen}
+                onClose={() => setIsColumnsPopoverOpen(false)}
+                anchorRef={columnsMenuRef}
+                minWidth={240}
+                className="p-sm flex flex-col gap-xs"
+              >
+                <span className="px-xs py-xs font-label text-label-md text-on-surface-muted uppercase">
+                  Visible Columns
+                </span>
+                {table
+                  .getAllLeafColumns()
+                  .filter((col) => col.getCanHide())
+                  .map((col) => (
+                    <label
+                      key={col.id}
+                      className="px-xs py-xs rounded-sm hover:bg-surface-subtle flex items-center gap-sm cursor-pointer font-body text-body-sm text-on-surface select-none"
+                    >
+                      <CustomCheckbox
+                        checked={col.getIsVisible()}
+                        onChange={col.getToggleVisibilityHandler()}
+                      />
+                      <span>{COLUMN_LABEL_MAP[col.id] ?? col.id}</span>
+                    </label>
+                  ))}
+              </AnchoredPortalMenu>
             </div>
 
             <div ref={exportMenuRef} className="relative">
@@ -745,8 +777,7 @@ export function DocumentVaultPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 aria-expanded={isExportPopoverOpen}
                 leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() => {
                   setIsColumnsPopoverOpen(false);
                   setIsExportPopoverOpen((prev) => !prev);
                 }}
@@ -754,24 +785,29 @@ export function DocumentVaultPage() {
                 Export
               </Button>
 
-              {isExportPopoverOpen && (
-                <div className="absolute right-0 mt-1 z-30 w-[180px] rounded-lg border border-border-subtle bg-surface py-xs shadow-[var(--shadow-overlay)] flex flex-col">
-                  <button
-                    type="button"
-                    onClick={handleExportCsv}
-                    className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
-                  >
-                    Export Filtered CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportJson}
-                    className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
-                  >
-                    Export Filtered JSON
-                  </button>
-                </div>
-              )}
+              <AnchoredPortalMenu
+                isOpen={isExportPopoverOpen}
+                onClose={() => setIsExportPopoverOpen(false)}
+                anchorRef={exportMenuRef}
+                minWidth={180}
+                estimatedHeight={110}
+                className="py-xs flex flex-col"
+              >
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                >
+                  Export Filtered CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
+                >
+                  Export Filtered JSON
+                </button>
+              </AnchoredPortalMenu>
             </div>
           </div>
         </div>
@@ -977,25 +1013,22 @@ export function DocumentVaultPage() {
         />
       </section>
 
-      {/* Right Slide-Over Document Custody & Replacement Drawer */}
-      <DocumentPreviewDrawer
-        documentRecord={selectedDocument}
-        isOpen={selectedDocument !== null}
+      {/* Dedicated Read-Only PDF Preview Modal */}
+      <DocumentPreviewModal
+        documentRecord={previewDocument}
+        isOpen={previewDocument !== null}
+        onClose={() => setPreviewDocId(null)}
+        onDownloadRawPdf={handleDownloadRawPdf}
+      />
+
+      {/* Dedicated Document Renewal / Replacement Modal */}
+      <DocumentRenewModal
+        documentRecord={renewDocument}
+        isOpen={renewDocument !== null}
         canUpload={canUpload}
-        onClose={() => setSelectedDocId(null)}
-        onSaveMetadata={(docId, expDate, status) => {
-          profileStoreActions.updateVaultDocumentMetadata(
-            docId,
-            expDate,
-            status,
-            user?.fullName ?? 'Aswin Admin',
-            user?.role ?? 'Super Admin',
-          );
-          setToastMessage('Document metadata updated.');
-          setSelectedDocId(null);
-        }}
-        onReplacePdf={(targetDoc, nextFile, expDate) => {
-          profileStoreActions.uploadOrReplaceVaultDocument(
+        onClose={() => setRenewDocId(null)}
+        onConfirmReplace={(targetDoc, nextFile, expDate, statusLabel) => {
+          const result = profileStoreActions.uploadOrReplaceVaultDocument(
             {
               replaceDocumentId: targetDoc.id,
               fileName: nextFile.name,
@@ -1006,14 +1039,136 @@ export function DocumentVaultPage() {
               ownerEntityId: targetDoc.ownerEntityId,
               ownerEntityName: targetDoc.ownerEntityName,
               expirationDate: expDate,
+              statusLabel,
             },
             user?.fullName ?? 'Aswin Admin',
             user?.role ?? 'Super Admin',
           );
           setToastMessage(
-            `Uploaded ${nextFile.name}; prior revision marked Superseded.`,
+            result.movedOwnerToAmendment
+              ? `Uploaded ${nextFile.name}; prior revision marked Superseded and ${targetDoc.ownerEntityName} moved to Amendment Draft.`
+              : `Uploaded ${nextFile.name}; prior revision marked Superseded.`,
           );
-          setSelectedDocId(null);
+          setRenewDocId(null);
+        }}
+      />
+
+      {/* Portaled 5-Action 3-Dot Row Overflow Menu */}
+      <AnchoredPortalMenu
+        isOpen={overflowMenu !== null}
+        onClose={() => setOverflowMenu(null)}
+        anchorEl={overflowMenu?.anchorEl ?? null}
+        minWidth={280}
+        estimatedHeight={235}
+        className="py-xs"
+      >
+        {overflowMenu && (
+          <div role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setPreviewDocId(overflowMenu.record.id);
+                setOverflowMenu(null);
+              }}
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
+            >
+              <Eye className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Preview Document</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!canUpload || overflowMenu.record.isSuperseded}
+              onClick={() => {
+                setRenewDocId(overflowMenu.record.id);
+                setOverflowMenu(null);
+              }}
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Renew / Replace PDF</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                handleDownloadRawPdf(overflowMenu.record);
+                setOverflowMenu(null);
+              }}
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
+            >
+              <Download className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <span>Download Raw PDF</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const target = overflowMenu.record;
+                setOverflowMenu(null);
+                navigate(
+                  target.ownerEntityType === ENTITY_TYPE.PRACTITIONER
+                    ? `/practitioners/${target.ownerEntityId}/edit`
+                    : `/organizations/${target.ownerEntityId}/edit`,
+                );
+              }}
+              className="w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle flex items-center gap-sm"
+            >
+              <ExternalLink className="h-4 w-4 text-on-surface-muted" aria-hidden="true" />
+              <span>Open Owner Profile</span>
+            </button>
+
+            {canArchive && (
+              <>
+                <div className="my-xs border-t border-border-subtle" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setArchiveTarget(overflowMenu.record);
+                    setOverflowMenu(null);
+                  }}
+                  className="w-full px-md py-sm text-left text-body-md text-error hover:bg-error-subtle flex items-center justify-between gap-sm"
+                >
+                  <span className="flex items-center gap-sm">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Archive Document</span>
+                  </span>
+                  <span className="mono-id text-label-sm px-xs py-0.5 rounded-sm bg-error-subtle text-on-error-subtle">
+                    Admin Only
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </AnchoredPortalMenu>
+
+      {/* Admin-Only Archive Document Modal */}
+      <ConfirmDeleteModal
+        isOpen={archiveTarget !== null}
+        onClose={() => setArchiveTarget(null)}
+        entityLabel={archiveTarget?.fileName ?? 'Document'}
+        entityIdentifier={archiveTarget?.ucDocumentType}
+        title="Confirm Document Archival"
+        warningMessage="Archiving removes this PDF from active vault custody and logs a permanent audit entry."
+        confirmButtonLabel="Archive Document"
+        onConfirm={(reason) => {
+          if (!archiveTarget) {
+            return;
+          }
+          profileStoreActions.archiveVaultDocument(
+            archiveTarget.id,
+            reason,
+            user?.fullName ?? 'Aswin Admin',
+            user?.role ?? 'Super Admin',
+          );
+          setToastMessage(`Archived ${archiveTarget.fileName}.`);
+          setArchiveTarget(null);
         }}
       />
 

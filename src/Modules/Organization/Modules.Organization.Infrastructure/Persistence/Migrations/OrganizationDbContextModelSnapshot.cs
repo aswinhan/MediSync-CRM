@@ -62,6 +62,9 @@ namespace Modules.Organization.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("LastSyncedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("LegalOrganizationName")
                         .IsRequired()
                         .HasMaxLength(200)

@@ -224,6 +224,100 @@ public sealed class SwitchSalesforceEnvironmentEndpoint : IApiEndpoint
     }
 }
 
+public sealed class GetSalesforceSettingsEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapGet(
+                "/salesforce/settings",
+                async (
+                    ISalesforceSettingsWorkflowService settingsService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var result = await settingsService.GetSettingsAsync(cancellationToken);
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .WithName(nameof(GetSalesforceSettingsEndpoint))
+            .WithTags("SalesforceIntegration");
+    }
+}
+
+public sealed class UpdateSalesforceSettingsEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapPut(
+                "/salesforce/settings/{environmentKey}",
+                async (
+                    string environmentKey,
+                    [FromBody] UpdateSalesforceEnvironmentSettingsRequest request,
+                    HttpContext httpContext,
+                    ISalesforceSettingsWorkflowService settingsService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var actor = SalesforceEndpointHelpers.ResolveActor(httpContext);
+                    var result = await settingsService.UpdateSettingsAsync(
+                        environmentKey,
+                        request,
+                        actor,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .WithName(nameof(UpdateSalesforceSettingsEndpoint))
+            .WithTags("SalesforceIntegration");
+    }
+}
+
+public sealed class TestSalesforceConnectionEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapPost(
+                "/salesforce/settings/{environmentKey}/test-connection",
+                async (
+                    string environmentKey,
+                    ISalesforceSettingsWorkflowService settingsService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var result = await settingsService.TestConnectionAsync(
+                        environmentKey,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .WithName(nameof(TestSalesforceConnectionEndpoint))
+            .WithTags("SalesforceIntegration");
+    }
+}
+
+public sealed class SyncSalesforceCatalogEndpoint : IApiEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapPost(
+                "/salesforce/settings/sync-catalog",
+                async (
+                    HttpContext httpContext,
+                    ISalesforceSettingsWorkflowService settingsService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var actor = SalesforceEndpointHelpers.ResolveActor(httpContext);
+                    var result = await settingsService.SyncCatalogAsync(
+                        actor,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .WithName(nameof(SyncSalesforceCatalogEndpoint))
+            .WithTags("SalesforceIntegration");
+    }
+}
+
 internal static class SalesforceEndpointHelpers
 {
     public static bool TryParseEntityType(string rawEntityType, out SalesforceSyncEntityType entityType)

@@ -1,4 +1,5 @@
 using System.Reflection;
+using MediSync.Host.Seeding;
 using Modules.ActivityAudit.Features;
 using Modules.ActivityAudit.Infrastructure;
 using Modules.Common.API.Exceptions;
@@ -38,7 +39,15 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new()
+    {
+        Title = "MediSync — Enterprise Provider Credentialing & PSV CRM API",
+        Version = "v1",
+        Description = "MediSync — Enterprise Provider Credentialing & PSV CRM platform API for MDHHS CVO/PSV operations and Salesforce v59.0 sync.",
+    });
+});
 
 builder.Services.AddCommonApplication();
 builder.Services.AddCommonInfrastructure();
@@ -94,12 +103,14 @@ if (application.Environment.IsDevelopment())
     try
     {
         await application.SeedIdentityAccessDevelopmentAsync();
+        await using var seedScope = application.Services.CreateAsyncScope();
+        await DevelopmentDataSeeder.SeedAsync(seedScope.ServiceProvider, application.Logger);
     }
     catch (Exception seedException)
     {
         application.Logger.LogWarning(
             seedException,
-            "Skipped IdentityAccess auto-migration and development seeding because SQL Server is unavailable.");
+            "Skipped development auto-migration and seeding because backing services are unavailable.");
     }
 }
 

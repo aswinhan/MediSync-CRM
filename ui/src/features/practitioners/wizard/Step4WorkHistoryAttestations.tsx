@@ -2,6 +2,7 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { CheckCircle2 } from 'lucide-react';
 import {
   ConditionalPanel,
+  CustomCheckbox,
   FormDatePicker,
   FormInput,
   PdfDropzone,
@@ -144,10 +145,9 @@ export function Step4WorkHistoryAttestations() {
         </header>
 
         <div className="flex flex-col gap-md">
-          <label className="flex items-center gap-sm cursor-pointer select-none">
-            <input
-              type="checkbox"
-              className="w-4 h-4 rounded-sm border-border text-primary focus:ring-primary"
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <CustomCheckbox
+              className="mt-0.5"
               {...register('fiveYearWorkHistoryConfirmed')}
             />
             <div className="flex flex-col">
@@ -384,10 +384,9 @@ export function Step4WorkHistoryAttestations() {
         </header>
 
         <div className="rounded-md bg-neutral border border-border-subtle p-md flex flex-col gap-xs">
-          <label className="flex items-start gap-sm cursor-pointer select-none">
-            <input
-              type="checkbox"
-              className="w-4 h-4 mt-1 rounded-sm border-border text-primary focus:ring-primary shrink-0"
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <CustomCheckbox
+              className="mt-0.5"
               {...register('appealNoticeAcknowledged')}
             />
             <span className="font-body text-body-md text-on-surface">

@@ -1,20 +1,6 @@
-command K button in the search tab in the ui needs to be removed we dont needed it
-notification button is there and its doing nothing. we dont want to do over complication like notification functionalities so remove the notification 
-we need to include the light and dark theme button instead of that not button 
-and also that question mark button for MDHHS Compliance guidelines we need to check if we needed or not if needed what are all the things we will be adding in that? 
-SIT Sandbox uat production swithing dropdown not needed.instead we need to add the new page for salesforce settings or configuration in that we can set the credentials secrates etc and it will points to the salesforce endpoint credentials 
-all dropdowns are looking basic its not blending with our UI also calender also not blending with our UI
-in the practitioners page in the datatable we dont want to show the Specialty & LARA column 
-in the organization page Sync Service Catalog button is needed? and also Catalog synced at 22:13 can be removed
-in practitioners page we can keep the button as Pull from salesforce and remove (by ID) also in  the organization Pull Org by SF ID rename that button name to Pull from Salesforce same like practitioner page
-in organization page also we can maintain uniformity like practitioner have the more filters button we can keep that same functionalities in the organization datatable  and keep that hide and unhide option in that 
-in that filters also we can keep 4 filer option only we can remove speciality filer from the Practitioner and Accrediation and facility from the organization page filter  and also in the columns remove Sites & Services	Accreditation	Required Docs and make  Profile & PSV Status as indipendent column not combined and this also makes the uniformity like the practitioner datatable same look alike feel will get from the UI.
-we have the sync-queue page but in the data table itself we are giving the button to bush what is the purpose of that page is not clear we need to remove that shortcut button or we need to create a proper ui to perform the salesforce sync in that page 
-it would be nice if the activity audit datatable also having the same design like the practitioner that more filter button clear filter button columns button export button inthat same row like the practitioner datatable and that pagination etc same as the practitioner datatable
-also the activity audit card design also needs to be changed like the dashboard card design it would be makes sense and it will be more uniformity will maintain in the UI
-Test Role (RBAC) and that dropdown should be removed
-also login we dont want to over complicate lets remove the Sign in with Passkey (FIDO2 / Biometrics) Continue with Enterprise OAuth / SSO (SOM MI Login) we dont want we  will have our own db login table we can create and we will secure it there itself and also no need for the MFA also we will create the account and all account will have the readonly viewer access only super admin can change the registerd user access like that we can simplify the authentication things 
-also in the login page remove Need access? Contact your MediSync RBAC Administrator Preview state: Credentials MFA Step Invalid Alert 
-we need to implement proper signin and login page properly 
-also practitioners/new page is way too spacious and larger we can make these more elegently without too much of scrolling and more spaces im noticing in the left and right outside the each section we can make that grid properly suitable for the page same for the organizations/new as well
-also overall UI is looking more of white alone background is white sections are white everywhere in the website its too white i want the UI to be more elegently design and we need to follow that 70% 30 % 10% color rule and its good to change the colors also for our website because i want somthing like the hospital crm colors would be good i think 
+
+in practitioner new page Have you been trained in cultural competency? * that yes or no radio button is not align on our design need to changed
+need to change the color of the checkbox default blue color with our primary color 
+certificate of liability design nnd functionality looks good when we check the it asks for the certificate pdf updload section open same behaviour and style can be followed in the Primary source verification  section as well for those checkboxes to maintain uiniformity 
+also some dropdown are going under the cards not having the responsivenes like Direct Service (Service_Listing__c) when slected going under unable to slect and in some of the pagination slecting the rows going under the page unable to scroll down and select those UI needs to be fixed 
+in document vault Datatable we are having the preview, renew/replace and the 3 dots all are poening same thing which is not looking proper preview should show the document preview and renew/replace should show the new file upload functionality and replaces with the old one would be good 

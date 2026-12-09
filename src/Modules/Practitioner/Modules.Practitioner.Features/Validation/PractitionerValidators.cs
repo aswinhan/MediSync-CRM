@@ -153,7 +153,7 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                 training.RuleFor(item => item.EndDate).NotNull();
             });
 
-        // Repeating Hospital Affiliations: when present, 4 fields + conditional EndDate polarity
+        // Repeating Facility Affiliations: when present, 4 fields + conditional EndDate polarity
         RuleForEach(document => document.HospitalAffiliations)
             .ChildRules(affiliation =>
             {
@@ -166,14 +166,14 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                 {
                     affiliation.RuleFor(item => item.EndDate)
                         .NotNull()
-                        .WithMessage("End Date is required when Hospital Affiliation is not current.");
+                        .WithMessage("End Date is required when Facility Affiliation is not current.");
                 });
 
                 affiliation.When(item => item.IsCurrentAffiliation, () =>
                 {
                     affiliation.RuleFor(item => item.EndDate)
                         .Null()
-                        .WithMessage("End Date must be cleared when Hospital Affiliation is marked current.");
+                        .WithMessage("End Date must be cleared when Facility Affiliation is marked current.");
                 });
             });
 
@@ -241,7 +241,7 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         // Specialties & Background Documents
         RuleFor(document => document.ProfessionalBackground.Specialties)
             .NotEmpty()
-            .WithMessage("Select at least one Clinical Specialty.");
+            .WithMessage("Select at least one Specialty.");
 
         When(
             document => document.ProfessionalBackground.Specialties.Contains("Other", StringComparer.Ordinal),
