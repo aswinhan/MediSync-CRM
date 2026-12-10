@@ -1,6 +1,3 @@
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Domain.Primitives;
-
 namespace Modules.ActivityAudit.Features.Abstractions;
 
 public sealed record AuditQueryParameters(

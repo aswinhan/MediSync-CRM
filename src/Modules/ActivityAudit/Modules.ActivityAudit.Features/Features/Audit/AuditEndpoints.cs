@@ -1,15 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
-using Modules.ActivityAudit.Features.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.API.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.IdentityAccess.PublicApi.Contracts;
-
 namespace Modules.ActivityAudit.Features.Features.Audit;
 
 public sealed class GetAuditSummaryEndpoint : IApiEndpoint

@@ -1,6 +1,3 @@
-using System.Text;
-using Microsoft.AspNetCore.Http;
-
 namespace Modules.Common.API.Middleware;
 
 public sealed class OpenApi303RewriteMiddleware(RequestDelegate next)

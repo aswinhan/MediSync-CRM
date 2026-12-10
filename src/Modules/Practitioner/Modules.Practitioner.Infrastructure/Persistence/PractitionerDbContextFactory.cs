@@ -1,7 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
-using Modules.Common.Infrastructure.Persistence;
-
 namespace Modules.Practitioner.Infrastructure.Persistence;
 
 internal sealed class PractitionerDbContextFactory : IDesignTimeDbContextFactory<PractitionerDbContext>

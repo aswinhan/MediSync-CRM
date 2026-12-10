@@ -1,16 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
-using Modules.Common.API.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.Common.Domain.Primitives;
-using Modules.IdentityAccess.PublicApi.Contracts;
-using Modules.SalesforceIntegration.Features.Abstractions;
-using Modules.SalesforceIntegration.PublicApi.Abstractions;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Features.Features.Salesforce;
 
 public sealed class PreflightSalesforcePushEndpoint : IApiEndpoint
@@ -159,15 +146,15 @@ public sealed class GetSalesforceAccountSitesEndpoint : IApiEndpoint
     public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
     {
         routeBuilder.MapGet(
-                "/salesforce/lookups/account-sites/{sfProfileId}",
+                "/salesforce/accounts/{profileId}",
                 async (
-                    string sfProfileId,
+                    string profileId,
                     [FromQuery] SalesforceEnvironmentCode? environment,
                     ISalesforceIntegrationModuleApi moduleApi,
                     CancellationToken cancellationToken) =>
                 {
                     var result = await moduleApi.GetAccountSitesAsync(
-                        sfProfileId,
+                        profileId,
                         environment,
                         cancellationToken);
 

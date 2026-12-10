@@ -1,8 +1,3 @@
-using Modules.Common.Domain.Abstractions;
-using Modules.Organization.Domain.Abstractions;
-using Modules.Organization.Domain.Enums;
-using Modules.Organization.Domain.ValueObjects;
-
 namespace Modules.Organization.Domain.Entities;
 
 public sealed class OrganizationProfileEntity

@@ -1,6 +1,3 @@
-using Modules.Common.Domain.Primitives;
-using Modules.Organization.PublicApi.Contracts;
-
 namespace Modules.Organization.Features.Abstractions;
 
 public sealed record OrganizationQueryParameters(

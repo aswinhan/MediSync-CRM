@@ -1,14 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
-using Modules.Common.API.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.IdentityAccess.PublicApi.Contracts;
-using Modules.Practitioner.Features.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-
 namespace Modules.Practitioner.Features.Features.Practitioners;
 
 public sealed class QueryPractitionersEndpoint : IApiEndpoint

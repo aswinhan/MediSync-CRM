@@ -15,6 +15,7 @@ import {
 } from '../../../services/credentialingApi';
 import {
   BUTTON_VARIANT,
+  PROFILE_STATUS,
   ROUTE_PATH,
   SYNC_STATUS,
   WIZARD_STEP_STATE,
@@ -30,9 +31,10 @@ import {
   computePractitionerStepCompletion,
   createEmptyPractitionerDraft,
   practitionerDraftSchema,
+  practitionerPublishSchema,
   type PractitionerWizardFormValues,
 } from './practitionerSchema';
-import { SalesforceSyncDrawer } from './SalesforceSyncDrawer';
+import { PreFlightSyncDrawer } from './PreFlightSyncDrawer';
 import { Step1IdentityAddresses } from './Step1IdentityAddresses';
 import { Step2EducationTraining } from './Step2EducationTraining';
 import { Step3LicensesBackground } from './Step3LicensesBackground';
@@ -189,6 +191,10 @@ export function PractitionerWizardPage() {
   const watchedValues = useWatch({
     control: formMethods.control,
   }) as PractitionerWizardFormValues;
+  const practitionerPublishValidation = practitionerPublishSchema.safeParse(watchedValues);
+  const publishValidationCount = practitionerPublishValidation.success
+    ? 0
+    : practitionerPublishValidation.error.issues.length;
 
   useEffect(() => {
     if (!wizardToast) {
@@ -385,11 +391,15 @@ export function PractitionerWizardPage() {
         }
         onOpenActivityLog={() => navigate(ROUTE_PATH.AUDIT)}
         drawer={
-          <SalesforceSyncDrawer
+          <PreFlightSyncDrawer
             isOpen={isSyncDrawerOpen}
             onClose={() => setIsSyncDrawerOpen(false)}
-            values={watchedValues}
-            canPushSalesforce={canPushSalesforce}
+            entityType="practitioner"
+            entityId={watchedValues.recordId}
+            entityDisplayName={[watchedValues.firstName.trim(), watchedValues.lastName.trim()].filter(Boolean).join(' ') || 'Practitioner'}
+            isProfileCompleted={watchedValues.profileStatus === PROFILE_STATUS.COMPLETED}
+            validationIssueCount={publishValidationCount}
+            hasPushPermission={canPushSalesforce}
             onPushToSalesforce={() => void handlePushToSalesforce()}
           />
         }

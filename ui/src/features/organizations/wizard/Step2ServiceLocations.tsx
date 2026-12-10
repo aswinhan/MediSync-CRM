@@ -25,11 +25,8 @@ import {
   TagCombobox,
   type SelectOption,
 } from '../../../components/ui';
-import {
-  ACCESSIBILITY_ACCOMMODATION_OPTIONS,
-  ACCOUNT_SITE_OPTIONS,
-  SERVICE_LISTING_OPTIONS,
-} from '../../../constants/organizationCatalogs';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import { credentialingApi } from '../../../services/credentialingApi';
 import {
   BADGE_VARIANT,
@@ -37,7 +34,6 @@ import {
   BUTTON_VARIANT,
   CONDITIONAL_PANEL_TONE,
 } from '../../../types/constants';
-import { LICENSE_STATUS_OPTION } from '../../practitioners/wizard/practitionerSchema';
 import {
   createEmptyOrgDirectService,
   createEmptyOrgServiceLocation,
@@ -48,12 +44,14 @@ interface DirectServicesNestedListProps {
   locationIndex: number;
   hasSelectedSite: boolean;
   serviceListingOptions: readonly SelectOption[];
+  licenseStatusOptions: readonly SelectOption[];
 }
 
 function DirectServicesNestedList({
   locationIndex,
   hasSelectedSite,
   serviceListingOptions,
+  licenseStatusOptions,
 }: DirectServicesNestedListProps) {
   const {
     register,
@@ -171,16 +169,7 @@ function DirectServicesNestedList({
                   <FormSelect
                     label="Service License Status"
                     required
-                    options={[
-                      {
-                        value: LICENSE_STATUS_OPTION.ACTIVE,
-                        label: 'Active',
-                      },
-                      {
-                        value: LICENSE_STATUS_OPTION.EXPIRED,
-                        label: 'Expired',
-                      },
-                    ]}
+                    options={licenseStatusOptions}
                     {...register(
                       `serviceLocations.${locationIndex}.directServices.${serviceIndex}.status`,
                     )}
@@ -224,59 +213,40 @@ export function Step2ServiceLocations() {
     control,
     name: 'serviceLocations',
   });
+  const masterData = useMasterData();
+  const accessibilityOptions = masterData.options(PICKLIST_CATEGORIES.accessibilityAccommodation);
+  const serviceListingOptions = masterData.options(PICKLIST_CATEGORIES.serviceListing);
+  const licenseStatusOptions = masterData.options(PICKLIST_CATEGORIES.licenseStatus);
   const salesforceProfileId = useWatch({
     control,
     name: 'salesforceProfileId',
   });
 
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
-  const [accountSiteOptions, setAccountSiteOptions] = useState<
-    readonly SelectOption[]
-  >(ACCOUNT_SITE_OPTIONS);
-  const [serviceListingOptions, setServiceListingOptions] = useState<
-    readonly SelectOption[]
-  >(SERVICE_LISTING_OPTIONS);
-
-  useEffect(() => {
-    let isMounted = true;
-    void credentialingApi
-      .getServiceListings()
-      .then((items) => {
-        if (!isMounted || items.length === 0) return;
-        setServiceListingOptions(
-          items.map((item) => ({ value: item.id, label: item.name })),
-        );
-      })
-      .catch(() => {
-        // Keep static catalog fallback if Salesforce lookup is unreachable
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
+  const [accountSiteOptions, setAccountSiteOptions] = useState<readonly SelectOption[]>([]);
+  const [accountSiteError, setAccountSiteError] = useState<string>('');
   useEffect(() => {
     const trimmedSfId = salesforceProfileId?.trim();
+    setAccountSiteOptions([]);
+    setAccountSiteError('');
     if (!trimmedSfId) {
-      setAccountSiteOptions(ACCOUNT_SITE_OPTIONS);
       return;
     }
+
     let isMounted = true;
     void credentialingApi
       .getAccountSites(trimmedSfId)
       .then((items) => {
-        if (!isMounted || items.length === 0) return;
-        setAccountSiteOptions(
-          items.map((item) => ({
-            value: item.id,
-            label: item.addressSummary
-              ? `${item.name} — ${item.addressSummary}`
-              : item.name,
-          })),
-        );
+        if (!isMounted) return;
+        setAccountSiteOptions(items.map((item) => ({
+          value: item.id,
+          label: item.addressSummary
+            ? `${item.name} — ${item.addressSummary}`
+            : item.name,
+        })));
       })
       .catch(() => {
-        if (isMounted) setAccountSiteOptions(ACCOUNT_SITE_OPTIONS);
+        if (isMounted) setAccountSiteError('Unable to load Salesforce account sites. Verify the Salesforce profile ID and connection.');
       });
     return () => {
       isMounted = false;
@@ -421,13 +391,16 @@ export function Step2ServiceLocations() {
                         options={accountSiteOptions}
                         placeholder="Select physical site Account Site..."
                         containerClassName="lg:col-span-2"
-                        errorMessage={locationErrors?.accountSiteId?.message}
-                        {...register(
-                          `serviceLocations.${locationIndex}.accountSiteId`,
+                          errorMessage={locationErrors?.accountSiteId?.message}
+                          {...register(
+                            `serviceLocations.${locationIndex}.accountSiteId`,
+                          )}
+                        />
+                        {accountSiteError && (
+                          <p role="alert" className="text-body-sm text-error">{accountSiteError}</p>
                         )}
-                      />
 
-                      <FormInput
+                        <FormInput
                         label="Hours of Operation"
                         required
                         placeholder="Mon–Fri 8:00 AM – 6:00 PM"
@@ -446,7 +419,7 @@ export function Step2ServiceLocations() {
                           <TagCombobox
                             label="Accessibility / Accommodations (21 ADA Options)"
                             required
-                            options={ACCESSIBILITY_ACCOMMODATION_OPTIONS}
+                            options={accessibilityOptions}
                             selectedValues={field.value}
                             onChange={field.onChange}
                             placeholder="Search and select site ADA features..."
@@ -544,16 +517,7 @@ export function Step2ServiceLocations() {
                               <FormSelect
                                 label="Facility License Status"
                                 required
-                                options={[
-                                  {
-                                    value: LICENSE_STATUS_OPTION.ACTIVE,
-                                    label: 'Active',
-                                  },
-                                  {
-                                    value: LICENSE_STATUS_OPTION.EXPIRED,
-                                    label: 'Expired',
-                                  },
-                                ]}
+                                options={licenseStatusOptions}
                                 {...register(
                                   `serviceLocations.${locationIndex}.facilityLicenseStatus`,
                                 )}
@@ -568,6 +532,7 @@ export function Step2ServiceLocations() {
                       locationIndex={locationIndex}
                       hasSelectedSite={hasSelectedSite}
                       serviceListingOptions={serviceListingOptions}
+                      licenseStatusOptions={licenseStatusOptions}
                     />
                   </div>
                 ) : null}

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "480f6c9c-f74a-5319-8ebb-4431c77eed4a",
     "name": "MediSync CRM — Enterprise Provider Credentialing & PSV API",
-    "description": "Complete Postman v2.1 collection covering all 57 endpoints across MediSync.Host and all 7 domain modules (IdentityAccess, Practitioner, Organization, Documents, SalesforceIntegration, Submissions, ActivityAudit).\n\n### Quick Start\n1. Import BOTH `MediSync_CRM.postman_collection.json` and `MediSync_CRM.postman_environment.json`.\n2. Select the **MediSync Local Dev** environment (adjust `baseUrl` if Aspire assigned a different HTTPS port).\n3. Run **01 - Auth -> Login (SuperAdmin)** first — Postman automatically stores the `__Host-MediSync.Session` cookie, `__Host-MediSync.Antiforgery` cookie, and `{{csrfToken}}` collection variable, and injects `X-CSRF-TOKEN` automatically onto all `POST`/`PUT`/`PATCH`/`DELETE` requests.\n4. Seeded sample IDs (`practitionerId`, `organizationId`, `documentId`) work immediately out-of-the-box in Development.",
+    "description": "Postman v2.1 collection for MediSync.Host and its domain modules, aligned to the current .NET 10 API contracts.\n\n### Quick Start\n1. Import BOTH `MediSync_CRM.postman_collection.json` and `MediSync_CRM.postman_environment.json`.\n2. Select the **MediSync Local Dev** environment (adjust `baseUrl` if Aspire assigned a different HTTPS port).\n3. Run **01 - Auth -> Login (SuperAdmin)** first. Postman retains the session cookies, captures `csrfToken` from login and `/auth/me`, and attaches `X-CSRF-TOKEN` to mutating API requests except login and registration.\n4. The database is seeded without demo profiles or documents. Create a Practitioner or Organization draft to populate the corresponding collection IDs before running dependent requests. Salesforce environment calls use Production only.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -11,13 +11,12 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Automatically attach X-CSRF-TOKEN on all mutating /api/v1/* requests.",
           "const method = pm.request.method.toUpperCase();",
-          "if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {",
+          "const path = pm.request.url.getPath();",
+          "const isAuthBootstrap = path === '/api/v1/auth/login' || path === '/api/v1/auth/register';",
+          "if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !isAuthBootstrap) {",
           "  const token = pm.collectionVariables.get('csrfToken') || pm.environment.get('csrfToken');",
-          "  if (token && !pm.request.headers.has('X-CSRF-TOKEN')) {",
-          "    pm.request.headers.upsert({ key: 'X-CSRF-TOKEN', value: token });",
-          "  }",
+          "  if (token) pm.request.headers.upsert({ key: 'X-CSRF-TOKEN', value: token });",
           "}"
         ]
       }
@@ -27,16 +26,22 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Automatically refresh {{csrfToken}} whenever an auth response returns it.",
-          "try {",
-          "  const ct = pm.response.headers.get('Content-Type') || '';",
-          "  if (ct.includes('json') && pm.response.code >= 200 && pm.response.code < 300) {",
+          "const path = pm.request.url.getPath();",
+          "const isTokenSource = path === '/api/v1/auth/login' || path === '/api/v1/auth/me';",
+          "if (isTokenSource && pm.response.code >= 200 && pm.response.code < 300) {",
+          "  const contentType = pm.response.headers.get('Content-Type') || '';",
+          "  if (contentType.includes('json')) {",
           "    const json = pm.response.json();",
-          "    if (json && json.csrfToken) {",
-          "      pm.collectionVariables.set('csrfToken', json.csrfToken);",
-          "    }",
+          "    if (json && json.csrfToken) pm.collectionVariables.set('csrfToken', json.csrfToken);",
           "  }",
-          "} catch (_) {}"
+          "}",
+          "const etag = pm.response.headers.get('ETag');",
+          "if (pm.response.code >= 200 && pm.response.code < 300 && (etag || path.startsWith('/api/v1/practitioners/') || path.startsWith('/api/v1/organizations/'))) {",
+          "  const contentType = pm.response.headers.get('Content-Type') || '';",
+          "  const rowVersion = etag || (contentType.includes('json') ? pm.response.json().rowVersionBase64 : null);",
+          "  if (rowVersion && path.startsWith('/api/v1/practitioners/')) pm.collectionVariables.set('practitionerRowVersion', rowVersion);",
+          "  if (rowVersion && path.startsWith('/api/v1/organizations/')) pm.collectionVariables.set('organizationRowVersion', rowVersion);",
+          "}"
         ]
       }
     }
@@ -60,7 +65,7 @@
     },
     {
       "key": "practitionerId",
-      "value": "aaaa0001-0001-0001-0001-000000000001"
+      "value": ""
     },
     {
       "key": "practitionerRowVersion",
@@ -68,7 +73,7 @@
     },
     {
       "key": "organizationId",
-      "value": "bbbb0001-0001-0001-0001-000000000001"
+      "value": ""
     },
     {
       "key": "organizationRowVersion",
@@ -76,11 +81,11 @@
     },
     {
       "key": "documentId",
-      "value": "cccc0001-0001-0001-0001-000000000001"
+      "value": ""
     },
     {
       "key": "orgDocumentId",
-      "value": "dddd0001-0001-0001-0001-000000000001"
+      "value": ""
     },
     {
       "key": "submissionJobId",
@@ -96,15 +101,31 @@
     },
     {
       "key": "entityId",
-      "value": "aaaa0001-0001-0001-0001-000000000001"
+      "value": ""
     },
     {
       "key": "sfProfileId",
-      "value": "a20BZ000001sVvXYAU"
+      "value": ""
     },
     {
       "key": "environmentKey",
-      "value": "SIT"
+      "value": "Production"
+    },
+    {
+      "key": "masterDataItemId",
+      "value": ""
+    },
+    {
+      "key": "masterDataCategory",
+      "value": "ContactPersonRole"
+    },
+    {
+      "key": "sfAccountSiteId",
+      "value": ""
+    },
+    {
+      "key": "sfServiceListingId",
+      "value": ""
     }
   ],
   "item": [
@@ -146,6 +167,41 @@
             },
             "description": "Checks ASP.NET Core /alive liveness probe."
           },
+          "response": []
+        },
+        {
+          "name": "Identity Access Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/identity/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "identity", "status"]}},
+          "response": []
+        },
+        {
+          "name": "Practitioner Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/practitioners/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "practitioners", "status"]}},
+          "response": []
+        },
+        {
+          "name": "Organization Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/organizations/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "organizations", "status"]}},
+          "response": []
+        },
+        {
+          "name": "Documents Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/documents/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "documents", "status"]}},
+          "response": []
+        },
+        {
+          "name": "Salesforce Integration Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/salesforce/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "salesforce", "status"]}},
+          "response": []
+        },
+        {
+          "name": "Submissions Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/submissions/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "submissions", "status"]}},
+          "response": []
+        },
+        {
+          "name": "Activity Audit Module Status",
+          "request": {"method": "GET", "header": [], "url": {"raw": "{{baseUrl}}/api/v1/audit/status", "host": ["{{baseUrl}}"], "path": ["api", "v1", "audit", "status"]}},
           "response": []
         }
       ]
@@ -244,8 +300,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "const data = pm.response.json();",
-                  "if (data.userId) pm.collectionVariables.set('userId', data.userId);",
-                  "if (data.csrfToken) pm.collectionVariables.set('csrfToken', data.csrfToken);"
+                  "if (data.userId) pm.collectionVariables.set('userId', data.userId);"
                 ]
               }
             }
@@ -574,6 +629,89 @@
                   "language": "json"
                 }
               }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02A - Master Data",
+      "description": "Database-backed credentialing picklists and administrative master-picklist maintenance. The public GET currently returns all categories and does not accept a category query parameter.",
+      "item": [
+        {
+          "name": "Get Master Data Picklists",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/master-data",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "master-data"]
+            },
+            "description": "Returns active picklist categories and items used by Practitioner and Organization forms."
+          },
+          "response": []
+        },
+        {
+          "name": "List All Master Data (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/master-data",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "master-data"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Master Picklist Item (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/master-data",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "master-data"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"{{masterDataCategory}}\",\n  \"code\": \"NEW_CODE\",\n  \"label\": \"New label\",\n  \"subCategoryOrOrg\": null,\n  \"sortOrder\": 999\n}",
+              "options": {"raw": {"language": "json"}}
+            }
+          },
+          "response": [],
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["const item = pm.response.json();", "if (item.id) pm.collectionVariables.set('masterDataItemId', item.id);"]}}]
+        },
+        {
+          "name": "Update Master Picklist Item (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/master-data/{{masterDataItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "master-data", "{{masterDataItemId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"{{masterDataCategory}}\",\n  \"code\": \"NEW_CODE\",\n  \"label\": \"Updated label\",\n  \"subCategoryOrOrg\": null,\n  \"sortOrder\": 999\n}",
+              "options": {"raw": {"language": "json"}}
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle Master Picklist Item Active (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/master-data/{{masterDataItemId}}/toggle-active",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "master-data", "{{masterDataItemId}}", "toggle-active"]
             }
           },
           "response": []
@@ -1683,7 +1821,7 @@
     },
     {
       "name": "06 - Salesforce Integration & Settings (v59.0)",
-      "description": "Preflight tier calculation, 3-Tier Composite/Graph push, Salesforce pull, Service_Listing__c & Account_Site__c lookups, and Admin Environment Settings.",
+      "description": "Production preflight, composite push/pull, service listing/account lookups, and Salesforce settings.",
       "item": [
         {
           "name": "Pre-Flight Push Check (Practitioner)",
@@ -1691,7 +1829,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/preflight/practitioner/{{practitionerId}}?environment=SIT",
+              "raw": "{{baseUrl}}/api/v1/salesforce/preflight/{{entityType}}/{{entityId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1700,15 +1838,8 @@
                 "v1",
                 "salesforce",
                 "preflight",
-                "practitioner",
-                "{{practitionerId}}"
-              ],
-              "query": [
-                {
-                  "key": "environment",
-                  "value": "SIT",
-                  "disabled": false
-                }
+                "{{entityType}}",
+                "{{entityId}}"
               ]
             },
             "description": "Evaluates strict publish rules, Base64 PDF sizes, subrequest counts, DispatchTier, and Complete_ChangeLog__c preview."
@@ -1726,7 +1857,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/push/practitioner/{{practitionerId}}",
+              "raw": "{{baseUrl}}/api/v1/salesforce/push/{{entityType}}/{{entityId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1735,14 +1866,14 @@
                 "v1",
                 "salesforce",
                 "push",
-                "practitioner",
-                "{{practitionerId}}"
+                "{{entityType}}",
+                "{{entityId}}"
               ]
             },
-            "description": "Executes adaptive Tier 1/2/3 push (entityType can be 'practitioner' or 'organization').",
+            "description": "Executes the Production composite push for a Practitioner or Organization (set entityType and entityId collection variables).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idempotencyKey\": \"push-{{practitionerId}}-001\",\n  \"targetEnvironment\": 0\n}",
+              "raw": "{\n  \"idempotencyKey\": \"push-{{entityId}}-001\",\n  \"targetEnvironment\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1763,7 +1894,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/pull/practitioner",
+              "raw": "{{baseUrl}}/api/v1/salesforce/pull/{{entityType}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1772,7 +1903,7 @@
                 "v1",
                 "salesforce",
                 "pull",
-                "practitioner"
+                "{{entityType}}"
               ]
             },
             "description": "Queries Salesforce Credentialing_Profile__c/{Id}, inspects Application_Status__c for EditLock, and syncs local state.",
@@ -1794,7 +1925,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/lookups/service-listings?refresh=false&environment=SIT",
+              "raw": "{{baseUrl}}/api/v1/salesforce/lookups/service-listings?refresh=false",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1810,11 +1941,6 @@
                   "key": "refresh",
                   "value": "false",
                   "disabled": false
-                },
-                {
-                  "key": "environment",
-                  "value": "SIT",
-                  "disabled": false
                 }
               ]
             },
@@ -1823,12 +1949,12 @@
           "response": []
         },
         {
-          "name": "Lookup Account Sites (Account_Site__c)",
+          "name": "Lookup Salesforce Account / Sites (Account_Site__c)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/lookups/account-sites/{{sfProfileId}}?environment=SIT",
+              "raw": "{{baseUrl}}/api/v1/salesforce/accounts/{{sfProfileId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1836,19 +1962,11 @@
                 "api",
                 "v1",
                 "salesforce",
-                "lookups",
-                "account-sites",
+                "accounts",
                 "{{sfProfileId}}"
-              ],
-              "query": [
-                {
-                  "key": "environment",
-                  "value": "SIT",
-                  "disabled": false
-                }
               ]
             },
-            "description": "Resolves valid Account_Site__c IDs for an Organization's Service Locations."
+            "description": "Looks up account/site data using a Salesforce profile ID through GET /api/v1/salesforce/accounts/{profileId}."
           },
           "response": []
         },
@@ -1895,7 +2013,7 @@
                 "environment"
               ]
             },
-            "description": "Switches active target environment (0=SIT, 1=UAT, 2=Training, 3=Prod).",
+            "description": "Selects the sole configured Salesforce environment, Production (0).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"environment\": 0\n}",
@@ -1925,7 +2043,7 @@
                 "settings"
               ]
             },
-            "description": "Returns all 4 environments from salesforce.EnvironmentConfigurations with masked ClientSecret values."
+            "description": "Returns the Production configuration from salesforce.EnvironmentConfigurations with masked secrets."
           },
           "response": []
         },
@@ -1940,7 +2058,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/settings/{{environmentKey}}",
+              "raw": "{{baseUrl}}/api/v1/salesforce/settings/Production",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1949,13 +2067,13 @@
                 "v1",
                 "salesforce",
                 "settings",
-                "{{environmentKey}}"
+                "Production"
               ]
             },
             "description": "Updates URLs, ClientId, Username, IsActiveEnvironment, and optionally rotates encrypted ClientSecret.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"baseUrl\": \"https://mdhhs--sit.sandbox.my.salesforce.com\",\n  \"tokenUrl\": \"https://mdhhs--sit.sandbox.my.salesforce.com/services/oauth2/token\",\n  \"apiVersion\": \"v59.0\",\n  \"clientId\": \"sample-connected-app-client-id\",\n  \"integrationUsername\": \"medisync.integration@mdhhs.mi.gov.sit\",\n  \"isActiveEnvironment\": true,\n  \"newClientSecret\": null\n}",
+              "raw": "{\n  \"baseUrl\": \"https://mcal.my.salesforce.com\",\n  \"tokenUrl\": \"https://mcal.my.salesforce.com/services/oauth2/token\",\n  \"apiVersion\": \"v59.0\",\n  \"clientId\": \"{{salesforceClientId}}\",\n  \"integrationUsername\": \"{{salesforceUsername}}\",\n  \"isActiveEnvironment\": true,\n  \"newClientSecret\": null,\n  \"newIntegrationPassword\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1971,7 +2089,7 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/salesforce/settings/{{environmentKey}}/test-connection",
+              "raw": "{{baseUrl}}/api/v1/salesforce/settings/Production/test-connection",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1980,11 +2098,11 @@
                 "v1",
                 "salesforce",
                 "settings",
-                "{{environmentKey}}",
+                "Production",
                 "test-connection"
               ]
             },
-            "description": "Tests grant_type=client_credentials token acquisition and /services/data/v59.0/limits."
+            "description": "Tests the configured Production OAuth connection; no credentials are embedded in this collection."
           },
           "response": []
         },
@@ -2109,7 +2227,7 @@
             "description": "Runs preflight + push for selected profiles (entityType: 0=Practitioner, 1=Organization) and marks synced Document ContentVersions.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"entityType\": 0,\n      \"entityId\": \"{{practitionerId}}\"\n    },\n    {\n      \"entityType\": 1,\n      \"entityId\": \"{{organizationId}}\"\n    }\n  ],\n  \"targetEnvironment\": \"SIT\"\n}",
+              "raw": "{\n  \"items\": [\n    {\n      \"entityType\": 0,\n      \"entityId\": \"{{practitionerId}}\"\n    },\n    {\n      \"entityType\": 1,\n      \"entityId\": \"{{organizationId}}\"\n    }\n  ],\n  \"targetEnvironment\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"

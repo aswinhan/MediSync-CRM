@@ -1,16 +1,3 @@
-using System.Security.Claims;
-using FluentValidation;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
-using Modules.Common.API.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.Features.Validation;
-using Modules.IdentityAccess.PublicApi.Contracts;
-
 namespace Modules.IdentityAccess.Features.Features.Rbac;
 
 internal static class RbacActorClaimsHelper

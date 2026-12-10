@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.IdentityAccess.Features;
 
 public static class IdentityAccessFeaturesAssembly

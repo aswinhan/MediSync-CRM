@@ -1,5 +1,3 @@
-using Modules.Practitioner.Domain.Enums;
-
 namespace Modules.Practitioner.Domain.ValueObjects;
 
 public sealed class PractitionerDocumentReference

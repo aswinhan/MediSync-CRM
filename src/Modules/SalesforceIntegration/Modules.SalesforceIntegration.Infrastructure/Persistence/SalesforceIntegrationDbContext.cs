@@ -1,7 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Modules.SalesforceIntegration.Domain.Entities;
-using Modules.SalesforceIntegration.Infrastructure.Abstractions;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Persistence;
 
 public sealed class SalesforceIntegrationDbContext(
@@ -15,6 +11,9 @@ public sealed class SalesforceIntegrationDbContext(
 
     public DbSet<SalesforceEnvironmentConfigEntity> EnvironmentConfigurations =>
         Set<SalesforceEnvironmentConfigEntity>();
+
+    public DbSet<MasterPicklistItemEntity> MasterPicklistItems =>
+        Set<MasterPicklistItemEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,6 +79,9 @@ public sealed class SalesforceIntegrationDbContext(
             entityBuilder.Property(config => config.ClientSecretEncrypted)
                 .HasMaxLength(1024);
 
+            entityBuilder.Property(config => config.IntegrationPasswordEncrypted)
+                .HasMaxLength(1024);
+
             entityBuilder.Property(config => config.IntegrationUsername)
                 .HasMaxLength(256)
                 .IsRequired();
@@ -95,53 +97,35 @@ public sealed class SalesforceIntegrationDbContext(
 
             entityBuilder.HasData(BuildDefaultSeedRows());
         });
+
+        modelBuilder.Entity<MasterPicklistItemEntity>(entityBuilder =>
+        {
+            entityBuilder.ToTable("MasterPicklistItems");
+            entityBuilder.HasKey(item => item.Id);
+            entityBuilder.Property(item => item.Category).HasMaxLength(80).IsRequired();
+            entityBuilder.Property(item => item.Code).HasMaxLength(160).IsRequired();
+            entityBuilder.Property(item => item.Label).HasMaxLength(256).IsRequired();
+            entityBuilder.Property(item => item.SubCategoryOrOrg).HasMaxLength(256);
+            entityBuilder.Property(item => item.SortOrder).IsRequired();
+            entityBuilder.Property(item => item.IsActive).IsRequired();
+            entityBuilder.HasIndex(item => new { item.Category, item.Code, item.Label })
+                .IsUnique()
+                .HasDatabaseName("UX_MasterPicklistItems_Category_Code_Label");
+        });
     }
 
-    public static SalesforceEnvironmentConfigEntity[] BuildDefaultSeedRows(string activeEnvironmentKey = "SIT") =>
+    public static SalesforceEnvironmentConfigEntity[] BuildDefaultSeedRows(string activeEnvironmentKey = "Production") =>
     [
         SalesforceEnvironmentConfigEntity.Create(
-            Guid.Parse("22222222-0001-0001-0001-000000000001"),
-            "SIT",
-            "SIT Sandbox",
-            "https://mdhhs--sit.sandbox.my.salesforce.com",
-            "https://mdhhs--sit.sandbox.my.salesforce.com/services/oauth2/token",
-            SalesforceEnvironmentConfigEntity.DefaultApiVersion,
-            string.Empty,
-            null,
-            string.Empty,
-            string.Equals(activeEnvironmentKey, "SIT", StringComparison.OrdinalIgnoreCase)),
-        SalesforceEnvironmentConfigEntity.Create(
-            Guid.Parse("22222222-0001-0001-0001-000000000002"),
-            "UAT",
-            "UAT Sandbox",
-            "https://mdhhs--uat.sandbox.my.salesforce.com",
-            "https://mdhhs--uat.sandbox.my.salesforce.com/services/oauth2/token",
-            SalesforceEnvironmentConfigEntity.DefaultApiVersion,
-            string.Empty,
-            null,
-            string.Empty,
-            string.Equals(activeEnvironmentKey, "UAT", StringComparison.OrdinalIgnoreCase)),
-        SalesforceEnvironmentConfigEntity.Create(
-            Guid.Parse("22222222-0001-0001-0001-000000000003"),
-            "Training",
-            "Training",
-            "https://mdhhs--training.sandbox.my.salesforce.com",
-            "https://mdhhs--training.sandbox.my.salesforce.com/services/oauth2/token",
-            SalesforceEnvironmentConfigEntity.DefaultApiVersion,
-            string.Empty,
-            null,
-            string.Empty,
-            string.Equals(activeEnvironmentKey, "Training", StringComparison.OrdinalIgnoreCase)),
-        SalesforceEnvironmentConfigEntity.Create(
             Guid.Parse("22222222-0001-0001-0001-000000000004"),
-            "Prod",
             "Production",
-            "https://mdhhs.my.salesforce.com",
-            "https://mdhhs.my.salesforce.com/services/oauth2/token",
+            "Production",
+            "https://mcal.my.salesforce.com",
+            "https://mcal.my.salesforce.com/services/oauth2/token",
             SalesforceEnvironmentConfigEntity.DefaultApiVersion,
             string.Empty,
             null,
             string.Empty,
-            string.Equals(activeEnvironmentKey, "Prod", StringComparison.OrdinalIgnoreCase)),
+            string.Equals(activeEnvironmentKey, "Production", StringComparison.OrdinalIgnoreCase)),
     ];
 }

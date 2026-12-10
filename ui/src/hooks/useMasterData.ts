@@ -1,0 +1,30 @@
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { moduleApi } from '../services/moduleApi';
+
+export const MASTER_DATA_QUERY_KEY = ['master-data'] as const;
+
+export function useMasterData() {
+  const query = useQuery({
+    queryKey: MASTER_DATA_QUERY_KEY,
+    queryFn: async () => (await moduleApi.getMasterData()).data,
+  });
+
+  const optionsByCategory = useMemo(
+    () => new Map((query.data ?? []).map((group) => [
+      group.category,
+      group.items.map((item) => ({
+        value: item.code,
+        label: group.category === 'NursingCertification'
+          ? `${item.code} — ${item.label} (${item.subCategoryOrOrg ?? 'Organization not listed'})`
+          : item.label,
+      })),
+    ])),
+    [query.data],
+  );
+
+  return {
+    ...query,
+    options: (category: string) => optionsByCategory.get(category) ?? [],
+  };
+}

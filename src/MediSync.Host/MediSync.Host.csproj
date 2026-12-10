@@ -33,4 +33,8 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Seeding\MasterPicklistData.json" />
+  </ItemGroup>
 </Project>

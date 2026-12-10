@@ -1,4 +1,3 @@
-using System.Reflection;
 using MediSync.Host.Extensions;
 using MediSync.Host.OpenApi;
 using Modules.ActivityAudit.Features;

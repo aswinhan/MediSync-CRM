@@ -1,8 +1,3 @@
-using Modules.Organization.Domain.Entities;
-using Modules.Organization.Domain.Enums;
-using Modules.Organization.Domain.ValueObjects;
-using Modules.Organization.PublicApi.Contracts;
-
 namespace Modules.Organization.Infrastructure.Services;
 
 public static class OrganizationMappingExtensions

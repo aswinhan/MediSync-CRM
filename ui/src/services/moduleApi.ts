@@ -47,6 +47,7 @@ export interface SalesforceEnvironmentConfigDto {
   clientId: string;
   clientSecret: string;
   integrationUsername: string;
+  integrationPassword: string;
   isActiveEnvironment: boolean;
   lastConnectionTestUtc: string | null;
   lastConnectionTestSucceeded: boolean | null;
@@ -57,6 +58,29 @@ export interface SalesforceEnvironmentConfigDto {
 export interface SalesforceSettingsResponse {
   activeEnvironmentKey: string;
   environments: SalesforceEnvironmentConfigDto[];
+}
+
+export interface MasterPicklistItemDto {
+  id: string;
+  category: string;
+  code: string;
+  label: string;
+  subCategoryOrOrg: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MasterDataCategoryDto {
+  category: string;
+  items: MasterPicklistItemDto[];
+}
+
+export interface UpsertMasterPicklistItemRequest {
+  category: string;
+  code: string;
+  label: string;
+  subCategoryOrOrg: string | null;
+  sortOrder: number;
 }
 
 export interface SalesforcePreflightResponse {
@@ -73,6 +97,7 @@ export interface SalesforcePreflightResponse {
   isPostPublishAmendment: boolean;
   generatedChangeLogSummary: string | null;
   warnings: string[];
+  compositeRequestPreviewJson: string;
 }
 
 export interface SyncQueueSummaryDto {
@@ -167,10 +192,7 @@ export function formatSalesforceDispatchTier(tier: string | number): string {
 
 export function formatSalesforceEnvironment(environment: string | number): string {
   const normalized = String(environment).toLowerCase();
-  if (normalized === '0' || normalized === 'sit') return 'SIT';
-  if (normalized === '1' || normalized === 'uat') return 'UAT';
-  if (normalized === '2' || normalized === 'training') return 'Training';
-  if (normalized === '3' || normalized === 'prod') return 'Prod';
+  if (normalized === '0' || normalized === 'production' || normalized === 'prod') return 'Production';
   return String(environment);
 }
 
@@ -206,6 +228,21 @@ export const moduleApi = {
   },
   getSalesforceSettings() {
     return apiClient.get<SalesforceSettingsResponse>('/api/v1/salesforce/settings');
+  },
+  getMasterData() {
+    return apiClient.get<MasterDataCategoryDto[]>('/api/v1/master-data');
+  },
+  getAllMasterData() {
+    return apiClient.get<MasterDataCategoryDto[]>('/api/v1/admin/master-data');
+  },
+  createMasterPicklistItem(body: UpsertMasterPicklistItemRequest) {
+    return apiClient.post<MasterPicklistItemDto>('/api/v1/admin/master-data', body);
+  },
+  updateMasterPicklistItem(id: string, body: UpsertMasterPicklistItemRequest) {
+    return apiClient.put<MasterPicklistItemDto>(`/api/v1/admin/master-data/${encodeURIComponent(id)}`, body);
+  },
+  toggleMasterPicklistItem(id: string) {
+    return apiClient.patch<MasterPicklistItemDto>(`/api/v1/admin/master-data/${encodeURIComponent(id)}/toggle-active`);
   },
   updateSalesforceSettings(environmentKey: string, body: unknown) {
     return apiClient.put<SalesforceSettingsResponse>(`/api/v1/salesforce/settings/${encodeURIComponent(environmentKey)}`, body);

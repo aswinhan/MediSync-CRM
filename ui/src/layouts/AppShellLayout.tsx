@@ -7,6 +7,7 @@ import {
   HelpCircle,
   History,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   RefreshCw,
   Settings,
@@ -75,6 +76,9 @@ function resolveHeaderBreadcrumb(pathname: string): HeaderBreadcrumbMeta {
   }
   if (pathname.startsWith(ROUTE_PATH.ADMIN_RBAC)) {
     return { section: 'Administration', pageTitle: 'Users & RBAC' };
+  }
+  if (pathname.startsWith(ROUTE_PATH.ADMIN_MASTER_DATA)) {
+    return { section: 'Administration', pageTitle: 'Master Data' };
   }
   if (pathname.startsWith(ROUTE_PATH.SALESFORCE_SETTINGS)) {
     return { section: 'Administration', pageTitle: 'Salesforce Settings' };
@@ -184,6 +188,13 @@ export function AppShellLayout({
   ];
 
   const adminNavItems: SidebarNavItem[] = [
+    {
+      key: APP_NAV_KEY.MASTER_DATA,
+      label: 'Master Data',
+      to: ROUTE_PATH.ADMIN_MASTER_DATA,
+      icon: <ListChecks className="size-4.5 shrink-0" aria-hidden="true" />,
+      requiredPermission: PERMISSION_KEY.RBAC_MANAGE,
+    },
     {
       key: APP_NAV_KEY.USERS_RBAC,
       label: 'Users & RBAC',

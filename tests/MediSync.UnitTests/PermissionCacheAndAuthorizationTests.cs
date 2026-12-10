@@ -1,26 +1,9 @@
-using System.Security.Claims;
-using System.Text;
-using System.Text.Json;
-using FluentAssertions;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.Infrastructure.Authorization;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.IdentityAccess.PublicApi.Events;
-using NSubstitute;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class PermissionCacheAndAuthorizationTests
 {
-    [Fact]
+    [TestMethod]
     public async Task GetUserPermissionsAsync_Should_Query_Database_Once_And_Cache_With_15Minute_Ttl()
     {
         var dbOptions = new DbContextOptionsBuilder<IdentityAccessDbContext>()
@@ -122,7 +105,7 @@ public sealed class PermissionCacheAndAuthorizationTests
         secondResult.Should().BeEquivalentTo(Permissions.PractitionerRead, Permissions.SalesforcePush);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task RolePermissionsChangedEventHandler_Should_Evict_All_Affected_User_Cache_Keys()
     {
         var distributedCache = Substitute.For<IDistributedCache>();
@@ -155,7 +138,7 @@ public sealed class PermissionCacheAndAuthorizationTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task PermissionAuthorizationHandler_Should_Succeed_Only_When_User_Has_Permission()
     {
         var userId = Guid.NewGuid();
@@ -187,7 +170,7 @@ public sealed class PermissionCacheAndAuthorizationTests
         deniedContext.HasSucceeded.Should().BeFalse();
     }
 
-    [Fact]
+    [TestMethod]
     public async Task PermissionPolicyProvider_Should_Build_Dynamic_Policy_For_Registered_Permission()
     {
         var provider = new PermissionPolicyProvider(Options.Create(new AuthorizationOptions()));

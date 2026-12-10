@@ -1,12 +1,3 @@
-using System.Diagnostics;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Json;
-using Modules.Common.Domain.Primitives;
-using Modules.SalesforceIntegration.Infrastructure.Services;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Http;
 
 public sealed record SalesforceRawHttpResult(

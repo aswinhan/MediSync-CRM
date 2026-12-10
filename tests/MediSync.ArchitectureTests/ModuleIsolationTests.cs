@@ -1,38 +1,6 @@
-using System.Reflection;
-using FluentAssertions;
-using Modules.ActivityAudit.Domain;
-using Modules.ActivityAudit.Features;
-using Modules.ActivityAudit.Infrastructure.Persistence;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.Documents.Domain;
-using Modules.Documents.Features;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.IdentityAccess.Domain;
-using Modules.IdentityAccess.Features;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.IdentityAccess.PublicApi.Abstractions;
-using Modules.Organization.Domain;
-using Modules.Organization.Features;
-using Modules.Organization.Infrastructure.Persistence;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Practitioner.Domain;
-using Modules.Practitioner.Features;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.SalesforceIntegration.Domain;
-using Modules.SalesforceIntegration.Features;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.PublicApi.Abstractions;
-using Modules.Submissions.Domain;
-using Modules.Submissions.Features;
-using Modules.Submissions.Infrastructure.Persistence;
-using Modules.Submissions.PublicApi.Abstractions;
-using NetArchTest.Rules;
-using Xunit;
-
 namespace MediSync.ArchitectureTests;
 
+[TestClass]
 public sealed class ModuleIsolationTests
 {
     private static readonly ModuleAssemblyDescriptor[] Modules =
@@ -81,7 +49,7 @@ public sealed class ModuleIsolationTests
             typeof(ActivityAuditDbContext).Assembly),
     ];
 
-    [Fact]
+    [TestMethod]
     public void Modules_Should_Not_Depend_On_Other_Modules_Internal_Layers()
     {
         foreach (var sourceModule in Modules)
@@ -114,7 +82,7 @@ public sealed class ModuleIsolationTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public void Domain_Assemblies_Should_Not_Depend_On_Outer_Layers()
     {
         var domainAssemblies = Modules.Select(moduleDescriptor => moduleDescriptor.DomainAssembly).ToArray();
@@ -136,7 +104,7 @@ public sealed class ModuleIsolationTests
             "domain assemblies must remain persistence-agnostic and transport-agnostic");
     }
 
-    [Fact]
+    [TestMethod]
     public void PublicApi_Types_Should_Not_Expose_Raw_Object_Properties_Or_Signatures()
     {
         var publicApiAssemblies = Modules.Select(moduleDescriptor => moduleDescriptor.PublicApiAssembly).ToArray();

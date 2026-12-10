@@ -1,28 +1,3 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Features;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.Infrastructure.Abstractions;
-using Modules.IdentityAccess.Infrastructure.Authorization;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.IdentityAccess.Infrastructure.Security;
-using Modules.IdentityAccess.Infrastructure.Seeding;
-using Modules.IdentityAccess.Infrastructure.Services;
-using Modules.IdentityAccess.PublicApi.Abstractions;
-
 namespace Modules.IdentityAccess.Infrastructure;
 
 public static class IdentityAccessModuleExtensions

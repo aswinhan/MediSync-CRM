@@ -1,14 +1,3 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-using Modules.Submissions.Features;
-using Modules.Submissions.Features.Abstractions;
-using Modules.Submissions.Infrastructure.Abstractions;
-using Modules.Submissions.Infrastructure.Persistence;
-using Modules.Submissions.Infrastructure.Services;
-using Modules.Submissions.PublicApi.Abstractions;
-
 namespace Modules.Submissions.Infrastructure;
 
 public static class SubmissionsModuleExtensions

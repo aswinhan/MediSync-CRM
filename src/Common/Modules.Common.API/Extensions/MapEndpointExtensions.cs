@@ -1,10 +1,3 @@
-using System.Reflection;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Modules.Common.API.Abstractions;
-
 namespace Modules.Common.API.Extensions;
 
 public static class MapEndpointExtensions

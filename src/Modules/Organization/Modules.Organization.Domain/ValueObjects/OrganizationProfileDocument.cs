@@ -1,5 +1,3 @@
-using Modules.Organization.Domain.Enums;
-
 namespace Modules.Organization.Domain.ValueObjects;
 
 public sealed class OrganizationProfileDocument

@@ -1,5 +1,3 @@
-using Modules.Common.Domain.Abstractions;
-
 namespace Modules.IdentityAccess.PublicApi.Events;
 
 public sealed record RolePermissionsChangedEvent(

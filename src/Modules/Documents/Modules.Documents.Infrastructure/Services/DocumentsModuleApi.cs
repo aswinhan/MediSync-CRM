@@ -1,13 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.Domain.Entities;
-using Modules.Documents.Domain.Enums;
-using Modules.Documents.Features.Abstractions;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-
 namespace Modules.Documents.Infrastructure.Services;
 
 public sealed class DocumentsModuleApi(
@@ -92,7 +82,8 @@ public sealed class DocumentsModuleApi(
                 Path.GetFileNameWithoutExtension(document.FileName),
                 document.FileName,
                 base64Data,
-                rawBytes.LongLength));
+                rawBytes.LongLength,
+                (DocumentCategoryCode)document.DocumentCategory));
         }
 
         return Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(hydratedList);

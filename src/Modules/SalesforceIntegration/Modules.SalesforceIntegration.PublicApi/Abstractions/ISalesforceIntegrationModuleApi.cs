@@ -1,6 +1,3 @@
-using Modules.Common.Domain.Primitives;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.PublicApi.Abstractions;
 
 public interface ISalesforceIntegrationModuleApi

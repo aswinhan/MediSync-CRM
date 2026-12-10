@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.SalesforceIntegration.Features;
 
 public static class SalesforceIntegrationFeaturesAssembly

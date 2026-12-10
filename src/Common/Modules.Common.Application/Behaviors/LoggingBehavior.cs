@@ -1,8 +1,3 @@
-using System.Diagnostics;
-using MediatR;
-using Microsoft.Extensions.Logging;
-using Modules.Common.Domain.Primitives;
-
 namespace Modules.Common.Application.Behaviors;
 
 public sealed class LoggingBehavior<TRequest, TResponse>(

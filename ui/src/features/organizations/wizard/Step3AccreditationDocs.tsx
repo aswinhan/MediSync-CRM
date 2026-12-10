@@ -10,7 +10,8 @@ import {
   StatusBadge,
   deriveDocumentStatus,
 } from '../../../components/ui';
-import { ORG_ACCREDITING_BODY_OPTIONS } from '../../../constants/organizationCatalogs';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BADGE_VARIANT,
   CONDITIONAL_PANEL_TONE,
@@ -76,6 +77,8 @@ export function Step3AccreditationDocs() {
     setValue,
     formState: { errors },
   } = useFormContext<OrganizationWizardFormValues>();
+  const masterData = useMasterData();
+  const accreditingBodyOptions = masterData.options(PICKLIST_CATEGORIES.orgAccreditingBody);
 
   const isAccredited = useWatch({ control, name: 'isAccredited' });
   const accreditingBody = useWatch({ control, name: 'accreditingBody' });
@@ -182,7 +185,7 @@ export function Step3AccreditationDocs() {
                 <FormSelect
                   label="Accrediting Body"
                   required
-                  options={ORG_ACCREDITING_BODY_OPTIONS}
+                  options={accreditingBodyOptions}
                   placeholder="Select accrediting body..."
                   errorMessage={errors.accreditingBody?.message}
                   {...register('accreditingBody')}

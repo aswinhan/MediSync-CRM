@@ -21,7 +21,7 @@ import {
   WIZARD_STEP_STATE,
 } from '../../../types/constants';
 import { PERMISSION_KEY, useAuth } from '../../auth';
-import { OrgSyncDrawer } from './OrgSyncDrawer';
+import { PreFlightSyncDrawer } from '../../practitioners/wizard/PreFlightSyncDrawer';
 import {
   mapBackendOrganizationToFormValues,
   mapFormValuesToBackendOrganizationDoc,
@@ -85,8 +85,6 @@ export function OrganizationWizardPage() {
   const [isActionSubmitting, setIsActionSubmitting] = useState<boolean>(false);
   const [isSyncDrawerOpen, setIsSyncDrawerOpen] = useState<boolean>(false);
   const [wizardToast, setWizardToast] = useState<string>('');
-  const [baselineSnapshot, setBaselineSnapshot] =
-    useState<OrganizationWizardFormValues | null>(null);
 
   const currentEtagRef = useRef<string>('');
   const createdDraftOnceRef = useRef<boolean>(false);
@@ -107,7 +105,6 @@ export function OrganizationWizardPage() {
       }
       const mappedValues = mapBackendOrganizationToFormValues(detail);
       formMethods.reset(mappedValues);
-      setBaselineSnapshot((prev) => prev ?? mappedValues);
       if (mappedValues.syncStatus === SYNC_STATUS.EDIT_LOCKED) {
         setEditLockMessage(
           'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
@@ -232,10 +229,6 @@ export function OrganizationWizardPage() {
 
   const entityTitle =
     watchedValues.legalOrganizationName?.trim() || 'New Organization Draft';
-
-  const isEditAmendment =
-    watchedValues.profileStatus === PROFILE_STATUS.PUBLISHED ||
-    watchedValues.profileStatus === PROFILE_STATUS.AMENDMENT_DRAFT;
 
   async function handleStepSwitch(nextStepNumber: number) {
     if (isHydrated && activeProfileId) {
@@ -363,14 +356,15 @@ export function OrganizationWizardPage() {
         }
         onOpenActivityLog={() => navigate(ROUTE_PATH.AUDIT)}
         drawer={
-          <OrgSyncDrawer
+          <PreFlightSyncDrawer
             isOpen={isSyncDrawerOpen}
             onClose={() => setIsSyncDrawerOpen(false)}
-            formValues={watchedValues}
-            baselineSnapshot={baselineSnapshot}
+            entityType="organization"
+            entityId={watchedValues.recordId}
+            entityDisplayName={watchedValues.legalOrganizationName?.trim() || 'Organization'}
+            isProfileCompleted={watchedValues.profileStatus === PROFILE_STATUS.COMPLETED}
             validationIssueCount={publishValidationCount}
             hasPushPermission={canPushSalesforce}
-            isEditAmendment={isEditAmendment}
             onPushToSalesforce={() => void handlePushToSalesforce()}
           />
         }

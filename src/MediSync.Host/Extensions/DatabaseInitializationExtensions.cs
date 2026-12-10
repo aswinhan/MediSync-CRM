@@ -1,12 +1,10 @@
 using MediSync.Host.Seeding;
-using Microsoft.EntityFrameworkCore;
 using Modules.ActivityAudit.Infrastructure.Persistence;
 using Modules.Documents.Infrastructure.Persistence;
 using Modules.IdentityAccess.Infrastructure.Persistence;
 using Modules.IdentityAccess.Infrastructure.Seeding;
 using Modules.Organization.Infrastructure.Persistence;
 using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
 using Modules.Submissions.Infrastructure.Persistence;
 
 namespace MediSync.Host.Extensions;
@@ -49,10 +47,8 @@ public static class DatabaseInitializationExtensions
 
         var identitySeeder = serviceProvider.GetRequiredService<IdentityAccessSeeder>();
         await identitySeeder.SeedAsync(cancellationToken);
-
-        if (app.Environment.IsDevelopment())
-        {
-            await DevelopmentDataSeeder.SeedAsync(serviceProvider, app.Logger, cancellationToken);
-        }
+        await MasterPicklistSeeder.SeedAsync(
+            serviceProvider.GetRequiredService<SalesforceIntegrationDbContext>(),
+            cancellationToken);
     }
 }

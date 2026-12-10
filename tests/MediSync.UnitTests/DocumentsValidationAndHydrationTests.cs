@@ -1,51 +1,12 @@
-using System.Text;
-using FluentAssertions;
-using FluentValidation;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Domain.Primitives;
-using Modules.Common.Infrastructure.Time;
-using Modules.Documents.Domain.Enums;
-using Modules.Documents.Domain.Services;
-using Modules.Documents.Features.Abstractions;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.Documents.Infrastructure.Services;
-using Modules.Documents.Infrastructure.Storage;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-using Modules.Organization.Domain.Entities;
-using Modules.Organization.Domain.Enums;
-using Modules.Organization.Domain.ValueObjects;
-using Modules.Organization.Features.Validation;
-using Modules.Organization.Infrastructure.Persistence;
-using Modules.Organization.Infrastructure.Security;
-using Modules.Organization.Infrastructure.Services;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-using Modules.Practitioner.Domain.Entities;
-using Modules.Practitioner.Domain.Enums;
-using Modules.Practitioner.Domain.ValueObjects;
-using Modules.Practitioner.Features.Validation;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Practitioner.Infrastructure.Security;
-using Modules.Practitioner.Infrastructure.Services;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-using NSubstitute;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class DocumentsValidationAndHydrationTests
 {
     private static readonly byte[] SamplePdfBytes =
         Encoding.ASCII.GetBytes("%PDF-1.7\n%MediSync Credentialing Sample Packet\n%%EOF");
 
-    [Fact]
+    [TestMethod]
     public async Task UploadPdfAsync_Should_Reject_Spoofed_NonPdf_Magic_Bytes()
     {
         var (service, _, _) = CreateDocumentsService();
@@ -76,7 +37,7 @@ public sealed class DocumentsValidationAndHydrationTests
         result.Error.Code.Should().Be("Documents.InvalidPdfSignature");
     }
 
-    [Fact]
+    [TestMethod]
     public void ValidateFileMetadata_Should_Reject_NonPdf_Extensions_And_Files_Over_15Mb()
     {
         var extensionError = PdfValidationHelper.ValidateFileMetadata("malicious.exe", 1024);
@@ -90,7 +51,7 @@ public sealed class DocumentsValidationAndHydrationTests
         tooLargeError!.Code.Should().Be("Documents.FileTooLarge");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Upload_And_Hydrate_Should_Supersede_Prior_Versions_Encrypt_At_Rest_And_Base64_Encode_On_Demand()
     {
         var (service, dbContext, auditApi) = CreateDocumentsService();
@@ -175,7 +136,7 @@ public sealed class DocumentsValidationAndHydrationTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public void All_19_UcDocumentTypes_Should_Map_To_Clean_Mdhhs_ApiNames()
     {
         var allValues = Enum.GetValues<UcDocumentType>();
@@ -190,7 +151,7 @@ public sealed class DocumentsValidationAndHydrationTests
         UcDocumentType.CyberLiabilityIfApplicable.ToSalesforceApiName().Should().Be("Cyber Liability (If Applicable)");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task ReplaceDocumentAsync_Should_Supersede_Prior_Version_And_Transition_Published_Practitioner_To_AmendmentDraft()
     {
         var (service, dbContext, auditApi, practitionerDb, _) = CreateDocumentsServiceWithRealOwners();
@@ -300,7 +261,7 @@ public sealed class DocumentsValidationAndHydrationTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task ReplaceDocumentAsync_Should_Transition_Published_Organization_To_AmendmentDraft()
     {
         var (service, _, _, _, orgDb) = CreateDocumentsServiceWithRealOwners();
@@ -385,7 +346,7 @@ public sealed class DocumentsValidationAndHydrationTests
             .Should().Be("org-w9-2029.pdf");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Vault_Summary_Query_MarkSynced_And_Archive_Should_Work_EndToEnd()
     {
         var (service, _, auditApi, practitionerDb, _) = CreateDocumentsServiceWithRealOwners();

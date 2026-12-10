@@ -1,6 +1,3 @@
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.PublicApi.Contracts;
-
 namespace Modules.Documents.PublicApi.Abstractions;
 
 public interface IDocumentsModuleApi

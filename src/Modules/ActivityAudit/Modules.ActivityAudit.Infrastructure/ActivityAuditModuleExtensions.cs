@@ -1,18 +1,3 @@
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Modules.ActivityAudit.Features;
-using Modules.ActivityAudit.Features.Abstractions;
-using Modules.ActivityAudit.Infrastructure.Abstractions;
-using Modules.ActivityAudit.Infrastructure.Diffing;
-using Modules.ActivityAudit.Infrastructure.Persistence;
-using Modules.ActivityAudit.Infrastructure.Services;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-
 namespace Modules.ActivityAudit.Infrastructure;
 
 public static class ActivityAuditModuleExtensions

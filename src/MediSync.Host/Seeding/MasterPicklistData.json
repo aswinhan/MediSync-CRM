@@ -1,0 +1,3516 @@
+[
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible Alarms",
+        "Label":  "Accessible Alarms",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible Drinking Fountains",
+        "Label":  "Accessible Drinking Fountains",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible Entrance",
+        "Label":  "Accessible Entrance",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible Parking",
+        "Label":  "Accessible Parking",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible Route",
+        "Label":  "Accessible Route",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible Telephones",
+        "Label":  "Accessible Telephones",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible treatment rooms",
+        "Label":  "Accessible treatment rooms",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Accessible restrooms",
+        "Label":  "Accessible restrooms",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Automatic doors/doorbell",
+        "Label":  "Automatic doors/doorbell",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Elevator or no steps",
+        "Label":  "Elevator or no steps",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Grab bars in restrooms",
+        "Label":  "Grab bars in restrooms",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Handicap accessible office building",
+        "Label":  "Handicap accessible office building",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  11
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Hearing-Impaired",
+        "Label":  "Hearing-Impaired",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  12
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Intercoms in residential bathrooms",
+        "Label":  "Intercoms in residential bathrooms",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  13
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Interpreters available",
+        "Label":  "Interpreters available",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  14
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Reasonable accommodations",
+        "Label":  "Reasonable accommodations",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  15
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Speech Impaired",
+        "Label":  "Speech Impaired",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  16
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Visually Impaired",
+        "Label":  "Visually Impaired",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  17
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Wheelchair",
+        "Label":  "Wheelchair",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  18
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "None",
+        "Label":  "None",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  19
+    },
+    {
+        "Category":  "AccessibilityAccommodation",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  20
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "MCBAP- MI Certification Board for Addiction Professionals",
+        "Label":  "MCBAP- MI Certification Board for Addiction Professionals",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "AMA- American Medical Association",
+        "Label":  "AMA- American Medical Association",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABPM- American Board of Preventative Medicine",
+        "Label":  "ABPM- American Board of Preventative Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "BACB - Behavior Analyst Certification Board",
+        "Label":  "BACB - Behavior Analyst Certification Board",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABPN - American Board of Psychiatry and Neurology",
+        "Label":  "ABPN - American Board of Psychiatry and Neurology",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABFM - American Board of Family Medicine",
+        "Label":  "ABFM - American Board of Family Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABIM- American Board of Internal Medicine",
+        "Label":  "ABIM- American Board of Internal Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABNS- American Board of Neurological Surgery",
+        "Label":  "ABNS- American Board of Neurological Surgery",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABEM- American Board of Emergency Medicine",
+        "Label":  "ABEM- American Board of Emergency Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "NBCOT-National Board for Certification in Occupational Therapy",
+        "Label":  "NBCOT-National Board for Certification in Occupational Therapy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "AOA- American Osteopathic Association Board Certification",
+        "Label":  "AOA- American Osteopathic Association Board Certification",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "BPS",
+        "Label":  "BPS",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  11
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "APTA MI",
+        "Label":  "APTA MI",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  12
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "NCCPA- National Commission for Certifying Physician Assistants",
+        "Label":  "NCCPA- National Commission for Certifying Physician Assistants",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  13
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ABPP - American Board of Professional Psychology",
+        "Label":  "ABPP - American Board of Professional Psychology",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  14
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "NBRC",
+        "Label":  "NBRC",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  15
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "BCD- Board Certified Diplomate in Clinical Social Work",
+        "Label":  "BCD- Board Certified Diplomate in Clinical Social Work",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  16
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "ANCDS- Academy of Neurologic Communication Disorders and Sciences",
+        "Label":  "ANCDS- Academy of Neurologic Communication Disorders and Sciences",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  17
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "AANPCB- American Academy of Nurse Practitioners Certification Board",
+        "Label":  "AANPCB- American Academy of Nurse Practitioners Certification Board",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  18
+    },
+    {
+        "Category":  "BoardCertification",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  19
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Primary Contact",
+        "Label":  "Primary Contact",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Compliance Officer",
+        "Label":  "Compliance Officer",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Quality Improvement Officer",
+        "Label":  "Quality Improvement Officer",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Credentialing Contact",
+        "Label":  "Credentialing Contact",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Program Manager",
+        "Label":  "Program Manager",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Recipient Rights Officer",
+        "Label":  "Recipient Rights Officer",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "CEO",
+        "Label":  "CEO",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "CFO",
+        "Label":  "CFO",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "ContactPersonRole",
+        "Code":  "Customer Service",
+        "Label":  "Customer Service",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Abkhaz",
+        "Label":  "Abkhaz",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Adyghe",
+        "Label":  "Adyghe",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Afrikaans",
+        "Label":  "Afrikaans",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Akan",
+        "Label":  "Akan",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Albanian",
+        "Label":  "Albanian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "American Sign Language",
+        "Label":  "American Sign Language",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Amharic",
+        "Label":  "Amharic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Arabic",
+        "Label":  "Arabic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Aragonese",
+        "Label":  "Aragonese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Aramaic",
+        "Label":  "Aramaic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Armenian",
+        "Label":  "Armenian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "ASL",
+        "Label":  "ASL",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  11
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Aymara",
+        "Label":  "Aymara",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  12
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Balinese",
+        "Label":  "Balinese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  13
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Basque",
+        "Label":  "Basque",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  14
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Betawi",
+        "Label":  "Betawi",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  15
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Bosnian",
+        "Label":  "Bosnian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  16
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Breton",
+        "Label":  "Breton",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  17
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Bulgarian",
+        "Label":  "Bulgarian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  18
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Cantonese",
+        "Label":  "Cantonese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  19
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Catalan",
+        "Label":  "Catalan",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  20
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Cherokee",
+        "Label":  "Cherokee",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  21
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Chickasaw",
+        "Label":  "Chickasaw",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  22
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Chinese",
+        "Label":  "Chinese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  23
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Coptic",
+        "Label":  "Coptic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  24
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Cornish",
+        "Label":  "Cornish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  25
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Corsican",
+        "Label":  "Corsican",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  26
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Crimean Tatar",
+        "Label":  "Crimean Tatar",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  27
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Croatian",
+        "Label":  "Croatian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  28
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Czech",
+        "Label":  "Czech",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  29
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Danish",
+        "Label":  "Danish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  30
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Dutch",
+        "Label":  "Dutch",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  31
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Dawro",
+        "Label":  "Dawro",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  32
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Esperanto",
+        "Label":  "Esperanto",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  33
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Estonian",
+        "Label":  "Estonian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  34
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Ewe",
+        "Label":  "Ewe",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  35
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Fiji Hindi",
+        "Label":  "Fiji Hindi",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  36
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Filipino",
+        "Label":  "Filipino",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  37
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Finnish",
+        "Label":  "Finnish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  38
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "French",
+        "Label":  "French",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  39
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Galician",
+        "Label":  "Galician",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  40
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Georgian",
+        "Label":  "Georgian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  41
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "German",
+        "Label":  "German",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  42
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Greek, Modern (Greek",
+        "Label":  "Greek, Modern (Greek",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  43
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Modern)",
+        "Label":  "Modern)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  44
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Ancient Greek",
+        "Label":  "Ancient Greek",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  45
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Greenlandic",
+        "Label":  "Greenlandic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  46
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Haitian Creole",
+        "Label":  "Haitian Creole",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  47
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Hawaiian",
+        "Label":  "Hawaiian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  48
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Hebrew",
+        "Label":  "Hebrew",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  49
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Hindi",
+        "Label":  "Hindi",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  50
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Hungarian",
+        "Label":  "Hungarian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  51
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Icelandic",
+        "Label":  "Icelandic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  52
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Indonesian",
+        "Label":  "Indonesian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  53
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Inuktitut",
+        "Label":  "Inuktitut",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  54
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Interlingua",
+        "Label":  "Interlingua",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  55
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Irish",
+        "Label":  "Irish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  56
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Italian",
+        "Label":  "Italian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  57
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Japanese",
+        "Label":  "Japanese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  58
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Javanese",
+        "Label":  "Javanese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  59
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Kabardian",
+        "Label":  "Kabardian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  60
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Kalasha",
+        "Label":  "Kalasha",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  61
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Kannada",
+        "Label":  "Kannada",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  62
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Kashubian",
+        "Label":  "Kashubian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  63
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Khmer",
+        "Label":  "Khmer",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  64
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Kinyarwanda",
+        "Label":  "Kinyarwanda",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  65
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Korean",
+        "Label":  "Korean",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  66
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Kurdish/Kurdî",
+        "Label":  "Kurdish/Kurdî",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  67
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Ladin",
+        "Label":  "Ladin",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  68
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Latgalian",
+        "Label":  "Latgalian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  69
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Latin",
+        "Label":  "Latin",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  70
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Lingala",
+        "Label":  "Lingala",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  71
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Livonian",
+        "Label":  "Livonian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  72
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Lojban",
+        "Label":  "Lojban",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  73
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Lower Sorbian",
+        "Label":  "Lower Sorbian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  74
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Low German",
+        "Label":  "Low German",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  75
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Macedonian",
+        "Label":  "Macedonian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  76
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Malay",
+        "Label":  "Malay",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  77
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Malayalam",
+        "Label":  "Malayalam",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  78
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Mandarin",
+        "Label":  "Mandarin",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  79
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Manx",
+        "Label":  "Manx",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  80
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Maori",
+        "Label":  "Maori",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  81
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Mauritian Creole",
+        "Label":  "Mauritian Creole",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  82
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Middle Low German",
+        "Label":  "Middle Low German",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  83
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Min Nan",
+        "Label":  "Min Nan",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  84
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Mongolian",
+        "Label":  "Mongolian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  85
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Norwegian",
+        "Label":  "Norwegian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  86
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "English",
+        "Label":  "English",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  87
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Oriya",
+        "Label":  "Oriya",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  88
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Pangasinan",
+        "Label":  "Pangasinan",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  89
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Papiamentu",
+        "Label":  "Papiamentu",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  90
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Pashto",
+        "Label":  "Pashto",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  91
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Persian",
+        "Label":  "Persian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  92
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Pitjantjatjara",
+        "Label":  "Pitjantjatjara",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  93
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Polish",
+        "Label":  "Polish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  94
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Portuguese",
+        "Label":  "Portuguese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  95
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Proto-Slavic",
+        "Label":  "Proto-Slavic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  96
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Quenya",
+        "Label":  "Quenya",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  97
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Rapa Nui",
+        "Label":  "Rapa Nui",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  98
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Romanian",
+        "Label":  "Romanian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  99
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Russian",
+        "Label":  "Russian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  100
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Sanskrit",
+        "Label":  "Sanskrit",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  101
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Scots",
+        "Label":  "Scots",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  102
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Scottish Gaelic",
+        "Label":  "Scottish Gaelic",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  103
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Serbian",
+        "Label":  "Serbian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  104
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Serbo-Croatian",
+        "Label":  "Serbo-Croatian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  105
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Slovak",
+        "Label":  "Slovak",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  106
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Slovene",
+        "Label":  "Slovene",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  107
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Spanish",
+        "Label":  "Spanish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  108
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Sinhalese",
+        "Label":  "Sinhalese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  109
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Swahili",
+        "Label":  "Swahili",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  110
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Swedish",
+        "Label":  "Swedish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  111
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Tagalog",
+        "Label":  "Tagalog",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  112
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Tajik",
+        "Label":  "Tajik",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  113
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Tamil",
+        "Label":  "Tamil",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  114
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Tarantino",
+        "Label":  "Tarantino",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  115
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Telugu",
+        "Label":  "Telugu",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  116
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Thai",
+        "Label":  "Thai",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  117
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Tok Pisin",
+        "Label":  "Tok Pisin",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  118
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Turkish",
+        "Label":  "Turkish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  119
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Twi",
+        "Label":  "Twi",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  120
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Ukrainian",
+        "Label":  "Ukrainian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  121
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Upper Sorbian",
+        "Label":  "Upper Sorbian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  122
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Urdu",
+        "Label":  "Urdu",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  123
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Uzbek",
+        "Label":  "Uzbek",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  124
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Venetian",
+        "Label":  "Venetian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  125
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Vietnamese",
+        "Label":  "Vietnamese",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  126
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Vilamovian",
+        "Label":  "Vilamovian",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  127
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Volapük",
+        "Label":  "Volapük",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  128
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Võro",
+        "Label":  "Võro",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  129
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Welsh",
+        "Label":  "Welsh",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  130
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Xhosa",
+        "Label":  "Xhosa",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  131
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Yiddish",
+        "Label":  "Yiddish",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  132
+    },
+    {
+        "Category":  "LanguageSpoken",
+        "Code":  "Zazaki",
+        "Label":  "Zazaki",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  133
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Acupuncture",
+        "Label":  "Acupuncture",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Audiology",
+        "Label":  "Audiology",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Addiction Medicine",
+        "Label":  "Addiction Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Behavior Analysts",
+        "Label":  "Behavior Analysts",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Counseling",
+        "Label":  "Counseling",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Genetic Counseling",
+        "Label":  "Genetic Counseling",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Marriage and Family Therapy",
+        "Label":  "Marriage and Family Therapy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Massage Therapy",
+        "Label":  "Massage Therapy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Medicine",
+        "Label":  "Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Nursing",
+        "Label":  "Nursing",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Nursing Home Administrator",
+        "Label":  "Nursing Home Administrator",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Occupational Therapy",
+        "Label":  "Occupational Therapy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  11
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Osteopathic Medicine \u0026 Surgery",
+        "Label":  "Osteopathic Medicine \u0026 Surgery",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  12
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Pharmacy",
+        "Label":  "Pharmacy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  13
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Physical Therapy",
+        "Label":  "Physical Therapy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  14
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "PA",
+        "Label":  "PA",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  15
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Psychology",
+        "Label":  "Psychology",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  16
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Respiratory Care",
+        "Label":  "Respiratory Care",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  17
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Social Worker",
+        "Label":  "Social Worker",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  18
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Speech-Language Pathology",
+        "Label":  "Speech-Language Pathology",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  19
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "NP",
+        "Label":  "NP",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  20
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  21
+    },
+    {
+        "Category":  "LaraLicenseType",
+        "Code":  "Psychiatry",
+        "Label":  "Psychiatry",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  22
+    },
+    {
+        "Category":  "LicenseCertificationType",
+        "Code":  "License",
+        "Label":  "License",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "LicenseCertificationType",
+        "Code":  "Certification",
+        "Label":  "Certification",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "LicenseCertificationType",
+        "Code":  "Nursing Certification",
+        "Label":  "Nursing Certification",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "LicenseStatus",
+        "Code":  "Active",
+        "Label":  "Active",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "LicenseStatus",
+        "Code":  "Expired",
+        "Label":  "Expired",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "MedicalTrainingType",
+        "Code":  "Internship",
+        "Label":  "Internship",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "MedicalTrainingType",
+        "Code":  "Residencies",
+        "Label":  "Residencies",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "MedicalTrainingType",
+        "Code":  "Fellowships",
+        "Label":  "Fellowships",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "MedicalTrainingType",
+        "Code":  "Preceptorships",
+        "Label":  "Preceptorships",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "A-GNP",
+        "Label":  "Adult-Gerontology Primary Care Nurse Practitioner",
+        "SubCategoryOrOrg":  "aanpcert.org",
+        "SortOrder":  0
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AACRN",
+        "Label":  "Advanced HIV/AIDS Certified Registered Nurse",
+        "SubCategoryOrOrg":  "hancb.org",
+        "SortOrder":  1
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACCNS-AG",
+        "Label":  "Clinical Nurse Specialist; Wellness through Acute Care (Adult-Gerontology)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  2
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACCNS-N",
+        "Label":  "Clinical Nurse Specialist; Wellness through Acute Care (Neonatal)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  3
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACCNS-P",
+        "Label":  "Clinical Nurse Specialist, Wellness through Acute Care (Pediatric)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  4
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACHPN",
+        "Label":  "Advanced Certified Hospice and Palliative Nurse",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  5
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACNP-BC",
+        "Label":  "Acute Care Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org/",
+        "SortOrder":  6
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACNPC-AG",
+        "Label":  "Acute Care Nurse Practitioner (Adult-Gerontology)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  7
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACNS-BC",
+        "Label":  "Adult Health Clinical Nurse Specialist",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  8
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACRN",
+        "Label":  "HIV/AIDS Certified Registered Nurse",
+        "SubCategoryOrOrg":  "hancb.org",
+        "SortOrder":  9
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ADM-BC",
+        "Label":  "Advanced Diabetes Management (specialty certification, retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  10
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ADM-BC",
+        "Label":  "Advanced Diabetes Management",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  11
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AE-C",
+        "Label":  "Certified Asthma Educator",
+        "SubCategoryOrOrg":  "naecb.org",
+        "SortOrder":  12
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AFN-BC",
+        "Label":  "Advanced Forensic Nursing",
+        "SubCategoryOrOrg":  "forensicnurses.org",
+        "SortOrder":  13
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AGACNP-BC",
+        "Label":  "Adult-Gerontology Acute Care Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  14
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AGCNS-BC",
+        "Label":  "Adult-Gerontology Clinical Nurse Specialist",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  15
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AGN-BC",
+        "Label":  "Genetics Nursing, Advanced",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  16
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AGPCNP-BC",
+        "Label":  "Adult-Gerontology Primary Care Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  17
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AHN-BC",
+        "Label":  "Advanced Holistic Nurse, Board Certified",
+        "SubCategoryOrOrg":  "ahncc.org",
+        "SortOrder":  18
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ANP-BC",
+        "Label":  "Adult Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  19
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ACNPC",
+        "Label":  "Acute Care Nurse Practitioner (Adult)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  20
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AOCN",
+        "Label":  "Advanced Oncology Certified Nurse",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  21
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AOCNP",
+        "Label":  "Advanced Oncology Certified Nurse Practitioner",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  22
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "AOCNS",
+        "Label":  "Advanced Oncology Certified Clinical Nurse Specialist",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  23
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "APHN-BC",
+        "Label":  "Advanced Practice Holistic Nurse",
+        "SubCategoryOrOrg":  "ahncc.org",
+        "SortOrder":  24
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "BC-ADM",
+        "Label":  "Board Certified-Advanced Diabetes Management",
+        "SubCategoryOrOrg":  "ncbde.org",
+        "SortOrder":  25
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "BMTCN",
+        "Label":  "Blood \u0026 Marrow Transplant Certified Nurse",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  26
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "C-EFM",
+        "Label":  "Electronic Fetal Monitoring",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  27
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "C-NPT",
+        "Label":  "Neonatal Pediatric Transport",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  28
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CANS",
+        "Label":  "Certified Aesthetic Nurse Specialist",
+        "SubCategoryOrOrg":  "psncb.org",
+        "SortOrder":  29
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CAPA",
+        "Label":  "Certified Ambulatory Perianesthesia Nurse",
+        "SubCategoryOrOrg":  "cpancapa.org",
+        "SortOrder":  30
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CARN",
+        "Label":  "Certified Addictions Registered Nurse",
+        "SubCategoryOrOrg":  "cnetnurse.com",
+        "SortOrder":  31
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CARN-AP",
+        "Label":  "Certified Addictions Registered Nurse - Advanced Practice",
+        "SubCategoryOrOrg":  "cnetnurse.com",
+        "SortOrder":  32
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CBC",
+        "Label":  "Certified Breast Feeding Counselor",
+        "SubCategoryOrOrg":  "childbirtheducation.org",
+        "SortOrder":  33
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CBCN",
+        "Label":  "Certified Breast Care Nurse",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  34
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CBHC",
+        "Label":  "Correctional Behavioral Health Certification",
+        "SubCategoryOrOrg":  "aca.org",
+        "SortOrder":  35
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCCN",
+        "Label":  "Certified Continence Care Nurse",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  36
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCCN-AP",
+        "Label":  "Certified Continence Care Nurse-Advanced Practice",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  37
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCE",
+        "Label":  "Certified Childbirth Educator",
+        "SubCategoryOrOrg":  "childbirtheducation.org",
+        "SortOrder":  38
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCHP-A",
+        "Label":  "Certified Correctional Health Professional-Advanced",
+        "SubCategoryOrOrg":  "ncchc.org",
+        "SortOrder":  39
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCHP-RN",
+        "Label":  "Certified Correctional Health Professional-RN",
+        "SubCategoryOrOrg":  "ncchc.org",
+        "SortOrder":  40
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCHT",
+        "Label":  "Certified Clinical Hemodialysis Technician",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  41
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCHTA",
+        "Label":  "Certified Clinical Hemodialysis Technician-Advanced",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  42
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCNS",
+        "Label":  "Acute/Critical Care Clinical Nurse Specialist (Adult, Pediatric \u0026 Neonatal)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  43
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCRA",
+        "Label":  "Certified Clinical Research Associate",
+        "SubCategoryOrOrg":  "acrpnet.org",
+        "SortOrder":  44
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCRC",
+        "Label":  "Certified Clinical Research Coordinator",
+        "SubCategoryOrOrg":  "acrpnet.org",
+        "SortOrder":  45
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCRN",
+        "Label":  "Acute/Critical Care Nursing (Adult, Pediatric \u0026 Neonatal)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  46
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCRN-E",
+        "Label":  "Tele-ICU Acute/Critical Care Nursing (Adult)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  47
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCRN-K",
+        "Label":  "Acute/Critical Care Knowledge Professional (Adult, Pediatric \u0026 Neonatal)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  48
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCRP",
+        "Label":  "Certified Clinical Research Professional",
+        "SubCategoryOrOrg":  "socra.org",
+        "SortOrder":  49
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CCTM",
+        "Label":  "Certified in Care Coordination and Transition Management",
+        "SubCategoryOrOrg":  "msncb.org",
+        "SortOrder":  50
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CD-LPN",
+        "Label":  "Certified Dialysis Licensed Practical Nurse",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  51
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CD-LVN",
+        "Label":  "Certified Dialysis Licensed Vocational Nurse",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  52
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CDE",
+        "Label":  "Certified Diabetes Educator",
+        "SubCategoryOrOrg":  "ncbde.org",
+        "SortOrder":  53
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CDN",
+        "Label":  "Certified Dialysis Nurse",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  54
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CEN",
+        "Label":  "Certified Emergency Nurse",
+        "SubCategoryOrOrg":  "bcencertifications.org",
+        "SortOrder":  55
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CENP",
+        "Label":  "Certified in Executive Nursing Practice",
+        "SubCategoryOrOrg":  "aone.org",
+        "SortOrder":  56
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CFCN",
+        "Label":  "Certified Foot Care Nurse",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  57
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CFRN",
+        "Label":  "Certified Flight Registered Nurse",
+        "SubCategoryOrOrg":  "bcencertifications.org",
+        "SortOrder":  58
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CGRN",
+        "Label":  "Certified Gastroenterology Registered Nurse",
+        "SubCategoryOrOrg":  "abcgn.org",
+        "SortOrder":  59
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHFN",
+        "Label":  "Certified Heart Failure Nurse",
+        "SubCategoryOrOrg":  "aahfn.org",
+        "SortOrder":  60
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHFN-K",
+        "Label":  "Non-Clinical HeartFailure Nurse",
+        "SubCategoryOrOrg":  "aahfn.org",
+        "SortOrder":  61
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHPCA",
+        "Label":  "Certified Hospice and Palliative Care Administrator",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  62
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHPLN",
+        "Label":  "Certified Hospice and Palliative Licensed Nurse",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  63
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHPN",
+        "Label":  "Certified Hospice and Palliative Nurse",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  64
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHPNA",
+        "Label":  "Certified Hospice and Palliative Nursing Assistant",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  65
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHPPN",
+        "Label":  "Certified Hospice and Palliative Pediatric Nurse",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  66
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CHSA",
+        "Label":  "Certified Health Service Administrator",
+        "SubCategoryOrOrg":  "aca.org",
+        "SortOrder":  67
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CLC",
+        "Label":  "Certified Lactation Counselor",
+        "SubCategoryOrOrg":  "centerforbreastfeeding.org",
+        "SortOrder":  68
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CIC",
+        "Label":  "Certified in Infection Control",
+        "SubCategoryOrOrg":  "cbic.org",
+        "SortOrder":  69
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CM",
+        "Label":  "Occupational Health Nursing Case Management",
+        "SubCategoryOrOrg":  "abohn.org",
+        "SortOrder":  70
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CMC",
+        "Label":  "Cardiac Medicine (Adult)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  71
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CMCN",
+        "Label":  "Certification in Managed Care Nursing",
+        "SubCategoryOrOrg":  "abmcn.org",
+        "SortOrder":  72
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CMSRN",
+        "Label":  "Certified Medical-Surgical Registered Nurse",
+        "SubCategoryOrOrg":  "msncb.org",
+        "SortOrder":  73
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNAMB",
+        "Label":  "Certified Ambulatory Surgery Nurse",
+        "SubCategoryOrOrg":  "www.cc-institute.org",
+        "SortOrder":  74
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNE",
+        "Label":  "Certified Nurse Educator",
+        "SubCategoryOrOrg":  "nln.org",
+        "SortOrder":  75
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNE-cl",
+        "Label":  "Certified Academic Clinical Nurse Educator",
+        "SubCategoryOrOrg":  "nln.org",
+        "SortOrder":  76
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNL",
+        "Label":  "Clinical Nurse Leader",
+        "SubCategoryOrOrg":  "www.aacnnursing.org/",
+        "SortOrder":  77
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNML",
+        "Label":  "Nurse Manager and Leader",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  78
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNML",
+        "Label":  "Certified Nurse Manager and Leader",
+        "SubCategoryOrOrg":  "aone.org",
+        "SortOrder":  79
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNN",
+        "Label":  "Certified Corrections Nurse",
+        "SubCategoryOrOrg":  "aca.org",
+        "SortOrder":  80
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNN",
+        "Label":  "Certified Nephrology Nurse",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  81
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNN-NP",
+        "Label":  "Certified Nephrology Nurse-Nurse Practitioner",
+        "SubCategoryOrOrg":  "nncc-exam.org",
+        "SortOrder":  82
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNN/M",
+        "Label":  "Certified Corrections Nurse/Manager",
+        "SubCategoryOrOrg":  "aca.org",
+        "SortOrder":  83
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNOR",
+        "Label":  "Certified Perioperative Nurse",
+        "SubCategoryOrOrg":  "cc-institute.org",
+        "SortOrder":  84
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNRN",
+        "Label":  "Certified Neuroscience Registered Nurse",
+        "SubCategoryOrOrg":  "abnncertfication.org",
+        "SortOrder":  85
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNS-BC",
+        "Label":  "Clinical Nurse Specialist, Core",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  86
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CNS-CP",
+        "Label":  "Certified Clinical Nurse Specialist Perioperative",
+        "SubCategoryOrOrg":  "cc-institute.org",
+        "SortOrder":  87
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "COCN",
+        "Label":  "Certified Ostomy Care Nurse",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  88
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "COCN-AP",
+        "Label":  "Certified Ostomy Care Nurse-Advanced Practice",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  89
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "COHN",
+        "Label":  "Certified Occupational Health Nurse",
+        "SubCategoryOrOrg":  "abohn.org",
+        "SortOrder":  90
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "COHN-S",
+        "Label":  "Certified Occupational Health Nurse-Specialist",
+        "SubCategoryOrOrg":  "abohn.org",
+        "SortOrder":  91
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CORLN",
+        "Label":  "Certified Otorhinolaryngology Nurse",
+        "SubCategoryOrOrg":  "sohnnurse.com",
+        "SortOrder":  92
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPAN",
+        "Label":  "Certified Post Anesthesia Nurse",
+        "SubCategoryOrOrg":  "cpancapa.org",
+        "SortOrder":  93
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPEN",
+        "Label":  "Certified Pediatric Emergency Nurse",
+        "SubCategoryOrOrg":  "bcencertifications.org",
+        "SortOrder":  94
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPHON",
+        "Label":  "Certified Pediatric Hematology Oncology Nurse",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  95
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPHQ",
+        "Label":  "Certified Professional in Healthcare Quality",
+        "SubCategoryOrOrg":  "cphq.org",
+        "SortOrder":  96
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPHRM",
+        "Label":  "Certified Professional in Healthcare Risk Management",
+        "SubCategoryOrOrg":  "aha.org",
+        "SortOrder":  97
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPLC",
+        "Label":  "Certified in Perinatal Loss Care",
+        "SubCategoryOrOrg":  "gohpcc.org",
+        "SortOrder":  98
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPN",
+        "Label":  "Certified Pediatric Nurse",
+        "SubCategoryOrOrg":  "pncb.org",
+        "SortOrder":  99
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPNP-PC",
+        "Label":  "Certified Pediatric Nurse Practitioner-Primary Care",
+        "SubCategoryOrOrg":  "pncb.org",
+        "SortOrder":  100
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPON",
+        "Label":  "Certified Pediatric Oncology Nurse",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  101
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPP-AC",
+        "Label":  "Certified Pediatric Nurse Practitioner-Acute Care",
+        "SubCategoryOrOrg":  "pncb.org",
+        "SortOrder":  102
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CPSN",
+        "Label":  "Certified Plastic Surgical Nurse",
+        "SubCategoryOrOrg":  "psncb.org",
+        "SortOrder":  103
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CRN",
+        "Label":  "Certified Radiologic Nurse",
+        "SubCategoryOrOrg":  "arinursing.org",
+        "SortOrder":  104
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CRNA",
+        "Label":  "Certified Registered Nurse Anesthetist",
+        "SubCategoryOrOrg":  "nbcrna.org",
+        "SortOrder":  105
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CRNFA",
+        "Label":  "Certified Registered Nurse First Assistant",
+        "SubCategoryOrOrg":  "nascertification.com",
+        "SortOrder":  106
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CRNI",
+        "Label":  "Certified Registered Nurse Infusion",
+        "SubCategoryOrOrg":  "ins1.org",
+        "SortOrder":  107
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CRNO",
+        "Label":  "Certification for Registered Nurses of Opthamology",
+        "SubCategoryOrOrg":  "asorn.org",
+        "SortOrder":  108
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CRRN",
+        "Label":  "Certified Rehabilitation Registered Nurse",
+        "SubCategoryOrOrg":  "rehabnurse.org",
+        "SortOrder":  109
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CSC",
+        "Label":  "Cardiac Surgery (Adult)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  110
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CSSM",
+        "Label":  "Certified Surgical Services Manager",
+        "SubCategoryOrOrg":  "www.cc-institute.org",
+        "SortOrder":  111
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CTRN",
+        "Label":  "Certified Transport Registered Nurse",
+        "SubCategoryOrOrg":  "bcencertifications.org",
+        "SortOrder":  112
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CUA",
+        "Label":  "Urologic Associate",
+        "SubCategoryOrOrg":  "cbuna.org",
+        "SortOrder":  113
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CUNP",
+        "Label":  "Certified Urologic Nurse Practitioner",
+        "SubCategoryOrOrg":  "cbuna.org",
+        "SortOrder":  114
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CURN",
+        "Label":  "Certified Urologic Registered Nurse",
+        "SubCategoryOrOrg":  "cbuna.org",
+        "SortOrder":  115
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CWCN",
+        "Label":  "Certified Wound Care Nurse",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  116
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CWCN-AP",
+        "Label":  "Certified Wound Care Nurse-Advanced Practice",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  117
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CWOCN",
+        "Label":  "Certified Wound Ostomy Continence Nurse",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  118
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CWOCN-AP",
+        "Label":  "Certified Wound Ostomy Continence Nurse-Advanced Practice",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  119
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CWON",
+        "Label":  "Certified Wound Ostomy Nurse",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  120
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "CWON-AP",
+        "Label":  "Certified Wound Ostomy Nurse-Advanced Practice",
+        "SubCategoryOrOrg":  "wocncb.org",
+        "SortOrder":  121
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "DCNP",
+        "Label":  "Dermatology Certified Nurse Practitioner",
+        "SubCategoryOrOrg":  "dnanurse.org",
+        "SortOrder":  122
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "DNC",
+        "Label":  "Dermatology Nurse Certified",
+        "SubCategoryOrOrg":  "dnanurse.org",
+        "SortOrder":  123
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ENP-BC",
+        "Label":  "Emergency Nurse Practitioner (specialty certification)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  124
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "FNP-BC",
+        "Label":  "Family Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  125
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "FNP-C",
+        "Label":  "Family Nurse Practitioner",
+        "SubCategoryOrOrg":  "aanpcert.org",
+        "SortOrder":  126
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "GNP-BC",
+        "Label":  "Gerontological Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  127
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "HN-BC",
+        "Label":  "Holistic Nurse, Board Certified",
+        "SubCategoryOrOrg":  "ahncc.org",
+        "SortOrder":  128
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "HNB-BC",
+        "Label":  "Holistic Baccalaureate Nurse, Board Certified",
+        "SubCategoryOrOrg":  "ahncc.org",
+        "SortOrder":  129
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "HWNC-BC",
+        "Label":  "Health and Wellness Nurse Coach, Board Certified",
+        "SubCategoryOrOrg":  "ahncc.org",
+        "SortOrder":  130
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "IBCLC",
+        "Label":  "International Board Certified Lactation Consultant",
+        "SubCategoryOrOrg":  "https://iblce.org/",
+        "SortOrder":  131
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "LNCC",
+        "Label":  "Legal Nurse Consultant Certified",
+        "SubCategoryOrOrg":  "lncc.aalnc.org",
+        "SortOrder":  132
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "NC-BC",
+        "Label":  "Nurse Coach, Board Certified",
+        "SubCategoryOrOrg":  "ahncc.org",
+        "SortOrder":  133
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "NCSN",
+        "Label":  "National Certified School Nurse",
+        "SubCategoryOrOrg":  "ncbsn.org",
+        "SortOrder":  134
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "NE-BC",
+        "Label":  "Nurse Executive",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  135
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "NEA-BC",
+        "Label":  "Nurse Executive, Advanced",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  136
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "NNP-BC",
+        "Label":  "NNP-BC - Neonatal Nurse Practitioner",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  137
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "NP-C",
+        "Label":  "Adult Nurse Practitioner",
+        "SubCategoryOrOrg":  "aanpcert.org",
+        "SortOrder":  138
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "OCN",
+        "Label":  "Oncology Certified Nurse",
+        "SubCategoryOrOrg":  "oncc.org",
+        "SortOrder":  139
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "OCNS-C",
+        "Label":  "Orthopaedic Clinical Nurse Specialist - Certified",
+        "SubCategoryOrOrg":  "oncb.org",
+        "SortOrder":  140
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ONC",
+        "Label":  "Orthopaedic Nurse Certified",
+        "SubCategoryOrOrg":  "oncb.org",
+        "SortOrder":  141
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "ONP-C",
+        "Label":  "Orthopaedic Nurse Practitioner-Certified",
+        "SubCategoryOrOrg":  "oncb.org",
+        "SortOrder":  142
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PCCN",
+        "Label":  "Progressive Care Nursing (Adult)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  143
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PCCN-K",
+        "Label":  "Progressive Care Knowledge Professional (Adult)",
+        "SubCategoryOrOrg":  "aacn.org",
+        "SortOrder":  144
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PCNS-BC",
+        "Label":  "Pediatric Clinical Nurse Specialist",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  145
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PHCNS-BC",
+        "Label":  "Public/Community Health Clinical Nurse Specialist (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  146
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PHMS",
+        "Label":  "Pediatric Primary Care Mental Health Specialist",
+        "SubCategoryOrOrg":  "pncb.org",
+        "SortOrder":  147
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PHNA-BC",
+        "Label":  "Public Health Nursing, Advanced",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  148
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PMHCNS-BC",
+        "Label":  "Adult Psychiatric-Mental Health Clinical Nurse Specialist",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  149
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PMHCNS-BC",
+        "Label":  "Child/Adolescent Psychiatric-Mental Health Clinical Nurse Specialist",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  150
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PMHNP-BC",
+        "Label":  "Adult Psychiatric-Mental Health Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  151
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PMHNP-BC",
+        "Label":  "Psychiatric-Mental Health Nurse Practitioner (across the life span)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  152
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "PPCNP-BC",
+        "Label":  "Pediatric Primary Care Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  153
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Ambulatory Care Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  154
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Cardiac-Vascular Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  155
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Certified Vascular Nurse (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  156
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "College Health Nursing (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  157
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Community Health Nursing (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  158
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Faith Community Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  159
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Genetics Nursing, Advanced",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  160
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "General Nursing, Practice (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  161
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Gerontological Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  162
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Hemostasis Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  163
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "High-Risk Perinatal Nursing (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  164
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Home Health Nursing (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  165
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Informatics Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  166
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Medical-Surgical Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  167
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Nursing Case Management",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  168
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Nursing Professional Development",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  169
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Pain Management Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  170
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Pediatric Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  171
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Perinatal Nursing (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  172
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Psychiatric-Mental Health Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  173
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Public Health Nursing, Advanced",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  174
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "Rheumatology Nursing",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  175
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RN-BC",
+        "Label":  "School Nursing (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  176
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RNC-LRN",
+        "Label":  "RNC-LRN - Low Risk Neonatal Nursing",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  177
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RNC-MNN",
+        "Label":  "RNC-MNN - Maternal Newborn Nursing",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  178
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RNC-NIC",
+        "Label":  "RNC-NIC - Neonatal Intensive Care Nursing",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  179
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "RNC-OB",
+        "Label":  "RNC-OB - Inpatient Obstetric Nursing",
+        "SubCategoryOrOrg":  "nccwebsite.org",
+        "SortOrder":  180
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "SANE-A",
+        "Label":  "Sexual Assault Nurse Examiner - Adult/Adolescent",
+        "SubCategoryOrOrg":  "forensicnurses.org",
+        "SortOrder":  181
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "SANE-P",
+        "Label":  "Sexual Assault Nurse Examiner - Pediatric",
+        "SubCategoryOrOrg":  "forensicnurses.org",
+        "SortOrder":  182
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "SCRN",
+        "Label":  "Stroke Certified Registered Nurse",
+        "SubCategoryOrOrg":  "abnncertfication.org",
+        "SortOrder":  183
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "SNP-BC",
+        "Label":  "School Nurse Practitioner (retired exam)",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  184
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "TCRN",
+        "Label":  "Trauma Certified Registered Nurse",
+        "SubCategoryOrOrg":  "bcencertifications.org",
+        "SortOrder":  185
+    },
+    {
+        "Category":  "NursingCertification",
+        "Code":  "WHNP-BC",
+        "Label":  "WHNP-BC - Women’s Health Care Nurse Practitioner",
+        "SubCategoryOrOrg":  "www.nursingworld.org",
+        "SortOrder":  186
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "MDCH",
+        "Label":  "MDCH",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "CARF",
+        "Label":  "CARF",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "TJC",
+        "Label":  "TJC",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "NCQA",
+        "Label":  "NCQA",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "URAC",
+        "Label":  "URAC",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "CHAP",
+        "Label":  "CHAP",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "COA",
+        "Label":  "COA",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "AOA",
+        "Label":  "AOA",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "OrgAccreditingBody",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "PsvStatus",
+        "Code":  "In-Progress",
+        "Label":  "In-Progress",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "PsvStatus",
+        "Code":  "Complete",
+        "Label":  "Complete",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "PsvStatus",
+        "Code":  "Expired Licensure/Certification",
+        "Label":  "Expired Licensure/Certification",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "PsvStatus",
+        "Code":  "Expired",
+        "Label":  "Expired",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "EMDR",
+        "Label":  "EMDR",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Child Psych",
+        "Label":  "Child Psych",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Adult Psych",
+        "Label":  "Adult Psych",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Co-occuring (MH \u0026 SUD)",
+        "Label":  "Co-occuring (MH \u0026 SUD)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "infant Mental Health",
+        "Label":  "infant Mental Health",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Eating Disorders",
+        "Label":  "Eating Disorders",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Eye Movement Desensitization and Reprocessing (EMDR)",
+        "Label":  "Eye Movement Desensitization and Reprocessing (EMDR)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Prolonged Exposure Therapy",
+        "Label":  "Prolonged Exposure Therapy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Co-occurring ()MH \u0026 SUD) (Co-occurring ()MH \u0026 SUD))",
+        "Label":  "Co-occurring ()MH \u0026 SUD) (Co-occurring ()MH \u0026 SUD))",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Other (Specify)",
+        "Label":  "Other (Specify)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Women\u0027s Specialty (SUD)",
+        "Label":  "Women\u0027s Specialty (SUD)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "SUD Detox",
+        "Label":  "SUD Detox",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Opiod/Methadone Treatment Program (OTP)",
+        "Label":  "Opiod/Methadone Treatment Program (OTP)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "COA",
+        "Label":  "COA",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "NCQA",
+        "Label":  "NCQA",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "Joint Commission",
+        "Label":  "Joint Commission",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "URAC",
+        "Label":  "URAC",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "CARF",
+        "Label":  "CARF",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "VerifierAccreditingOrg",
+        "Code":  "None",
+        "Label":  "None",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "YesNoNa",
+        "Code":  "Yes",
+        "Label":  "Yes",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "YesNoNa",
+        "Code":  "No",
+        "Label":  "No",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "YesNoNa",
+        "Code":  "N/A",
+        "Label":  "N/A",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "AL",
+        "Label":  "Alabama (AL)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "AK",
+        "Label":  "Alaska (AK)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "AZ",
+        "Label":  "Arizona (AZ)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "AR",
+        "Label":  "Arkansas (AR)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "CA",
+        "Label":  "California (CA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "CO",
+        "Label":  "Colorado (CO)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "CT",
+        "Label":  "Connecticut (CT)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "DE",
+        "Label":  "Delaware (DE)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "FL",
+        "Label":  "Florida (FL)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "GA",
+        "Label":  "Georgia (GA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "HI",
+        "Label":  "Hawaii (HI)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "ID",
+        "Label":  "Idaho (ID)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  11
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "IL",
+        "Label":  "Illinois (IL)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  12
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "IN",
+        "Label":  "Indiana (IN)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  13
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "IA",
+        "Label":  "Iowa (IA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  14
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "KS",
+        "Label":  "Kansas (KS)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  15
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "KY",
+        "Label":  "Kentucky (KY)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  16
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "LA",
+        "Label":  "Louisiana (LA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  17
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "ME",
+        "Label":  "Maine (ME)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  18
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MD",
+        "Label":  "Maryland (MD)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  19
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MA",
+        "Label":  "Massachusetts (MA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  20
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MI",
+        "Label":  "Michigan (MI)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  21
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MN",
+        "Label":  "Minnesota (MN)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  22
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MS",
+        "Label":  "Mississippi (MS)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  23
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MO",
+        "Label":  "Missouri (MO)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  24
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "MT",
+        "Label":  "Montana (MT)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  25
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NE",
+        "Label":  "Nebraska (NE)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  26
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NV",
+        "Label":  "Nevada (NV)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  27
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NH",
+        "Label":  "New Hampshire (NH)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  28
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NJ",
+        "Label":  "New Jersey (NJ)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  29
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NM",
+        "Label":  "New Mexico (NM)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  30
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NY",
+        "Label":  "New York (NY)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  31
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "NC",
+        "Label":  "North Carolina (NC)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  32
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "ND",
+        "Label":  "North Dakota (ND)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  33
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "OH",
+        "Label":  "Ohio (OH)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  34
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "OK",
+        "Label":  "Oklahoma (OK)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  35
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "OR",
+        "Label":  "Oregon (OR)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  36
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "PA",
+        "Label":  "Pennsylvania (PA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  37
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "RI",
+        "Label":  "Rhode Island (RI)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  38
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "SC",
+        "Label":  "South Carolina (SC)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  39
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "SD",
+        "Label":  "South Dakota (SD)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  40
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "TN",
+        "Label":  "Tennessee (TN)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  41
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "TX",
+        "Label":  "Texas (TX)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  42
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "UT",
+        "Label":  "Utah (UT)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  43
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "VT",
+        "Label":  "Vermont (VT)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  44
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "VA",
+        "Label":  "Virginia (VA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  45
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "WA",
+        "Label":  "Washington (WA)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  46
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "WV",
+        "Label":  "West Virginia (WV)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  47
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "WI",
+        "Label":  "Wisconsin (WI)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  48
+    },
+    {
+        "Category":  "UsState",
+        "Code":  "WY",
+        "Label":  "Wyoming (WY)",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  49
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "BS",
+        "Label":  "BS — Bachelor of Science",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  0
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "BA",
+        "Label":  "BA — Bachelor of Arts",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  1
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "BSW",
+        "Label":  "BSW — Bachelor of Social Work",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  2
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "MSW",
+        "Label":  "MSW — Master of Social Work",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  3
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "MA",
+        "Label":  "MA — Master of Arts",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  4
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "MS",
+        "Label":  "MS — Master of Science",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  5
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "MSN",
+        "Label":  "MSN — Master of Science in Nursing",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  6
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "DNP",
+        "Label":  "DNP — Doctor of Nursing Practice",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  7
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "MD",
+        "Label":  "MD — Doctor of Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  8
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "DO",
+        "Label":  "DO — Doctor of Osteopathic Medicine",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  9
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "PhD",
+        "Label":  "PhD — Doctor of Philosophy",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  10
+    },
+    {
+        "Category":  "Degree",
+        "Code":  "PsyD",
+        "Label":  "PsyD — Doctor of Psychology",
+        "SubCategoryOrOrg":  null,
+        "SortOrder":  11
+    }
+]

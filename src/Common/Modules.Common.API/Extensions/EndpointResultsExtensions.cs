@@ -1,7 +1,3 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Modules.Common.Domain.Primitives;
-
 namespace Modules.Common.API.Extensions;
 
 public static class EndpointResultsExtensions

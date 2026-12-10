@@ -1,32 +1,12 @@
-using FluentAssertions;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Domain.Primitives;
-using Modules.Common.Infrastructure.Time;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-using Modules.Practitioner.Domain.Enums;
-using Modules.Practitioner.Domain.ValueObjects;
-using Modules.Practitioner.Features.Abstractions;
-using Modules.Practitioner.Features.Validation;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Practitioner.Infrastructure.Security;
-using Modules.Practitioner.Infrastructure.Services;
-using Modules.Practitioner.PublicApi.Contracts;
-using NSubstitute;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class PractitionerValidationTests
 {
     private readonly PatchPractitionerDraftValidator _draftValidator = new();
     private readonly CompletePractitionerValidator _strictValidator = new();
 
-    [Fact]
+    [TestMethod]
     public void DraftValidator_Should_Allow_Minimal_Incomplete_Draft()
     {
         var minimalDraft = CreateValidStrictDocument() with
@@ -52,7 +32,7 @@ public sealed class PractitionerValidationTests
         result.IsValid.Should().BeTrue();
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Pass_Valid_104Field_Document()
     {
         var validDocument = CreateValidStrictDocument();
@@ -61,10 +41,23 @@ public sealed class PractitionerValidationTests
             string.Join(" | ", result.Errors.Select(error => $"{error.PropertyName}: {error.ErrorMessage}")));
     }
 
-    [Theory]
-    [InlineData("USA")]
-    [InlineData("United States")]
-    [InlineData("")]
+    [TestMethod]
+    public void CompleteValidator_Should_Require_CertificateOfLiability_Coverage()
+    {
+        var document = CreateValidStrictDocument();
+        document = document with
+        {
+            ProfessionalBackground = document.ProfessionalBackground with { CertificateOfLiability = false },
+        };
+
+        var result = _strictValidator.Validate(document);
+        result.Errors.Should().Contain(error => error.PropertyName.Contains("CertificateOfLiability"));
+    }
+
+    [TestMethod]
+    [DataRow("USA")]
+    [DataRow("United States")]
+    [DataRow("")]
     public void CompleteValidator_Should_Reject_Invalid_Or_Country_County_Names(string invalidCounty)
     {
         var invalidDoc = CreateValidStrictDocument();
@@ -78,7 +71,7 @@ public sealed class PractitionerValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("OfficeAddress.County"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Require_MedicareNumber_When_MedicareProvider_Is_True()
     {
         var doc = CreateValidStrictDocument();
@@ -96,7 +89,7 @@ public sealed class PractitionerValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("MedicareNumber"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_Education_4Fields_And_Training_6Fields_When_Present()
     {
         var doc = CreateValidStrictDocument() with
@@ -116,7 +109,7 @@ public sealed class PractitionerValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("PostGraduateMedicalTrainingRecords[0].StartDate"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_HospitalAffiliation_Current_Vs_EndDate_Polarity()
     {
         var pastWithoutEndDate = CreateValidStrictDocument() with
@@ -144,8 +137,8 @@ public sealed class PractitionerValidationTests
         currentResult.Errors.Should().Contain(error => error.PropertyName.Contains("EndDate"));
     }
 
-    [Fact]
-    public void CompleteValidator_Should_Enforce_3Way_License_Branching_Including_Other_And_Nursing_Catalog()
+    [TestMethod]
+    public void CompleteValidator_Should_Enforce_3Way_License_Branching_Including_Other_And_Nursing_Requirements()
     {
         var invalidLicenseOther = CreateValidStrictDocument() with
         {
@@ -203,7 +196,7 @@ public sealed class PractitionerValidationTests
                     null,
                     null,
                     null,
-                    "NOT-IN-MDHHS-CATALOG",
+                    "",
                     "RN-88412",
                     null,
                     new DateOnly(2028, 12, 31),
@@ -239,7 +232,7 @@ public sealed class PractitionerValidationTests
         _strictValidator.Validate(validNursing).IsValid.Should().BeTrue();
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_Disclosure_Trigger_Polarities_And_Malpractice_WorkHistory_Branches()
     {
         var doc = CreateValidStrictDocument();
@@ -288,7 +281,7 @@ public sealed class PractitionerValidationTests
         errors.Should().Contain(name => name.Contains("HistoryOfLossOrLimitationsOfPrivilegesExplanation"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_Psv_OrRules_And_5Of5_Mandatory_Registries()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -321,7 +314,7 @@ public sealed class PractitionerValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("NationalPsorDocumentRef"));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task PatchPsvAsync_Should_Return_423_Locked_When_EditLockedInCrm()
     {
         var dbOptions = new DbContextOptionsBuilder<PractitionerDbContext>()

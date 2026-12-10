@@ -1,12 +1,3 @@
-using Microsoft.AspNetCore.Identity;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.IdentityAccess.PublicApi.Abstractions;
-using Modules.IdentityAccess.PublicApi.Contracts;
-
 namespace Modules.IdentityAccess.Infrastructure.Services;
 
 internal sealed class IdentityAccessModuleApi(

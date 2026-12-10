@@ -1,18 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-using Modules.SalesforceIntegration.PublicApi.Abstractions;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-using Modules.Submissions.Domain.Enums;
-using Modules.Submissions.Features.Abstractions;
-using Modules.Submissions.Infrastructure.Persistence;
-using Modules.Submissions.PublicApi.Contracts;
-
 namespace Modules.Submissions.Infrastructure.Services;
 
 public sealed class SyncQueueWorkflowService(

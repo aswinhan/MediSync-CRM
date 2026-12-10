@@ -1,13 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Options;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Services;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Http;
 
 public sealed class SalesforceTokenService(
@@ -113,12 +103,21 @@ public sealed class SalesforceTokenService(
         ResolvedSalesforceEnvironment resolvedEnv,
         CancellationToken cancellationToken)
     {
-        using var formPayload = new FormUrlEncodedContent(
-        [
-            new KeyValuePair<string, string>("grant_type", "client_credentials"),
-            new KeyValuePair<string, string>("client_id", resolvedEnv.ClientId),
-            new KeyValuePair<string, string>("client_secret", resolvedEnv.ClientSecret),
-        ]);
+        var usesPasswordGrant = !string.IsNullOrWhiteSpace(resolvedEnv.IntegrationUsername) &&
+            !string.IsNullOrWhiteSpace(resolvedEnv.IntegrationPassword);
+        var formFields = new List<KeyValuePair<string, string>>
+        {
+            new("grant_type", usesPasswordGrant ? "password" : "client_credentials"),
+            new("client_id", resolvedEnv.ClientId),
+            new("client_secret", resolvedEnv.ClientSecret),
+        };
+        if (usesPasswordGrant)
+        {
+            formFields.Add(new("username", resolvedEnv.IntegrationUsername));
+            formFields.Add(new("password", resolvedEnv.IntegrationPassword));
+        }
+
+        using var formPayload = new FormUrlEncodedContent(formFields);
 
         using var tokenResponse = await httpClient.PostAsync(
             resolvedEnv.TokenUrl,
@@ -130,7 +129,7 @@ public sealed class SalesforceTokenService(
         {
             return Error.Failure(
                 "Salesforce.TokenRequestFailed",
-                $"OAuth 2.0 client_credentials authentication failed ({(int)tokenResponse.StatusCode}): {responseBody}");
+                $"OAuth 2.0 {(usesPasswordGrant ? "password" : "client_credentials")} authentication failed ({(int)tokenResponse.StatusCode}): {responseBody}");
         }
 
         var parsed = JsonSerializer.Deserialize<SalesforceOAuthTokenResponse>(responseBody);

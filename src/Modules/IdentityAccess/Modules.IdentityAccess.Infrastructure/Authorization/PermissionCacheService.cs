@@ -1,9 +1,3 @@
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-
 namespace Modules.IdentityAccess.Infrastructure.Authorization;
 
 public sealed class PermissionCacheService(

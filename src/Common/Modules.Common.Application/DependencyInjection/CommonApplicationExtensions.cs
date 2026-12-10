@@ -1,6 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using Modules.Common.Application.Behaviors;
-
 namespace Modules.Common.Application.DependencyInjection;
 
 public static class CommonApplicationExtensions

@@ -1,5 +1,3 @@
-using Modules.SalesforceIntegration.Domain.Abstractions;
-
 namespace Modules.SalesforceIntegration.Domain.Entities;
 
 public sealed class SalesforceEnvironmentConfigEntity : ISalesforceIntegrationDomainEntity
@@ -23,6 +21,8 @@ public sealed class SalesforceEnvironmentConfigEntity : ISalesforceIntegrationDo
     public string? ClientSecretEncrypted { get; private set; }
 
     public string IntegrationUsername { get; private set; } = string.Empty;
+
+    public string? IntegrationPasswordEncrypted { get; private set; }
 
     public bool IsActiveEnvironment { get; private set; }
 
@@ -52,7 +52,8 @@ public sealed class SalesforceEnvironmentConfigEntity : ISalesforceIntegrationDo
         string clientId,
         string? clientSecretEncrypted,
         string integrationUsername,
-        bool isActiveEnvironment)
+        bool isActiveEnvironment,
+        string? integrationPasswordEncrypted = null)
     {
         return new SalesforceEnvironmentConfigEntity
         {
@@ -67,6 +68,9 @@ public sealed class SalesforceEnvironmentConfigEntity : ISalesforceIntegrationDo
                 ? null
                 : clientSecretEncrypted,
             IntegrationUsername = integrationUsername.Trim(),
+            IntegrationPasswordEncrypted = string.IsNullOrWhiteSpace(integrationPasswordEncrypted)
+                ? null
+                : integrationPasswordEncrypted,
             IsActiveEnvironment = isActiveEnvironment,
             ActiveServiceListingCount = 0,
         };
@@ -80,6 +84,7 @@ public sealed class SalesforceEnvironmentConfigEntity : ISalesforceIntegrationDo
         string integrationUsername,
         bool isActiveEnvironment,
         string? newClientSecretEncrypted,
+        string? newIntegrationPasswordEncrypted,
         string modifiedBy,
         DateTime modifiedOnUtc)
     {
@@ -93,6 +98,11 @@ public sealed class SalesforceEnvironmentConfigEntity : ISalesforceIntegrationDo
         if (!string.IsNullOrWhiteSpace(newClientSecretEncrypted))
         {
             ClientSecretEncrypted = newClientSecretEncrypted;
+        }
+
+        if (!string.IsNullOrWhiteSpace(newIntegrationPasswordEncrypted))
+        {
+            IntegrationPasswordEncrypted = newIntegrationPasswordEncrypted;
         }
 
         ModifiedBy = modifiedBy.Trim();

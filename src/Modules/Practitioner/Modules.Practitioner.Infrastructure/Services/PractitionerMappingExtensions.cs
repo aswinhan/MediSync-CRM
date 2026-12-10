@@ -1,8 +1,3 @@
-using Modules.Practitioner.Domain.Entities;
-using Modules.Practitioner.Domain.Enums;
-using Modules.Practitioner.Domain.ValueObjects;
-using Modules.Practitioner.PublicApi.Contracts;
-
 namespace Modules.Practitioner.Infrastructure.Services;
 
 internal static class PractitionerMappingExtensions

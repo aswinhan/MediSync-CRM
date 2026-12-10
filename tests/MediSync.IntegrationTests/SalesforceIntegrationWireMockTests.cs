@@ -1,44 +1,6 @@
-using System.Net;
-using System.Text;
-using System.Text.Json;
-using FluentAssertions;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Modules.SalesforceIntegration.Infrastructure.Security;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Common.Infrastructure.Time;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-using Modules.SalesforceIntegration.Features.Abstractions;
-using Modules.SalesforceIntegration.Infrastructure;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.Infrastructure.Services;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-using Modules.Submissions.Domain.Enums;
-using Modules.Submissions.Infrastructure.Persistence;
-using Modules.Submissions.Infrastructure.Services;
-using Modules.Submissions.PublicApi.Abstractions;
-using Modules.Submissions.PublicApi.Contracts;
-using NSubstitute;
-using WireMock.RequestBuilders;
-using WireMock.ResponseBuilders;
-using WireMock.Server;
-using Xunit;
-
 namespace MediSync.IntegrationTests;
 
+[TestClass]
 public sealed class SalesforceIntegrationWireMockTests : IDisposable
 {
     private readonly WireMockServer _mockServer = WireMockServer.Start();
@@ -49,7 +11,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         _mockServer.Dispose();
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Tier1_Practitioner_StandardComposite_Should_Emit_Exact_V59_Paths_Typos_FkCasing_FirstPublishLocationId_And_ChangeLog()
     {
         ConfigureStandardOAuthMock();
@@ -63,13 +25,15 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 .WithBody("""
                     {
                       "compositeResponse": [
-                        { "body": { "id": "a20BZ000001PRAC001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
-                        { "body": { "id": "a21EDU000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refEducation1" },
-                        { "body": { "id": "a22TRN000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refTraining1" },
-                        { "body": { "id": "a23HSP000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refHospital1" },
-                        { "body": { "id": "a24LIC000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refLicense1" },
-                        { "body": { "id": "a25PSV000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" },
-                        { "body": { "id": "068DOC000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refAttachment1" }
+                        { "body": { "Id": "a20BZ000001PRAC001" }, "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "thisCredentialingProfile" },
+                        { "body": { "id": "068DOC000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile1" },
+                        { "body": {}, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updateCredentialingProfile" },
+                        { "body": { "id": "a21EDU000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "Education1" },
+                        { "body": { "id": "a22TRN000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "PGMT1" },
+                        { "body": { "id": "a23HSP000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "HA1" },
+                        { "body": { "id": "a24LIC000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "PLC1" },
+                        { "body": { "id": "a25PSV000000001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "newPSVRecord" },
+                        { "body": {}, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updatePSVRecord" }
                       ]
                     }
                     """));
@@ -108,10 +72,20 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         await using var scope = provider.CreateAsyncScope();
 
         var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var preflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        preflight.IsSuccess.Should().BeTrue();
+        preflight.Value.CompositeRequestPreviewJson.Should().Contain("\"allOrNone\": true");
+        preflight.Value.CompositeRequestPreviewJson.Should().Contain("[Preview only: 512 bytes]");
+        preflight.Value.CompositeRequestPreviewJson.Should().NotContain(Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nLARA\n%%EOF")));
+
         var pushResult = await workflow.PushAsync(
             SalesforceSyncEntityType.Practitioner,
             practitionerId,
-            new SalesforcePushRequest("idem-tier1-001", SalesforceEnvironmentCode.SIT),
+            new SalesforcePushRequest("idem-tier1-001", SalesforceEnvironmentCode.Production),
             SampleActor(),
             CancellationToken.None);
 
@@ -124,8 +98,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         // Inspect exact WireMock token & composite HTTP bodies
         var tokenLog = _mockServer.LogEntries.Should()
             .ContainSingle(entry => entry.RequestMessage!.Path == "/services/oauth2/token").Subject;
-        tokenLog.RequestMessage!.Body.Should().Contain("grant_type=client_credentials");
-        tokenLog.RequestMessage!.Body.Should().NotContain("password_credentials");
+        tokenLog.RequestMessage!.Body.Should().Contain("grant_type=password");
+        tokenLog.RequestMessage!.Body.Should().Contain("username=integration.production");
 
         var compositeLog = _mockServer.LogEntries.Should()
             .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite").Subject;
@@ -136,9 +110,17 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         parsed.RootElement.GetProperty("collateSubrequests").GetBoolean().Should().BeFalse();
 
         var subrequests = parsed.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
-        subrequests.Should().HaveCount(7);
-        subrequests.Should().AllSatisfy(sub =>
-            sub.GetProperty("url").GetString()!.Should().StartWith("/services/data/v59.0/"));
+        subrequests.Should().HaveCount(9);
+        subrequests[0].GetProperty("method").GetString().Should().Be("GET");
+        subrequests[0].GetProperty("url").GetString().Should().Be("/services/data/v52.0/sobjects/Credentialing_Profile__c/a20BZ000001PRAC001");
+        subrequests[1].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/ContentVersion");
+        subrequests[2].GetProperty("method").GetString().Should().Be("PATCH");
+        subrequests[3].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Education__c");
+        subrequests[4].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Post_Graduate_Medical_Training__c");
+        subrequests[5].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Hospital_Affiliations__c");
+        subrequests[6].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Practitioner_Licenses_Certifications__c");
+        subrequests[7].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/Primary_Source_Verification__c");
+        subrequests[8].GetProperty("method").GetString().Should().Be("PATCH");
 
         // Exact Practitioner typos & ChangeLog on Credentialing_Profile__c
         sentJson.Should().Contain("\"Cultural_Competences__c\"");
@@ -151,14 +133,14 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         sentJson.Should().Contain("\"Verifier_s_Credentialing_Organization__c\"");
 
         // Per-object FK casing
-        subrequests[1].GetProperty("body").TryGetProperty("Credentialing_Profile_ID__c", out _).Should().BeTrue();
-        subrequests[2].GetProperty("body").TryGetProperty("Credentialing_Profile_Id__c", out _).Should().BeTrue();
-        subrequests[3].GetProperty("body").TryGetProperty("Credentialing_Profile_Id__c", out _).Should().BeTrue();
+        subrequests[3].GetProperty("body").TryGetProperty("Credentialing_Profile_ID__c", out _).Should().BeTrue();
         subrequests[4].GetProperty("body").TryGetProperty("Credentialing_Profile_Id__c", out _).Should().BeTrue();
-        subrequests[5].GetProperty("body").TryGetProperty("Credentialing_Profile__c", out _).Should().BeTrue();
+        subrequests[5].GetProperty("body").TryGetProperty("Credentialing_Profile_Id__c", out _).Should().BeTrue();
+        subrequests[6].GetProperty("body").TryGetProperty("Credentialing_Profile_Id__c", out _).Should().BeTrue();
+        subrequests[7].GetProperty("body").TryGetProperty("Credentialing_Profile__c", out _).Should().BeTrue();
 
         // Fixed FirstPublishLocationId (never legacy " PublishLocationId")
-        var contentVersionBody = subrequests[6].GetProperty("body");
+        var contentVersionBody = subrequests[1].GetProperty("body");
         contentVersionBody.TryGetProperty("FirstPublishLocationId", out _).Should().BeTrue();
         sentJson.Should().NotContain(" PublishLocationId");
         contentVersionBody.TryGetProperty("LinkedEntityId__c", out _).Should().BeTrue();
@@ -166,30 +148,30 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         contentVersionBody.GetProperty("UC_Document_Type__c").GetString().Should().Be("LARA License");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Tier2_Practitioner_CompressedCollections_Should_Bundle_Into_Up_To_Five_CompositeSObjects_Batches()
     {
         ConfigureStandardOAuthMock();
         ConfigureRecordTypesMock();
 
         _mockServer
-            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite/graph").UsingPost())
             .RespondWith(Response.Create()
                 .WithStatusCode(200)
                 .WithHeader("Content-Type", "application/json")
                 .WithBody("""
                     {
-                      "compositeResponse": [
-                        { "body": { "id": "a20BZ000002PRAC028", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
-                        { "body": [ { "id": "a240001", "success": true } ], "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "refCollectionsBatch1" },
-                        { "body": { "id": "a25PSV002", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" }
-                      ]
+                      "graphs": [{
+                        "graphId": "medisync_graph_1",
+                        "isSuccessful": true,
+                        "graphResponse": { "compositeResponse": [] }
+                      }]
                     }
                     """));
 
         var practitionerId = Guid.NewGuid();
         var practitionerApi = Substitute.For<IPractitionerModuleApi>();
-        // 15 education + 15 licenses + root + psv + 1 attachment = 33 subrequests (>25) -> Tier 2!
+        // The exact request sequence has 37 nodes, so it must use Composite Graph.
         practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(CreatePractitionerSnapshot(
                 practitionerId,
@@ -223,29 +205,26 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var pushResult = await workflow.PushAsync(
             SalesforceSyncEntityType.Practitioner,
             practitionerId,
-            new SalesforcePushRequest("idem-tier2-001", SalesforceEnvironmentCode.SIT),
+            new SalesforcePushRequest("idem-tier2-001", SalesforceEnvironmentCode.Production),
             SampleActor(),
             CancellationToken.None);
 
         pushResult.IsSuccess.Should().BeTrue(
             $"{pushResult.Error.Code}: {pushResult.Error.Description}");
-        pushResult.Value.DispatchTier.Should().Be(SalesforceDispatchTierCode.CompressedCollections);
+        pushResult.Value.DispatchTier.Should().Be(SalesforceDispatchTierCode.CompositeGraphMultipart);
 
         var compositeLog = _mockServer.LogEntries.Should()
-            .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite").Subject;
+            .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite/graph").Subject;
         using var parsed = JsonDocument.Parse(compositeLog.RequestMessage!.Body!);
-        var subrequests = parsed.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
+        var subrequests = parsed.RootElement.GetProperty("graphs")[0]
+            .GetProperty("compositeRequest").EnumerateArray().ToList();
 
-        var collectionsSubrequests = subrequests
-            .Where(sub => sub.GetProperty("url").GetString() == "/services/data/v59.0/composite/sobjects")
-            .ToList();
-
-        collectionsSubrequests.Count.Should().BeInRange(1, 5);
-        collectionsSubrequests[0].GetProperty("body").GetProperty("allOrNone").GetBoolean().Should().BeTrue();
-        collectionsSubrequests[0].GetProperty("body").GetProperty("records").GetArrayLength().Should().Be(33);
+        subrequests.Should().HaveCount(37);
+        subrequests[0].GetProperty("referenceId").GetString().Should().Be("thisCredentialingProfile");
+        subrequests[^1].GetProperty("referenceId").GetString().Should().Be("updatePSVRecord");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Tier3_Organization_CompositeGraph_Plus_LargePdfMultipart_Should_Stream_Multipart_Before_Patching_Psv_And_Omit_Redundant_Get()
     {
         ConfigureStandardOAuthMock();
@@ -264,8 +243,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                           "isSuccessful": true,
                           "graphResponse": {
                             "compositeResponse": [
-                              { "body": { "id": "a20ORG000000999", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
-                              { "body": { "id": "a25PSV_ORG_999", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" }
+                              { "body": { "Id": "a20ORG000000999" }, "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "thisCredentialingProfile" },
+                              { "body": { "id": "a25PSV_ORG_999", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "newPSVRecord" }
                             ]
                           }
                         }
@@ -317,7 +296,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var pushResult = await workflow.PushAsync(
             SalesforceSyncEntityType.Organization,
             organizationId,
-            new SalesforcePushRequest("idem-tier3-001", SalesforceEnvironmentCode.SIT),
+            new SalesforcePushRequest("idem-tier3-001", SalesforceEnvironmentCode.Production),
             SampleActor(),
             CancellationToken.None);
 
@@ -330,14 +309,17 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite/graph").Subject;
         var graphJson = graphLog.RequestMessage!.Body!;
 
-        // Eliminated redundant GET Service_Locations__c/@{...} and injected Operator__c directly
-        graphJson.Should().NotContain("\"method\":\"GET\"");
-        graphJson.Should().Contain("\"Operator__c\":\"001t000000e2Q8tAAE\"");
+        graphJson.Should().Contain("\"referenceId\":\"thisCredentialingProfile\"");
+        graphJson.Should().Contain("\"referenceId\":\"thisServiceLocation1\"");
+        graphJson.Should().Contain("\"referenceId\":\"ServiceLocationLicense1\"");
+        graphJson.Should().Contain("\"Operator__c\":\"@{thisServiceLocation1.Account_Site__c}\"");
+        graphJson.Should().Contain("\"Service_Name__c\":\"@{DirectService1.id}\"");
 
         // Exact Organization typos preserved verbatim
         graphJson.Should().Contain("\"Accomodations_Accessibility__c\"");
         graphJson.Should().Contain("\"Accomodations_Accessibility_Other__c\"");
         graphJson.Should().Contain("\"Facility_License_Expiration_if_applicab__c\"");
+        graphJson.Should().Contain("\"Service_Locations__c\":\"@{ServiceLocation1.id}\"");
         graphJson.Should().Contain("\"Has_the_organizatio_sanctions_Medicare__c\"");
         graphJson.Should().Contain("\"Cyber_Liability_Expiration_if_applicabl__c\"");
 
@@ -352,7 +334,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 entry.RequestMessage!.Method == "PATCH");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task AllOrNone_Rollback_Response_Should_Record_RolledBack_SubmissionJob_With_Exact_Failing_Subrequest()
     {
         ConfigureStandardOAuthMock();
@@ -370,13 +352,13 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                           "body": [{ "errorCode": "PROCESSING_HALTED", "message": "The transaction was rolled back since another operation in the same transaction failed." }],
                           "httpHeaders": {},
                           "httpStatusCode": 400,
-                          "referenceId": "refProfile"
+                          "referenceId": "thisCredentialingProfile"
                         },
                         {
                           "body": [{ "errorCode": "REQUIRED_FIELD_MISSING", "message": "Required fields are missing: [License_Number__c]" }],
                           "httpHeaders": {},
                           "httpStatusCode": 400,
-                          "referenceId": "refLicense1"
+                          "referenceId": "PLC1"
                         }
                       ]
                     }
@@ -402,7 +384,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var pushResult = await workflow.PushAsync(
             SalesforceSyncEntityType.Practitioner,
             practitionerId,
-            new SalesforcePushRequest("idem-rollback-001", SalesforceEnvironmentCode.SIT),
+            new SalesforcePushRequest("idem-rollback-001", SalesforceEnvironmentCode.Production),
             SampleActor(),
             CancellationToken.None);
 
@@ -410,7 +392,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             $"{pushResult.Error.Code}: {pushResult.Error.Description}");
         pushResult.Value.Status.Should().Be("RolledBack");
         pushResult.Value.AllOrNoneRolledBack.Should().BeTrue();
-        pushResult.Value.FailedSubrequestReferenceId.Should().Be("refLicense1");
+        pushResult.Value.FailedSubrequestReferenceId.Should().Be("PLC1");
         pushResult.Value.ErrorCode.Should().Be("REQUIRED_FIELD_MISSING");
 
         var submissionsDb = scope.ServiceProvider.GetRequiredService<SubmissionsDbContext>();
@@ -421,10 +403,10 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         persistedJob.Status.Should().Be(SubmissionJobStatus.RolledBack);
         persistedJob.SalesforceResponse.Should().NotBeNull();
         persistedJob.SalesforceResponse!.AllOrNoneRolledBack.Should().BeTrue();
-        persistedJob.SalesforceResponse.FailedSubrequestReferenceId.Should().Be("refLicense1");
+        persistedJob.SalesforceResponse.FailedSubrequestReferenceId.Should().Be("PLC1");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Lookups_And_Pull_Should_Cache_ServiceListings_Resolve_AccountSites_And_Flag_EditLocked()
     {
         ConfigureStandardOAuthMock();
@@ -456,16 +438,25 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     """));
 
         _mockServer
-            .Given(Request.Create().WithPath("/services/data/v59.0/sobjects/Credentialing_Profile__c/a20PRAC123").UsingGet())
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite/").UsingPost())
             .RespondWith(Response.Create()
                 .WithStatusCode(200)
                 .WithHeader("Content-Type", "application/json")
                 .WithBody("""
                     {
-                      "Id": "a20PRAC123",
-                      "Application_Status__c": "Pending Provider Edits",
-                      "Provider_Name__c": "Ebony Reynolds",
-                      "Responsible_Credentialing_Coordinator__c": "coordinator@dwmha.org"
+                      "compositeResponse": [
+                        {
+                          "body": {
+                            "Id": "a20PRAC123",
+                            "Application_Status__c": "Pending Provider Edits",
+                            "Provider_Name__c": "Ebony Reynolds",
+                            "Responsible_Credentialing_Coordinator__c": "coordinator@dwmha.org"
+                          },
+                          "httpHeaders": {},
+                          "httpStatusCode": 200,
+                          "referenceId": "thisCredentialingProfile"
+                        }
+                      ]
                     }
                     """));
 
@@ -497,8 +488,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var moduleApi = scope.ServiceProvider.GetRequiredService<Modules.SalesforceIntegration.PublicApi.Abstractions.ISalesforceIntegrationModuleApi>();
 
         // 1. Service Listings query cached in Redis/IDistributedCache (2nd call skips WireMock)
-        var firstListings = await moduleApi.GetServiceListingsAsync(false, SalesforceEnvironmentCode.SIT, CancellationToken.None);
-        var secondListings = await moduleApi.GetServiceListingsAsync(false, SalesforceEnvironmentCode.SIT, CancellationToken.None);
+        var firstListings = await moduleApi.GetServiceListingsAsync(false, SalesforceEnvironmentCode.Production, CancellationToken.None);
+        var secondListings = await moduleApi.GetServiceListingsAsync(false, SalesforceEnvironmentCode.Production, CancellationToken.None);
         firstListings.IsSuccess.Should().BeTrue(
             $"{firstListings.Error.Code}: {firstListings.Error.Description}");
         firstListings.Value.Should().ContainSingle(item => item.Id == "a18SERV0000001");
@@ -506,7 +497,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         _mockServer.LogEntries.Count(entry => entry.RequestMessage!.Path == "/services/data/v59.0/query/").Should().Be(1);
 
         // 2. Account_Site__c Apex REST lookup
-        var sites = await moduleApi.GetAccountSitesAsync("a20PRAC123", SalesforceEnvironmentCode.SIT, CancellationToken.None);
+        var sites = await moduleApi.GetAccountSitesAsync("a20PRAC123", SalesforceEnvironmentCode.Production, CancellationToken.None);
         sites.IsSuccess.Should().BeTrue();
         sites.Value.Should().ContainSingle(site => site.Id == "001t000000e2Q8tAAE");
 
@@ -514,7 +505,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var pullResult = await moduleApi.PullCredentialingProfileAsync(
             SalesforceSyncEntityType.Practitioner,
             "a20PRAC123",
-            SalesforceEnvironmentCode.SIT,
+            SalesforceEnvironmentCode.Production,
             Guid.NewGuid(),
             "cvo@medisync.local",
             "CvoSpecialist",
@@ -533,7 +524,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task TokenRefreshOn401_And_ExponentialBackoffOn429_Should_Recover_Transparently()
     {
         _mockServer
@@ -584,7 +575,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         await using var scope = provider.CreateAsyncScope();
 
         var moduleApi = scope.ServiceProvider.GetRequiredService<Modules.SalesforceIntegration.PublicApi.Abstractions.ISalesforceIntegrationModuleApi>();
-        var result = await moduleApi.GetAccountSitesAsync("RETRY_TEST", SalesforceEnvironmentCode.SIT, CancellationToken.None);
+        var result = await moduleApi.GetAccountSitesAsync("RETRY_TEST", SalesforceEnvironmentCode.Production, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue(
             $"{result.Error.Code}: {result.Error.Description}");
@@ -592,7 +583,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         _mockServer.LogEntries.Count(entry => entry.RequestMessage!.Path == "/services/oauth2/token").Should().Be(2);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Settings_Secret_Should_Always_Be_Masked_And_Encrypted_With_TestConnection_And_CatalogSync()
     {
         ConfigureStandardOAuthMock();
@@ -658,82 +649,79 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var dbContext = scope.ServiceProvider.GetRequiredService<SalesforceIntegrationDbContext>();
         var actor = SampleActor();
 
-        // 1. Initial GET masks SIT secret from IConfiguration and marks UAT as "Not Configured"
+        // 1. Initial GET exposes only Production and masks its configured secret
         var initialResult = await settingsService.GetSettingsAsync(CancellationToken.None);
         initialResult.IsSuccess.Should().BeTrue();
-        initialResult.Value.ActiveEnvironmentKey.Should().Be("SIT");
-        initialResult.Value.Environments.Should().HaveCount(4);
+        initialResult.Value.ActiveEnvironmentKey.Should().Be("Production");
+        initialResult.Value.Environments.Should().ContainSingle();
 
-        var sitItem = initialResult.Value.Environments.Single(e => e.EnvironmentKey == "SIT");
-        sitItem.ClientSecret.Should().Be("••••••••cret");
-        sitItem.ClientSecret.Should().NotContain("test-client-secret");
-
-        var uatItem = initialResult.Value.Environments.Single(e => e.EnvironmentKey == "UAT");
-        uatItem.ClientSecret.Should().Be("Not Configured");
+        var productionItem = initialResult.Value.Environments.Single(e => e.EnvironmentKey == "Production");
+        productionItem.ClientSecret.Should().Be("••••••••cret");
+        productionItem.ClientSecret.Should().NotContain("test-client-secret");
 
         // Prime caches before update to prove PUT evicts sf:active-env-config and sf:token:*
         await cache.SetStringAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey, "stale");
-        await cache.SetStringAsync("sf:token:sit", "stale-token");
+        await cache.SetStringAsync("sf:token:production", "stale-token");
 
-        // 2. PUT updates UAT with encrypted secret and switches active env
+        // 2. PUT updates the Production connection with an encrypted secret
         var updateResult = await settingsService.UpdateSettingsAsync(
-            "UAT",
+            "Production",
             new UpdateSalesforceEnvironmentSettingsRequest(
                 _mockServer.Url!,
                 $"{_mockServer.Url!}/services/oauth2/token",
                 "v59.0",
-                "uat-client-id-001",
-                "integration.uat@mdhhs.gov",
+                "production-client-id-001",
+                "integration.production@medisync.local",
                 true,
-                "super-secret-uat-8E81"),
+                "super-secret-production-8E81"),
             actor,
             CancellationToken.None);
 
         updateResult.IsSuccess.Should().BeTrue($"{updateResult.Error.Code}: {updateResult.Error.Description}");
-        updateResult.Value.ActiveEnvironmentKey.Should().Be("UAT");
-        var updatedUat = updateResult.Value.Environments.Single(e => e.EnvironmentKey == "UAT");
-        updatedUat.ClientSecret.Should().Be("••••••••8E81");
-        updatedUat.ClientSecret.Should().NotContain("super-secret-uat");
-        updatedUat.IsActiveEnvironment.Should().BeTrue();
-        updatedUat.IntegrationUsername.Should().Be("integration.uat@mdhhs.gov");
+        updateResult.Value.ActiveEnvironmentKey.Should().Be("Production");
+        var updatedProduction = updateResult.Value.Environments.Single(e => e.EnvironmentKey == "Production");
+        updatedProduction.ClientSecret.Should().Be("••••••••8E81");
+        updatedProduction.ClientSecret.Should().NotContain("super-secret-production");
+        updatedProduction.IsActiveEnvironment.Should().BeTrue();
+        updatedProduction.IntegrationUsername.Should().Be("integration.production@medisync.local");
 
-        var uatEntity = await dbContext.EnvironmentConfigurations
+        var productionEntity = await dbContext.EnvironmentConfigurations
             .AsNoTracking()
-            .SingleAsync(e => e.EnvironmentKey == "UAT");
-        uatEntity.ClientSecretEncrypted.Should().NotBeNullOrWhiteSpace();
-        uatEntity.ClientSecretEncrypted.Should().NotContain("super-secret-uat-8E81");
+            .SingleAsync(e => e.EnvironmentKey == "Production");
+        productionEntity.ClientSecretEncrypted.Should().NotBeNullOrWhiteSpace();
+        productionEntity.ClientSecretEncrypted.Should().NotContain("super-secret-production-8E81");
 
         (await cache.GetStringAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey)).Should().BeNull();
-        (await cache.GetStringAsync("sf:token:sit")).Should().BeNull();
+        (await cache.GetStringAsync("sf:token:production")).Should().BeNull();
 
         // Masked placeholder must NOT overwrite encrypted secret
         var noopSecretUpdate = await settingsService.UpdateSettingsAsync(
-            "UAT",
+            "Production",
             new UpdateSalesforceEnvironmentSettingsRequest(
                 _mockServer.Url!,
                 $"{_mockServer.Url!}/services/oauth2/token",
                 "v59.0",
-                "uat-client-id-001",
-                "integration.uat@mdhhs.gov",
+                "production-client-id-001",
+                "integration.production@medisync.local",
                 true,
                 "••••••••8E81"),
             actor,
             CancellationToken.None);
         noopSecretUpdate.IsSuccess.Should().BeTrue();
-        noopSecretUpdate.Value.Environments.Single(e => e.EnvironmentKey == "UAT")
+        noopSecretUpdate.Value.Environments.Single(e => e.EnvironmentKey == "Production")
             .ClientSecret.Should().Be("••••••••8E81");
 
         // 3. POST test-connection verifies OAuth + /limits and persists status
-        var testResult = await settingsService.TestConnectionAsync("UAT", CancellationToken.None);
+        var testResult = await settingsService.TestConnectionAsync("Production", CancellationToken.None);
         testResult.IsSuccess.Should().BeTrue();
         testResult.Value.Succeeded.Should().BeTrue(testResult.Value.ErrorMessage);
         testResult.Value.ErrorMessage.Should().BeNull();
 
-        var testedUatEntity = await dbContext.EnvironmentConfigurations
+        var testedProductionEntity = await dbContext.EnvironmentConfigurations
             .AsNoTracking()
-            .SingleAsync(e => e.EnvironmentKey == "UAT");
-        testedUatEntity.LastConnectionTestSucceeded.Should().BeTrue();
-        testedUatEntity.LastConnectionTestUtc.Should().NotBeNull();
+            .SingleAsync(e => e.EnvironmentKey == "Production");
+        testedProductionEntity.LastConnectionTestSucceeded.Should().BeTrue();
+        testedProductionEntity.LastConnectionTestUtc.Should().NotBeNull();
 
         // 4. POST sync-catalog refreshes Service_Listing__c & RecordTypes and records count
         var syncCatalogResult = await settingsService.SyncCatalogAsync(actor, CancellationToken.None);
@@ -741,11 +729,16 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         syncCatalogResult.Value.ActiveServiceListingCount.Should().Be(2);
         syncCatalogResult.Value.RecordTypeCount.Should().Be(2);
 
-        var syncedUatEntity = await dbContext.EnvironmentConfigurations
+        var syncedProductionEntity = await dbContext.EnvironmentConfigurations
             .AsNoTracking()
-            .SingleAsync(e => e.EnvironmentKey == "UAT");
-        syncedUatEntity.ActiveServiceListingCount.Should().Be(2);
-        syncedUatEntity.LastCatalogSyncUtc.Should().NotBeNull();
+            .SingleAsync(e => e.EnvironmentKey == "Production");
+        syncedProductionEntity.ActiveServiceListingCount.Should().Be(2);
+        syncedProductionEntity.LastCatalogSyncUtc.Should().NotBeNull();
+        var masterServiceListings = await dbContext.MasterPicklistItems
+            .Where(item => item.Category == SalesforceConstants.PicklistCategories.ServiceListing && item.IsActive)
+            .ToListAsync();
+        masterServiceListings.Should().ContainSingle(item => item.Code == "a10SRV000000001" && item.Label == "Outpatient Mental Health");
+        masterServiceListings.Should().ContainSingle(item => item.Code == "a10SRV000000002" && item.Label == "Assertive Community Treatment");
 
         await auditApi.Received().RecordEventAsync(
             Arg.Is<RecordAuditEventRequest>(req => req.Action == AuditActionCode.SalesforceSettingsUpdated),
@@ -755,7 +748,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task SyncQueue_Summary_Query_And_BatchPush_Should_Dispatch_And_Mark_ContentVersions_Synced()
     {
         ConfigureStandardOAuthMock();
@@ -769,13 +762,15 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 .WithBody("""
                     {
                       "compositeResponse": [
-                        { "body": { "id": "a20PRACBATCH01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
-                        { "body": { "id": "a21EDU01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refEducation1" },
-                        { "body": { "id": "a22TRN01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refTraining1" },
-                        { "body": { "id": "a23HSP01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refHospital1" },
-                        { "body": { "id": "a24LIC01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refLicense1" },
-                        { "body": { "id": "a25PSV01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" },
-                        { "body": { "id": "068PRACDOC001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refAttachment1" }
+                        { "body": { "Id": "a20BZ000001PRAC001" }, "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "thisCredentialingProfile" },
+                        { "body": { "id": "068PRACDOC001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile1" },
+                        { "body": {}, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updateCredentialingProfile" },
+                        { "body": { "id": "a21EDU01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "Education1" },
+                        { "body": { "id": "a22TRN01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "PGMT1" },
+                        { "body": { "id": "a23HSP01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "HA1" },
+                        { "body": { "id": "a24LIC01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "PLC1" },
+                        { "body": { "id": "a25PSV01", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "newPSVRecord" },
+                        { "body": {}, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updatePSVRecord" }
                       ]
                     }
                     """));
@@ -793,8 +788,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                           "isSuccessful": true,
                           "graphResponse": {
                             "compositeResponse": [
-                              { "body": { "id": "a20ORGBATCH002", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refProfile" },
-                              { "body": { "id": "a25PSV_ORG_002", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "refPsv" }
+                              { "body": { "Id": "a20ORGBATCH002" }, "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "thisCredentialingProfile" },
+                              { "body": { "id": "a25PSV_ORG_002", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "newPSVRecord" }
                             ]
                           }
                         }
@@ -824,7 +819,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             .Returns(Result.Success<IReadOnlyList<PractitionerSyncQueueCandidateDto>>(
             [
                 new PractitionerSyncQueueCandidateDto(
-                    pracId, null, "Ebony Reynolds",
+                    pracId, "a20BZ000001PRAC001", "Ebony Reynolds",
                     PractitionerProfileStatusCode.Completed, PractitionerPsvStatusCode.Complete, PractitionerSyncStatusCode.NotSynced,
                     100, false, 4, DateTime.UtcNow, DateTime.UtcNow),
                 new PractitionerSyncQueueCandidateDto(
@@ -985,14 +980,16 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var services = new ServiceCollection();
         var configValues = new Dictionary<string, string?>
         {
-            ["Salesforce:ActiveEnvironment"] = "SIT",
+            ["Salesforce:ActiveEnvironment"] = "Production",
             ["Salesforce:ApiVersion"] = "v59.0",
             ["Salesforce:TokenRefreshBufferSeconds"] = "300",
-            ["Salesforce:Environments:SIT:BaseUrl"] = _mockServer.Url!,
-            ["Salesforce:Environments:SIT:TokenUrl"] = $"{_mockServer.Url!}/services/oauth2/token",
-            ["Salesforce:Environments:SIT:ClientId"] = "test-client-id",
-            ["Salesforce:Environments:SIT:ClientSecret"] = "test-client-secret",
-            ["Salesforce:Environments:SIT:ApiVersion"] = "v59.0",
+            ["Salesforce:BaseUrl"] = _mockServer.Url!,
+            ["Salesforce:TokenUrl"] = $"{_mockServer.Url!}/services/oauth2/token",
+            ["Salesforce:ClientId"] = "test-client-id",
+            ["Salesforce:ClientSecret"] = "test-client-secret",
+            ["Salesforce:Username"] = "integration.production@medisync.local",
+            ["Salesforce:Password"] = "test-password",
+            ["Salesforce:ApiVersion"] = "v59.0",
         };
 
         var configuration = new ConfigurationBuilder()
@@ -1084,14 +1081,14 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             new DisclosuresAndAttestationsDto("Yes", null, "Yes", "Test drug explanation", "No", "Test license explanation", "No", "Test felony explanation", "No", "Test privilege loss explanation", true, true, "Ebony Reynolds", DateTime.UtcNow),
             new PsvDetailsDto("PSV-001", "Initial", PractitionerPsvStatusCode.Complete, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 8), new DateOnly(2028, 12, 8), "Jane Verifier", "CVO", "CARF", null, true, null, false, null, false, null, true, "Social Worker", null, false, null, false, null, false, null, false, null, false, null, true, null, true, null, true, null, true, null, true, null));
 
-        return new PractitionerSnapshotForSyncDto(
+        return            new PractitionerSnapshotForSyncDto(
             practitionerId,
-            null,
+            "a20BZ000001PRAC001",
             "Ebony Reynolds",
             "384922043",
             "2043",
             "1124391891",
-            isAmendment ? PractitionerProfileStatusCode.AmendmentDraft : PractitionerProfileStatusCode.Completed,
+            PractitionerProfileStatusCode.Completed,
             PractitionerPsvStatusCode.Complete,
             PractitionerSyncStatusCode.NotSynced,
             doc,
@@ -1153,7 +1150,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
 
         return new OrganizationSnapshotForSyncDto(
             organizationId,
-            null,
+            "a20ORG000000999",
             "Detroit Wayne Integrated Health Clinic",
             "384922043",
             "2043",

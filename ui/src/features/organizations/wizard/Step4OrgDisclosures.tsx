@@ -7,6 +7,8 @@ import {
   FormInput,
   StatusBadge,
 } from '../../../components/ui';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BADGE_VARIANT,
   CONDITIONAL_PANEL_TONE,
@@ -145,6 +147,20 @@ export function Step4OrgDisclosures() {
   } = useFormContext<OrganizationWizardFormValues>();
 
   const watchedValues = useWatch({ control });
+  const masterData = useMasterData();
+  const yesNoNaChoices: Array<{ value: 'yes' | 'no' | 'na'; label: string }> = [];
+  const yesNoChoices: Array<{ value: 'yes' | 'no'; label: string }> = [];
+  for (const option of masterData.options(PICKLIST_CATEGORIES.yesNoNa)) {
+    if (option.value === 'Yes') {
+      yesNoNaChoices.push({ value: THREE_OPTION_CHOICE.YES, label: option.label });
+      yesNoChoices.push({ value: YES_NO_CHOICE.YES, label: option.label });
+    } else if (option.value === 'No') {
+      yesNoNaChoices.push({ value: THREE_OPTION_CHOICE.NO, label: option.label });
+      yesNoChoices.push({ value: YES_NO_CHOICE.NO, label: option.label });
+    } else if (option.value === 'N/A') {
+      yesNoNaChoices.push({ value: THREE_OPTION_CHOICE.NA, label: option.label });
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -218,11 +234,7 @@ export function Step4OrgDisclosures() {
                   </div>
 
                   <div className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-1">
-                    {[
-                      { value: THREE_OPTION_CHOICE.YES, label: 'Yes' },
-                      { value: THREE_OPTION_CHOICE.NO, label: 'No' },
-                      { value: THREE_OPTION_CHOICE.NA, label: 'N/A' },
-                    ].map((choiceItem) => {
+                    {yesNoNaChoices.map((choiceItem) => {
                       const isSelected = currentAnswer === choiceItem.value;
                       return (
                         <button
@@ -295,10 +307,7 @@ export function Step4OrgDisclosures() {
                   </p>
 
                   <div className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-1">
-                    {[
-                      { value: YES_NO_CHOICE.YES, label: 'Yes' },
-                      { value: YES_NO_CHOICE.NO, label: 'No' },
-                    ].map((choiceItem) => {
+                    {yesNoChoices.map((choiceItem) => {
                       const isSelected = currentAnswer === choiceItem.value;
                       return (
                         <button

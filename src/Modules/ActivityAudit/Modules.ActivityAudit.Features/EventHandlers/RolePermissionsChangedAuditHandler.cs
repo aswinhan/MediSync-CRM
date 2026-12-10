@@ -1,8 +1,3 @@
-using MediatR;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.IdentityAccess.PublicApi.Events;
-
 namespace Modules.ActivityAudit.Features.EventHandlers;
 
 /// <summary>

@@ -9,7 +9,8 @@ import {
   FormInput,
   FormSelect,
 } from '../../../components/ui';
-import { US_STATE_OPTIONS } from '../../../constants/practitionerCatalogs';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BUTTON_SIZE,
   BUTTON_VARIANT,
@@ -30,6 +31,8 @@ export function Step1IdentityAddresses({
     setValue,
     formState: { errors },
   } = useFormContext<PractitionerWizardFormValues>();
+  const masterData = useMasterData();
+  const stateOptions = masterData.options(PICKLIST_CATEGORIES.usState);
 
   const isMedicareProvider = useWatch({
     control,
@@ -271,7 +274,7 @@ export function Step1IdentityAddresses({
           <FormSelect
             label="State"
             required
-            options={US_STATE_OPTIONS}
+            options={stateOptions}
             placeholder="Select state..."
             errorMessage={errors.officeAddress?.state?.message}
             {...register('officeAddress.state')}
@@ -364,7 +367,7 @@ export function Step1IdentityAddresses({
             label="State"
             required={!isSameAsOffice}
             disabled={isSameAsOffice}
-            options={US_STATE_OPTIONS}
+            options={stateOptions}
             placeholder="Select state..."
             errorMessage={errors.homeAddress?.state?.message}
             {...register('homeAddress.state')}

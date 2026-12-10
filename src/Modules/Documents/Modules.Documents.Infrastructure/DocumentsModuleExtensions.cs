@@ -1,18 +1,3 @@
-using Azure.Storage.Blobs;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-using Modules.Documents.Features;
-using Modules.Documents.Features.Abstractions;
-using Modules.Documents.Infrastructure.Abstractions;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.Documents.Infrastructure.Services;
-using Modules.Documents.Infrastructure.Storage;
-using Modules.Documents.PublicApi.Abstractions;
-
 namespace Modules.Documents.Infrastructure;
 
 public static class DocumentsModuleExtensions

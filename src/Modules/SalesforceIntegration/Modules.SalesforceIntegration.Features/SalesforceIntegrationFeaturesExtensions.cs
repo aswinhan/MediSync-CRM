@@ -1,6 +1,3 @@
-using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Modules.SalesforceIntegration.Features;
 
 public static class SalesforceIntegrationFeaturesExtensions

@@ -53,6 +53,9 @@ export function Step6OrgReviewSync({
   const validationIssues = publishValidation.success
     ? []
     : publishValidation.error.issues;
+  const canOpenPreflight = canPushSalesforce &&
+    currentValues.profileStatus === PROFILE_STATUS.COMPLETED &&
+    publishValidation.success;
 
   const isSignedWithin180Days = Boolean(
     currentValues.appealNoticeAcknowledged &&
@@ -347,7 +350,8 @@ export function Step6OrgReviewSync({
             <Button
               type="button"
               variant={BUTTON_VARIANT.SECONDARY}
-              disabled={isActionSubmitting}
+              disabled={!publishValidation.success || isActionSubmitting}
+              title={!publishValidation.success ? 'Resolve all required CVO and PSV validation issues before marking Completed' : undefined}
               onClick={onMarkCompleted}
             >
               {isActionSubmitting ? 'Validating...' : 'Mark Completed'}
@@ -356,7 +360,14 @@ export function Step6OrgReviewSync({
           <Button
             type="button"
             variant={BUTTON_VARIANT.PRIMARY}
-            disabled={!canPushSalesforce || isActionSubmitting}
+            disabled={!canOpenPreflight || isActionSubmitting}
+            title={
+              !canPushSalesforce
+                ? 'Requires salesforce:push permission'
+                : !canOpenPreflight
+                  ? 'Complete all required CVO & PSV details and mark profile Completed before pushing to Salesforce'
+                  : 'Review and dispatch to Salesforce Production'
+            }
             leftIcon={<CloudUpload className="size-4" aria-hidden="true" />}
             onClick={onOpenSyncDrawer}
           >

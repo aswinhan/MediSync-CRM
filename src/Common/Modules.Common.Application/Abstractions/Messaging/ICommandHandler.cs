@@ -1,6 +1,3 @@
-using MediatR;
-using Modules.Common.Domain.Primitives;
-
 namespace Modules.Common.Application.Abstractions.Messaging;
 
 public interface ICommandHandler<in TCommand> : IRequestHandler<TCommand, Result>

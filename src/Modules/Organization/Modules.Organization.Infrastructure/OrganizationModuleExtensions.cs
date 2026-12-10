@@ -1,16 +1,3 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-using Modules.Organization.Features;
-using Modules.Organization.Features.Abstractions;
-using Modules.Organization.Infrastructure.Abstractions;
-using Modules.Organization.Infrastructure.Persistence;
-using Modules.Organization.Infrastructure.Security;
-using Modules.Organization.Infrastructure.Services;
-using Modules.Organization.PublicApi.Abstractions;
-
 namespace Modules.Organization.Infrastructure;
 
 public static class OrganizationModuleExtensions

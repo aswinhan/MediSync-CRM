@@ -1,14 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Submissions.Domain.Entities;
-using Modules.Submissions.Domain.Enums;
-using Modules.Submissions.Domain.ValueObjects;
-using Modules.Submissions.Features.Abstractions;
-using Modules.Submissions.Infrastructure.Persistence;
-using Modules.Submissions.PublicApi.Abstractions;
-using Modules.Submissions.PublicApi.Contracts;
-
 namespace Modules.Submissions.Infrastructure.Services;
 
 public sealed class SubmissionsService(

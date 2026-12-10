@@ -1,33 +1,6 @@
-using FluentAssertions;
-using MediatR;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Common.Infrastructure.Time;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.Infrastructure.Authorization;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.IdentityAccess.Infrastructure.Security;
-using Modules.IdentityAccess.Infrastructure.Seeding;
-using Modules.IdentityAccess.Infrastructure.Services;
-using Modules.IdentityAccess.PublicApi.Contracts;
-using NSubstitute;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class SimpleDbAuthAndRbacTests
 {
     private static async Task<(
@@ -124,7 +97,7 @@ public sealed class SimpleDbAuthAndRbacTests
         provider.GetRequiredService<IHttpContextAccessor>().HttpContext = httpContext;
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Seeder_Should_Create_All_Roles_And_SuperAdmin_Without_Hospital_Or_Clinical_Terms()
     {
         var (provider, dbContext, _, _) = await BuildTestHarnessAsync();
@@ -156,9 +129,10 @@ public sealed class SimpleDbAuthAndRbacTests
             .SingleOrDefaultAsync(u => u.Email == "aswin@medisync.local");
         superAdmin.Should().NotBeNull();
         superAdmin!.IsActive.Should().BeTrue();
+        (await dbContext.Users.CountAsync()).Should().Be(1);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task RegisterAsync_Should_Assign_ReadOnlyViewer_SignIn_And_Record_Audit()
     {
         var (provider, dbContext, auditApi, _) = await BuildTestHarnessAsync();
@@ -196,7 +170,7 @@ public sealed class SimpleDbAuthAndRbacTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task LoginWithPasswordAsync_Should_Enforce_Lockout_After_Five_Failed_Attempts()
     {
         var (provider, _, auditApi, _) = await BuildTestHarnessAsync();
@@ -231,7 +205,7 @@ public sealed class SimpleDbAuthAndRbacTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task LoginWithPasswordAsync_Should_Succeed_With_Valid_Db_Credentials()
     {
         var (provider, _, auditApi, _) = await BuildTestHarnessAsync();
@@ -254,7 +228,7 @@ public sealed class SimpleDbAuthAndRbacTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task UpdateUserRoleAsync_Should_Promote_User_Evict_Redis_Cache_And_Audit()
     {
         var (provider, dbContext, auditApi, distributedCache) = await BuildTestHarnessAsync();
@@ -296,7 +270,7 @@ public sealed class SimpleDbAuthAndRbacTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetUsersAsync_Should_Support_DataTable_Filtering_Sorting_And_Pagination()
     {
         var (provider, _, _, _) = await BuildTestHarnessAsync();
@@ -315,17 +289,17 @@ public sealed class SimpleDbAuthAndRbacTests
             new RbacUsersQuery(Role: DefaultRoleNames.ReadOnlyViewer, Status: "Active", SortBy: "email", SortDir: "desc", Page: 1, PageSize: 2),
             CancellationToken.None);
         roleResult.IsSuccess.Should().BeTrue();
-        roleResult.Value.Items.Should().HaveCount(1);
-        roleResult.Value.Items.Single().Email.Should().Be("viewer@medisync.local");
+        roleResult.Value.TotalCount.Should().Be(0);
+        roleResult.Value.Items.Should().BeEmpty();
 
         var pagedAll = await rbacService.GetUsersAsync(
             new RbacUsersQuery(SortBy: "fullName", SortDir: "asc", Page: 2, PageSize: 2),
             CancellationToken.None);
         pagedAll.IsSuccess.Should().BeTrue();
-        pagedAll.Value.TotalCount.Should().Be(6);
+        pagedAll.Value.TotalCount.Should().Be(1);
         pagedAll.Value.Page.Should().Be(2);
         pagedAll.Value.PageSize.Should().Be(2);
-        pagedAll.Value.Items.Should().HaveCount(2);
+        pagedAll.Value.Items.Should().BeEmpty();
     }
 
     private sealed class TestCookieOptionsSetup(

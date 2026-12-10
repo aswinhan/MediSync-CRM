@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.Documents.Features;
 
 public static class DocumentsFeaturesAssembly

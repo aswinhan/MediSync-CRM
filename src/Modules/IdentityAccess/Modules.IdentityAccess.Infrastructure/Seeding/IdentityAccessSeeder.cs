@@ -1,10 +1,3 @@
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-
 namespace Modules.IdentityAccess.Infrastructure.Seeding;
 
 public sealed class IdentityAccessSeeder(
@@ -70,7 +63,8 @@ public sealed class IdentityAccessSeeder(
                 var roleResult = await roleManager.CreateAsync(role);
                 if (!roleResult.Succeeded)
                 {
-                    continue;
+                    throw new InvalidOperationException(
+                        $"Could not seed role '{roleSpec.Name}': {string.Join(", ", roleResult.Errors.Select(error => error.Description))}");
                 }
             }
 
@@ -103,25 +97,12 @@ public sealed class IdentityAccessSeeder(
 
     private async Task SeedDevelopmentUsersAsync()
     {
-        SeedUserSpecification[] developmentUsers =
-        [
-            new("aswin@medisync.local", "Aswin Admin", DefaultRoleNames.SuperAdmin),
-            new("admin@medisync.local", "Hannah Kowalski", DefaultRoleNames.CredentialingAdmin),
-            new("specialist@medisync.local", "Marcus Vance", DefaultRoleNames.CvoSpecialist),
-            new("verifier@medisync.local", "Priya Patel", DefaultRoleNames.PsvVerifier),
-            new("auditor@medisync.local", "Elena Rostova", DefaultRoleNames.ComplianceAuditor),
-            new("viewer@medisync.local", "Samantha Reed", DefaultRoleNames.ReadOnlyViewer),
-        ];
-
-        foreach (var userSpec in developmentUsers)
+        const string email = "aswin@medisync.local";
+        var userSpec = new SeedUserSpecification(email, "Aswin Admin", DefaultRoleNames.SuperAdmin);
+        var user = await userManager.FindByEmailAsync(userSpec.Email);
+        if (user is null)
         {
-            var existingUser = await userManager.FindByEmailAsync(userSpec.Email);
-            if (existingUser is not null)
-            {
-                continue;
-            }
-
-            var newUser = new ApplicationUser
+            user = new ApplicationUser
             {
                 Id = Guid.NewGuid(),
                 UserName = userSpec.Email,
@@ -131,10 +112,21 @@ public sealed class IdentityAccessSeeder(
                 IsActive = true,
             };
 
-            var createResult = await userManager.CreateAsync(newUser, "MediSync!Dev2026");
-            if (createResult.Succeeded)
+            var createResult = await userManager.CreateAsync(user, "MediSync!Dev2026");
+            if (!createResult.Succeeded)
             {
-                await userManager.AddToRoleAsync(newUser, userSpec.RoleName);
+                throw new InvalidOperationException(
+                    $"Could not seed the SuperAdmin account: {string.Join(", ", createResult.Errors.Select(error => error.Description))}");
+            }
+        }
+
+        if (!await userManager.IsInRoleAsync(user, userSpec.RoleName))
+        {
+            var roleResult = await userManager.AddToRoleAsync(user, userSpec.RoleName);
+            if (!roleResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Could not assign the SuperAdmin role: {string.Join(", ", roleResult.Errors.Select(error => error.Description))}");
             }
         }
     }

@@ -11,28 +11,14 @@ import {
   FormInput,
   FormSelect,
   StatusBadge,
-  type SelectOption,
 } from '../../../components/ui';
-import {
-  LARA_LICENSE_TYPE_OPTIONS,
-  VERIFIER_ACCREDITING_ORG_OPTIONS,
-} from '../../../constants/practitionerCatalogs';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BADGE_VARIANT,
   CONDITIONAL_PANEL_TONE,
 } from '../../../types/constants';
-import { PSV_STATUS_DROPDOWN } from '../../practitioners/wizard/practitionerSchema';
 import type { OrganizationWizardFormValues } from './organizationSchema';
-
-const ORG_PSV_STATUS_OPTIONS: readonly SelectOption[] = [
-  { value: PSV_STATUS_DROPDOWN.IN_PROGRESS, label: 'In-Progress' },
-  { value: PSV_STATUS_DROPDOWN.COMPLETE, label: 'Complete' },
-  {
-    value: PSV_STATUS_DROPDOWN.EXPIRED_LICENSURE,
-    label: 'Expired Licensure/Certification',
-  },
-  { value: PSV_STATUS_DROPDOWN.EXPIRED, label: 'Expired' },
-];
 
 type OrgSanctionsFieldPath =
   | 'mdhhsSanctionedCheck'
@@ -79,6 +65,10 @@ export function Step5OrgPsv({
     setValue,
     formState: { errors },
   } = useFormContext<OrganizationWizardFormValues>();
+  const masterData = useMasterData();
+  const psvStatusOptions = masterData.options(PICKLIST_CATEGORIES.psvStatus);
+  const verifierOrgOptions = masterData.options(PICKLIST_CATEGORIES.verifierAccreditingOrg);
+  const laraLicenseTypeOptions = masterData.options(PICKLIST_CATEGORIES.laraLicenseType);
 
   const psvId = useWatch({ control, name: 'psvId' });
   const psvType = useWatch({ control, name: 'psvType' });
@@ -274,7 +264,7 @@ export function Step5OrgPsv({
           <FormSelect
             label="PSV Status"
             required
-            options={ORG_PSV_STATUS_OPTIONS}
+            options={psvStatusOptions}
             errorMessage={errors.psvStatusField?.message}
             {...register('psvStatusField')}
           />
@@ -282,7 +272,7 @@ export function Step5OrgPsv({
           <FormSelect
             label="Verifier's Accrediting Organization"
             required
-            options={VERIFIER_ACCREDITING_ORG_OPTIONS}
+            options={verifierOrgOptions}
             placeholder="Select verifier accrediting body..."
             errorMessage={errors.verifierAccreditingOrg?.message}
             {...register('verifierAccreditingOrg')}
@@ -445,7 +435,7 @@ export function Step5OrgPsv({
         >
           <FormSelect
             label="LARA License Type Verified"
-            options={LARA_LICENSE_TYPE_OPTIONS}
+            options={laraLicenseTypeOptions}
             placeholder="Select LARA license classification..."
             {...register('psvLaraLicenseType')}
           />

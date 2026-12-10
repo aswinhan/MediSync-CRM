@@ -1,16 +1,20 @@
 
 UserName: aswin@medisync.local
-Password: MediSync!Dev2026
+Password: REPLACE_WITH_LOCAL_VALUE
 Role: SuperAdmin
 
 Server name: 127.0.0.1,14333
 Authentication: SQL Server Authentication
 Login: sa
-Password: MediSync!Sql2025
+Password: REPLACE_WITH_LOCAL_VALUE
 
-dotnet user-secrets set "Parameters:sql-password" "MediSync!Sql2025" --project src/MediSync.AppHost
+dotnet user-secrets set "Parameters:sql-password" "REPLACE_WITH_LOCAL_VALUE" --project src/MediSync.AppHost
 
-SIT Sandbox there should not be other environments production should be the only environment and needs to do some rework on the salesforce settings
-in practitioner without completeing the details we should not enable the open salesforce pre-flight & push
-practitioner preflight and push and organization preflight and push is seems so different we need to finalise the same look and feel i think our practitioner pefligt is correct that payload preview and all good 
-also we need to implement the backend validations also if we missed on submitting the practitioner and organization these things neeeds to be considered before sending to the salesforce
+dotnet user-secrets set "Salesforce:BaseUrl" "https://mcal.my.salesforce.com" --project src/MediSync.Host
+dotnet user-secrets set "Salesforce:TokenUrl" "https://mcal.my.salesforce.com/services/oauth2/token" --project src/MediSync.Host
+dotnet user-secrets set "Salesforce:ClientId" "REPLACE_WITH_LOCAL_VALUE" --project src/MediSync.Host
+dotnet user-secrets set "Salesforce:ClientSecret" "REPLACE_WITH_LOCAL_VALUE" --project src/MediSync.Host
+dotnet user-secrets set "Salesforce:Username" "medvintegration@michigan.gov.prod" --project src/MediSync.Host
+dotnet user-secrets set "Salesforce:Password" "REPLACE_WITH_LOCAL_VALUE" --project src/MediSync.Host
+
+

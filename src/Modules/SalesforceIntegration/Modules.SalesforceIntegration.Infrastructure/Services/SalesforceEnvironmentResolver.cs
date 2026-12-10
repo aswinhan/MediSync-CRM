@@ -1,14 +1,3 @@
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Modules.SalesforceIntegration.Domain.Entities;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.Infrastructure.Security;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Services;
 
 public sealed record ResolvedSalesforceEnvironment(
@@ -21,13 +10,15 @@ public sealed record ResolvedSalesforceEnvironment(
     string ClientId,
     string ClientSecret,
     string IntegrationUsername,
+    string IntegrationPassword,
     bool IsActiveEnvironment)
 {
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(BaseUrl) &&
         !string.IsNullOrWhiteSpace(TokenUrl) &&
         !string.IsNullOrWhiteSpace(ClientId) &&
-        !string.IsNullOrWhiteSpace(ClientSecret);
+        !string.IsNullOrWhiteSpace(ClientSecret) &&
+        (string.IsNullOrWhiteSpace(IntegrationUsername) == string.IsNullOrWhiteSpace(IntegrationPassword));
 }
 
 public sealed class SalesforceEnvironmentResolver(
@@ -50,9 +41,13 @@ public sealed class SalesforceEnvironmentResolver(
             if (cached is not null &&
                 Enum.TryParse<SalesforceEnvironmentCode>(cached.EnvironmentKey, ignoreCase: true, out var parsedEnv))
             {
+                var configured = optionsMonitor.CurrentValue.ResolveEnvironment(parsedEnv);
                 var unencryptedSecret = !string.IsNullOrWhiteSpace(cached.ClientSecretEncrypted)
                     ? secretProtector.Unprotect(cached.ClientSecretEncrypted)
-                    : optionsMonitor.CurrentValue.ResolveEnvironment(parsedEnv).ClientSecret;
+                    : configured.ClientSecret;
+                var unencryptedPassword = !string.IsNullOrWhiteSpace(cached.IntegrationPasswordEncrypted)
+                    ? secretProtector.Unprotect(cached.IntegrationPasswordEncrypted)
+                    : configured.Password;
 
                 return new ResolvedSalesforceEnvironment(
                     parsedEnv,
@@ -64,6 +59,7 @@ public sealed class SalesforceEnvironmentResolver(
                     cached.ClientId,
                     unencryptedSecret,
                     cached.IntegrationUsername,
+                    unencryptedPassword,
                     true);
             }
         }
@@ -118,7 +114,8 @@ public sealed class SalesforceEnvironmentResolver(
                     : fallback.ApiVersion,
                 fallback.ClientId,
                 fallback.ClientSecret,
-                string.Empty,
+                fallback.Username,
+                fallback.Password,
                 false);
         }
 
@@ -163,7 +160,7 @@ public sealed class SalesforceEnvironmentResolver(
     {
         if (!Enum.TryParse<SalesforceEnvironmentCode>(entity.EnvironmentKey, ignoreCase: true, out var envCode))
         {
-            envCode = SalesforceEnvironmentCode.SIT;
+            envCode = SalesforceEnvironmentCode.Production;
         }
 
         var configOverride = options.ResolveEnvironment(envCode);
@@ -190,6 +187,9 @@ public sealed class SalesforceEnvironmentResolver(
         var clientSecret = !string.IsNullOrWhiteSpace(entity.ClientSecretEncrypted)
             ? secretProtector.Unprotect(entity.ClientSecretEncrypted)
             : configOverride.ClientSecret;
+        var integrationPassword = !string.IsNullOrWhiteSpace(entity.IntegrationPasswordEncrypted)
+            ? secretProtector.Unprotect(entity.IntegrationPasswordEncrypted)
+            : configOverride.Password;
 
         return new ResolvedSalesforceEnvironment(
             envCode,
@@ -200,7 +200,8 @@ public sealed class SalesforceEnvironmentResolver(
             string.IsNullOrWhiteSpace(apiVersion) ? SalesforceEnvironmentConfigEntity.DefaultApiVersion : apiVersion,
             clientId,
             clientSecret,
-            entity.IntegrationUsername,
+            string.IsNullOrWhiteSpace(entity.IntegrationUsername) ? configOverride.Username : entity.IntegrationUsername,
+            integrationPassword,
             entity.IsActiveEnvironment);
     }
 
@@ -218,7 +219,8 @@ public sealed class SalesforceEnvironmentResolver(
             resolved.ApiVersion,
             resolved.ClientId,
             entity.ClientSecretEncrypted,
-            resolved.IntegrationUsername);
+            resolved.IntegrationUsername,
+            entity.IntegrationPasswordEncrypted);
 
         return distributedCache.SetStringAsync(
             ActiveEnvConfigCacheKey,
@@ -238,5 +240,6 @@ public sealed class SalesforceEnvironmentResolver(
         string ApiVersion,
         string ClientId,
         string? ClientSecretEncrypted,
-        string IntegrationUsername);
+        string IntegrationUsername,
+        string? IntegrationPasswordEncrypted);
 }

@@ -1,7 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Modules.ActivityAudit.Domain.Entities;
-using Modules.ActivityAudit.Infrastructure.Abstractions;
-
 namespace Modules.ActivityAudit.Infrastructure.Persistence;
 
 public sealed class ActivityAuditDbContext(

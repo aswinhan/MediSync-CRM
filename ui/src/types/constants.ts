@@ -74,20 +74,14 @@ export const USER_ROLE = {
 export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE];
 
 export const SALESFORCE_ENVIRONMENT = {
-  SIT: 'sit',
-  UAT: 'uat',
-  TRAINING: 'training',
-  PROD: 'prod',
+  PRODUCTION: 'production',
 } as const;
 
 export type SalesforceEnvironment =
   (typeof SALESFORCE_ENVIRONMENT)[keyof typeof SALESFORCE_ENVIRONMENT];
 
 export const SALESFORCE_ENVIRONMENT_LABELS: Record<SalesforceEnvironment, string> = {
-  [SALESFORCE_ENVIRONMENT.SIT]: 'SIT Sandbox',
-  [SALESFORCE_ENVIRONMENT.UAT]: 'UAT Sandbox',
-  [SALESFORCE_ENVIRONMENT.TRAINING]: 'Training',
-  [SALESFORCE_ENVIRONMENT.PROD]: 'Production',
+  [SALESFORCE_ENVIRONMENT.PRODUCTION]: 'Production',
 };
 
 export const WIZARD_STEP_STATE = {
@@ -153,6 +147,7 @@ export const APP_NAV_KEY = {
   SYNC_QUEUE: 'sync-queue',
   ACTIVITY_AUDIT: 'activity-audit',
   USERS_RBAC: 'users-rbac',
+  MASTER_DATA: 'master-data',
   SALESFORCE_SETTINGS: 'salesforce-settings',
 } as const;
 
@@ -172,6 +167,7 @@ export const ROUTE_PATH = {
   SYNC_QUEUE: '/sync-queue',
   AUDIT: '/audit',
   ADMIN_RBAC: '/admin/rbac',
+  ADMIN_MASTER_DATA: '/admin/master-data',
   SALESFORCE_SETTINGS: '/settings/salesforce',
 } as const;
 

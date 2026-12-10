@@ -1,7 +1,3 @@
-using FluentValidation;
-using Modules.Practitioner.Domain.Constants;
-using Modules.Practitioner.PublicApi.Contracts;
-
 namespace Modules.Practitioner.Features.Validation;
 
 public sealed class PatchPractitionerDraftValidator : AbstractValidator<PatchPractitionerDraftRequest>
@@ -46,6 +42,10 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
 {
     public CompletePractitionerValidator()
     {
+        RuleFor(document => document.SubmissionDetails.SubmissionDate)
+            .NotNull()
+            .WithMessage("Submission Date is required.");
+
         RuleFor(document => document.PractitionerIdentity.FirstName)
             .NotEmpty()
             .MaximumLength(100);
@@ -195,8 +195,7 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                     {
                         license.RuleFor(item => item.LaraLicenseType)
                             .NotEmpty()
-                            .Must(type => type is not null && PractitionerCatalogs.LaraLicenseTypes.Contains(type))
-                            .WithMessage("A valid LARA License Type is required.");
+                            .WithMessage("A LARA License Type is required.");
 
                         license.When(
                             item => string.Equals(item.LaraLicenseType, "Other", StringComparison.Ordinal),
@@ -214,8 +213,7 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                     {
                         license.RuleFor(item => item.BoardCertification)
                             .NotEmpty()
-                            .Must(board => board is not null && PractitionerCatalogs.BoardCertifications.Contains(board))
-                            .WithMessage("A valid Board Certification is required.");
+                            .WithMessage("A Board Certification is required.");
 
                         license.When(
                             item => string.Equals(item.BoardCertification, "Other", StringComparison.Ordinal),
@@ -233,8 +231,13 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                     {
                         license.RuleFor(item => item.NursingCertification)
                             .NotEmpty()
-                            .Must(code => code is not null && PractitionerCatalogs.NursingCertifications.Contains(code))
-                            .WithMessage("A valid Nursing Certification from the MDHHS catalog is required.");
+                            .WithMessage("A Nursing Certification from the MDHHS catalog is required.");
+                        license.RuleFor(item => item.Status)
+                            .NotEmpty()
+                            .WithMessage("Nursing Certification status is required.");
+                        license.RuleFor(item => item.DocumentRef)
+                            .Must(HasAttachedPdf)
+                            .WithMessage("Nursing Certification PDF must be attached.");
                     });
             });
 
@@ -242,6 +245,19 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         RuleFor(document => document.ProfessionalBackground.Specialties)
             .NotEmpty()
             .WithMessage("Select at least one Specialty.");
+        RuleFor(document => document.ProfessionalBackground.LanguagesSpoken)
+            .NotEmpty()
+            .WithMessage("Select at least one spoken language.");
+        RuleFor(document => document.ProfessionalBackground.CulturalCompetencyTrained)
+            .NotEmpty()
+            .WithMessage("Cultural competency response is required.");
+        RuleFor(document => document.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage)
+            .NotEmpty()
+            .WithMessage("Current Malpractice Insurance Coverage response is required.");
+
+        RuleFor(document => document.ProfessionalBackground.CertificateOfLiability)
+            .Equal(true)
+            .WithMessage("Certificate of Liability coverage is required.");
 
         When(
             document => document.ProfessionalBackground.Specialties.Contains("Other", StringComparer.Ordinal),
@@ -322,6 +338,25 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
             });
 
         // Step 4: Exact Disclosure Polarities
+        RuleFor(document => document.DisclosuresAndAttestations.CanPerformEssentialDuties)
+            .NotEmpty()
+            .WithMessage("Can Perform Essential Duties response is required.");
+        RuleFor(document => document.DisclosuresAndAttestations.LackOfPresentIllegalDrugUse)
+            .NotEmpty()
+            .WithMessage("Present Illegal Drug Use response is required.");
+        RuleFor(document => document.DisclosuresAndAttestations.HistoryOfLossOfLicense)
+            .NotEmpty()
+            .WithMessage("History of Loss of License response is required.");
+        RuleFor(document => document.DisclosuresAndAttestations.HistoryOfFelonyConvictions)
+            .NotEmpty()
+            .WithMessage("History of Felony Convictions response is required.");
+        RuleFor(document => document.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges)
+            .NotEmpty()
+            .WithMessage("History of Loss or Limitations of Privileges response is required.");
+        RuleFor(document => document.DisclosuresAndAttestations.AppealNoticeAcknowledged)
+            .Equal(true)
+            .WithMessage("Appeal notice acknowledgement is required.");
+
         When(
             document => string.Equals(
                 document.DisclosuresAndAttestations.CanPerformEssentialDuties,
@@ -391,6 +426,16 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
             .WithMessage("Applicant typed Attestation e-Signature is required.");
 
         // Step 5: PSV Rules
+        RuleFor(document => document.PsvDetails.PsvRecordStatus)
+            .Equal(PractitionerPsvStatusCode.Complete)
+            .WithMessage("Practitioner PSV status must be Complete.");
+        RuleFor(document => document.PsvDetails.PrimarySourceVerifier)
+            .NotEmpty()
+            .WithMessage("Primary Source Verifier is required.");
+        RuleFor(document => document.PsvDetails.VerifierAccreditingOrganization)
+            .NotEmpty()
+            .WithMessage("Verifier Accrediting Organization is required.");
+
         When(
             document => string.Equals(
                 document.PsvDetails.VerifierAccreditingOrganization,

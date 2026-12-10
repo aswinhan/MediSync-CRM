@@ -1,10 +1,3 @@
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Modules.Practitioner.Domain.Entities;
-using Modules.Practitioner.Domain.ValueObjects;
-using Modules.Practitioner.Infrastructure.Abstractions;
-
 namespace Modules.Practitioner.Infrastructure.Persistence;
 
 public sealed class PractitionerDbContext(

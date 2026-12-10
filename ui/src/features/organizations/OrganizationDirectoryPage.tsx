@@ -605,7 +605,8 @@ export function OrganizationDirectoryPage() {
               return (
                 <button
                   type="button"
-                  disabled={!canPushSalesforce}
+                  disabled={!canPushSalesforce || record.profileStatus !== PROFILE_STATUS.COMPLETED || record.psvStatus !== PSV_STATUS.COMPLETE}
+                  title="Complete all required CVO & PSV details and mark profile Completed before pushing to Salesforce"
                   onClick={() => void handlePushToSalesforce(record)}
                   className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-subtle text-on-error-subtle font-label text-label-md hover:opacity-90 disabled:opacity-60"
                 >

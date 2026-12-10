@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.DataProtection;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Security;
 
 public sealed class SalesforceSecretProtector(IDataProtectionProvider dataProtectionProvider)

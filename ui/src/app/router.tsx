@@ -1,33 +1,31 @@
+import { lazy, Suspense } from 'react';
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
 } from 'react-router-dom';
-import { RbacPage } from '../features/admin';
-import { AuditLogPage } from '../features/audit';
-import {
-  LoginPage,
-  PERMISSION_KEY,
-  ProtectedRoute,
-} from '../features/auth';
-import { DashboardPage } from '../features/dashboard';
-import { DocumentVaultPage } from '../features/documents';
-import { OrganizationDirectoryPage } from '../features/organizations';
-import { OrganizationWizardPage } from '../features/organizations/wizard';
-import { PractitionerDirectoryPage } from '../features/practitioners';
-import { PractitionerWizardPage } from '../features/practitioners/wizard';
-import {
-  SalesforceSettingsPage,
-  SalesforceSyncQueuePage,
-} from '../features/salesforce';
+import { PERMISSION_KEY, ProtectedRoute, LoginPage } from '../features/auth';
 import { AppShellLayout } from '../layouts';
 import { ROUTE_PATH } from '../types/constants';
+
+const MasterDataPage = lazy(() => import('../features/admin/MasterDataPage').then((module) => ({ default: module.MasterDataPage })));
+const RbacPage = lazy(() => import('../features/admin/RbacPage').then((module) => ({ default: module.RbacPage })));
+const AuditLogPage = lazy(() => import('../features/audit/AuditLogPage').then((module) => ({ default: module.AuditLogPage })));
+const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const DocumentVaultPage = lazy(() => import('../features/documents/DocumentVaultPage').then((module) => ({ default: module.DocumentVaultPage })));
+const OrganizationDirectoryPage = lazy(() => import('../features/organizations/OrganizationDirectoryPage').then((module) => ({ default: module.OrganizationDirectoryPage })));
+const OrganizationWizardPage = lazy(() => import('../features/organizations/wizard/OrganizationWizardPage').then((module) => ({ default: module.OrganizationWizardPage })));
+const PractitionerDirectoryPage = lazy(() => import('../features/practitioners/PractitionerDirectoryPage').then((module) => ({ default: module.PractitionerDirectoryPage })));
+const PractitionerWizardPage = lazy(() => import('../features/practitioners/wizard/PractitionerWizardPage').then((module) => ({ default: module.PractitionerWizardPage })));
+const SalesforceSettingsPage = lazy(() => import('../features/salesforce/SalesforceSettingsPage').then((module) => ({ default: module.SalesforceSettingsPage })));
+const SalesforceSyncQueuePage = lazy(() => import('../features/salesforce/SalesforceSyncQueuePage').then((module) => ({ default: module.SalesforceSyncQueuePage })));
 
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
+      <Suspense fallback={<div role="status" className="p-6">Loading page…</div>}>
+        <Routes>
         <Route path={ROUTE_PATH.LOGIN} element={<LoginPage />} />
 
         <Route
@@ -101,6 +99,18 @@ export function AppRouter() {
                 wrapInAppShell={false}
               >
                 <AuditLogPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={ROUTE_PATH.ADMIN_MASTER_DATA}
+            element={
+              <ProtectedRoute
+                requiredPermission={PERMISSION_KEY.RBAC_MANAGE}
+                wrapInAppShell={false}
+              >
+                <MasterDataPage />
               </ProtectedRoute>
             }
           />
@@ -188,7 +198,8 @@ export function AppRouter() {
           path="*"
           element={<Navigate to={ROUTE_PATH.DASHBOARD} replace />}
         />
-      </Routes>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

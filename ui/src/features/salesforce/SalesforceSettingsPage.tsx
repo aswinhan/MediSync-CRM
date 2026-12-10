@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import {
   Button,
-  CustomSelect,
   StatusBadge,
 } from '../../components/ui';
 import { type SalesforceSettingsRecord } from '../../data/profileModels';
@@ -19,13 +18,6 @@ import {
   BADGE_VARIANT,
   BUTTON_VARIANT,
 } from '../../types/constants';
-
-const ENV_OPTIONS = [
-  { value: 'sit', label: 'SIT Sandbox' },
-  { value: 'uat', label: 'UAT Sandbox' },
-  { value: 'training', label: 'Training' },
-  { value: 'prod', label: 'Production' },
-] as const;
 
 function mapEnvironmentSettings(
   item: SalesforceEnvironmentConfigDto,
@@ -38,6 +30,7 @@ function mapEnvironmentSettings(
     apiVersion: item.apiVersion,
     clientId: item.clientId,
     clientSecretMasked: item.clientSecret ? '••••••••••••••••' : '',
+    integrationPasswordMasked: item.integrationPassword ? '••••••••••••••••' : '',
     lastVerifiedLabel: item.lastConnectionTestUtc ? new Date(item.lastConnectionTestUtc).toLocaleString() : 'Never',
     isConnected: item.lastConnectionTestSucceeded === true,
     serviceListingsCount: item.activeServiceListingCount,
@@ -47,19 +40,22 @@ function mapEnvironmentSettings(
 
 export function SalesforceSettingsPage() {
   const [formState, setFormState] = useState<SalesforceSettingsRecord>({
-    activeEnvironment: 'sit',
+    activeEnvironment: 'production',
     baseUrl: '',
     tokenUrl: '',
     apiVersion: '',
     clientId: '',
     clientSecretMasked: '',
+    integrationPasswordMasked: '',
     lastVerifiedLabel: 'Never',
     isConnected: false,
     serviceListingsCount: 0,
     lastServiceCatalogSyncLabel: 'Never',
   });
   const [showSecret, setShowSecret] = useState<boolean>(false);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   const [secretInput, setSecretInput] = useState<string>('');
+  const [passwordInput, setPasswordInput] = useState<string>('');
   const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
   const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
   const [isSyncingCatalog, setIsSyncingCatalog] = useState<boolean>(false);
@@ -96,19 +92,6 @@ export function SalesforceSettingsPage() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  function handleEnvironmentChange(
-    nextEnv: SalesforceSettingsRecord['activeEnvironment'],
-  ) {
-    const selected = settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === nextEnv);
-    if (!selected) {
-      setSettingsError(`No Salesforce configuration was returned for ${nextEnv.toUpperCase()}.`);
-      return;
-    }
-    setSettingsError('');
-    setFormState(mapEnvironmentSettings(selected));
-    setSecretInput('');
-  }
-
   async function handleTestConnection() {
     setIsTestingConnection(true);
     setSettingsError('');
@@ -140,11 +123,13 @@ export function SalesforceSettingsPage() {
         integrationUsername: settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment)?.integrationUsername ?? '',
         isActiveEnvironment: true,
         newClientSecret: secretInput.trim() || null,
+        newIntegrationPassword: passwordInput || null,
       })).data;
       setSettingsResponse(response);
       const selected = response.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment);
       if (selected) setFormState(mapEnvironmentSettings(selected));
       setSecretInput('');
+      setPasswordInput('');
       setToastMessage('Saved Salesforce Integration configuration.');
     } catch (error) {
       setSettingsError(extractApiErrorMessage(error, 'Could not save Salesforce settings.'));
@@ -181,9 +166,7 @@ export function SalesforceSettingsPage() {
           Salesforce Integration Settings
         </h1>
         <p className="font-body text-body-md text-on-surface-muted">
-          Configure MDHHS Salesforce endpoint credentials, OAuth 2.0{' '}
-          <code className="mono-id">client_credentials</code> parameters, and
-          master reference catalogs.
+          Configure the Production Salesforce connection and synchronize its master service catalog.
         </p>
       </div>
 
@@ -192,10 +175,10 @@ export function SalesforceSettingsPage() {
         <div className="flex flex-wrap items-start justify-between gap-md border-b border-border-subtle pb-md">
           <div>
             <h2 className="font-headline text-headline-md text-on-surface">
-              Target Environment &amp; Endpoint Credentials
+              Production Salesforce Connection (mcal.my.salesforce.com)
             </h2>
             <p className="font-body text-body-sm text-on-surface-muted mt-0.5">
-              Select the active MDHHS Salesforce environment and manage OAuth 2.0 client credentials.
+              Manage the Production OAuth 2.0 connection and credentials.
             </p>
           </div>
 
@@ -215,17 +198,10 @@ export function SalesforceSettingsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-md">
-          <CustomSelect
-            label="Target Environment"
-            searchable={false}
-            options={ENV_OPTIONS}
-            value={formState.activeEnvironment}
-            onChange={(nextEnv) =>
-              handleEnvironmentChange(
-                nextEnv as SalesforceSettingsRecord['activeEnvironment'],
-              )
-            }
-          />
+          <div className="flex flex-col gap-xs">
+            <label className="font-label text-label-lg text-on-surface">Environment</label>
+            <div className="h-9.5 flex items-center rounded-md border border-border bg-surface-input px-3 text-label-sm text-on-surface">Production</div>
+          </div>
 
           <div className="flex flex-col gap-xs">
             <label
@@ -320,12 +296,27 @@ export function SalesforceSettingsPage() {
             </div>
           </div>
 
+          <div className="flex flex-col gap-xs">
+            <label htmlFor="sf-username" className="font-label text-label-lg text-on-surface">Integration Username</label>
+            <input id="sf-username" type="text" autoComplete="username" value={settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment)?.integrationUsername ?? ''} readOnly className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface" />
+          </div>
+
+          <div className="flex flex-col gap-xs">
+            <label htmlFor="sf-password" className="font-label text-label-lg text-on-surface">Password</label>
+            <div className="relative">
+              <input id="sf-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={passwordInput || formState.integrationPasswordMasked} onChange={(event) => setPasswordInput(event.target.value)} className="w-full h-9.5 rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+              <button type="button" onClick={() => setShowPassword((previous) => !previous)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="size-8.5 text-on-surface-muted hover:text-on-surface flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2">
+                {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-col gap-xs lg:col-span-3">
             <label
               htmlFor="sf-token-url"
               className="font-label text-label-lg text-on-surface"
             >
-              OAuth 2.0 Token URL (<code className="mono-id">grant_type=client_credentials</code>)
+              OAuth 2.0 Token URL (<code className="mono-id">grant_type=password</code>)
             </label>
             <input
               id="sf-token-url"
@@ -343,77 +334,44 @@ export function SalesforceSettingsPage() {
         </div>
 
         <div className="pt-md border-t border-border-subtle flex flex-wrap items-center justify-between gap-md">
-          <div className="flex items-center gap-sm">
+          <div className="flex flex-wrap items-center gap-sm">
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               isLoading={isTestingConnection}
               leftIcon={<Wifi className="size-4 text-tertiary" aria-hidden="true" />}
               onClick={() => void handleTestConnection()}
             >
-              Test Connection
+              Test OAuth2 Connection
+            </Button>
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              isLoading={isSyncingCatalog}
+              leftIcon={<RefreshCw className="size-4 text-primary" aria-hidden="true" />}
+              onClick={() => void handleSyncServiceCatalog()}
+            >
+              Sync Master Service Catalog (Service_Listing__c)
             </Button>
             <span className="font-body text-body-sm text-on-surface-muted">
               Last verified: {formState.lastVerifiedLabel}
             </span>
           </div>
 
-          <Button
-            variant={BUTTON_VARIANT.PRIMARY}
-            isLoading={isSavingSettings}
-            leftIcon={<Save className="size-4" aria-hidden="true" />}
-            onClick={() => void handleSaveConfiguration()}
-          >
-            Save Configuration
-          </Button>
-        </div>
-      </section>
-
-      {/* MDHHS Reference Catalog Sync Card */}
-      <section className="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-md">
-        <div>
-          <h2 className="font-headline text-headline-md text-on-surface">
-            MDHHS Reference Catalog Sync
-          </h2>
-          <p className="font-body text-body-sm text-on-surface-muted mt-0.5">
-            Pull active <code className="mono-id">Service_Listing__c</code> direct service codes into the backend catalog.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-md">
-          <article className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col justify-between gap-md">
-            <div className="flex flex-col gap-xs">
-              <div className="flex items-center justify-between gap-sm">
-                <h3 className="font-headline text-headline-md text-on-surface">
-                  Sync Service Catalog (Service_Listing__c)
-                </h3>
-                <StatusBadge
-                  variant={BADGE_VARIANT.VERIFIED}
-                  label={`${formState.serviceListingsCount} Active Services`}
-                  isTabular
-                />
-              </div>
-              <p className="font-body text-body-sm text-on-surface-muted">
-                Refreshes active behavioral health direct service listings for Organization Step 2 picklists.
-              </p>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                Last synced: {formState.lastServiceCatalogSyncLabel}
-              </span>
-            </div>
-
+          <div className="flex flex-wrap items-center gap-md">
+            <StatusBadge variant={BADGE_VARIANT.VERIFIED} label={`${formState.serviceListingsCount} Active Services`} isTabular />
+            <span className="font-body text-body-sm text-on-surface-muted">Last synced: {formState.lastServiceCatalogSyncLabel}</span>
             <Button
-              variant={BUTTON_VARIANT.SECONDARY}
-              isLoading={isSyncingCatalog}
-              leftIcon={<RefreshCw className="size-4 text-primary" aria-hidden="true" />}
-              onClick={() => void handleSyncServiceCatalog()}
-              className="w-fit"
+              variant={BUTTON_VARIANT.PRIMARY}
+              isLoading={isSavingSettings}
+              leftIcon={<Save className="size-4" aria-hidden="true" />}
+              onClick={() => void handleSaveConfiguration()}
             >
-              Sync Service Catalog (Service_Listing__c)
+              Save Configuration
             </Button>
-          </article>
+          </div>
         </div>
       </section>
 
-      {toastMessage && (
+          {toastMessage && (
         <div
           role="status"
           className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"

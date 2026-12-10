@@ -1,6 +1,3 @@
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.PublicApi.Contracts;
-
 namespace Modules.Documents.Features.Abstractions;
 
 public interface IDocumentsReadService

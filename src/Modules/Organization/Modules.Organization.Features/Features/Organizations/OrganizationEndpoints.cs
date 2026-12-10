@@ -1,14 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
-using Modules.Common.API.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.IdentityAccess.PublicApi.Contracts;
-using Modules.Organization.Features.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-
 namespace Modules.Organization.Features.Features.Organizations;
 
 public sealed class QueryOrganizationsEndpoint : IApiEndpoint

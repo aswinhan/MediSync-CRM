@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.Documents.Domain.Enums;
 
 [AttributeUsage(AttributeTargets.Field)]

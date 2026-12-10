@@ -118,7 +118,8 @@ public sealed record HydratedBase64DocumentDto(
     string Title,
     string PathOnClient,
     string Base64VersionData,
-    long RawBytesLength);
+    long RawBytesLength,
+    DocumentCategoryCode DocumentCategory = DocumentCategoryCode.CvoApplication);
 
 public sealed record ExpiringDocumentDto(
     Guid DocumentId,

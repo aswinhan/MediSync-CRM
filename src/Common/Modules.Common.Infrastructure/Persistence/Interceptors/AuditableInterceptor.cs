@@ -1,9 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Abstractions;
-using Modules.Common.Infrastructure.Abstractions;
-
 namespace Modules.Common.Infrastructure.Persistence.Interceptors;
 
 public sealed class AuditableInterceptor(

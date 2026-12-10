@@ -1,6 +1,3 @@
-using Modules.Common.Domain.Primitives;
-using Modules.Practitioner.PublicApi.Contracts;
-
 namespace Modules.Practitioner.PublicApi.Abstractions;
 
 public interface IPractitionerModuleApi

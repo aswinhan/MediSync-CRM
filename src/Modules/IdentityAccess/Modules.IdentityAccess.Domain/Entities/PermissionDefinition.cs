@@ -1,5 +1,3 @@
-using Modules.IdentityAccess.Domain.Abstractions;
-
 namespace Modules.IdentityAccess.Domain.Entities;
 
 public sealed class PermissionDefinition : IIdentityAccessDomainEntity

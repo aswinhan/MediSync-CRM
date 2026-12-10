@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.ActivityAudit.Domain;
 
 public static class ActivityAuditDomainAssembly

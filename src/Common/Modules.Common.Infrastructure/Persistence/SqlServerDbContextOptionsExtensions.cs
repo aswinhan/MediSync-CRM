@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-
 namespace Modules.Common.Infrastructure.Persistence;
 
 public static class SqlServerDbContextOptionsExtensions

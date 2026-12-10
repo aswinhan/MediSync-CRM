@@ -1,8 +1,3 @@
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Infrastructure.Abstractions;
-
 namespace Modules.IdentityAccess.Infrastructure.Persistence;
 
 public sealed class IdentityAccessDbContext(

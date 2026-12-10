@@ -1,10 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.Features.Abstractions;
-
 namespace Modules.IdentityAccess.Infrastructure.Authorization;
 
 public sealed class PermissionRequirement(string permissionCode) : IAuthorizationRequirement

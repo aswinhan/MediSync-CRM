@@ -1,19 +1,3 @@
-using System.Net;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-using Modules.SalesforceIntegration.Features;
-using Modules.SalesforceIntegration.Features.Abstractions;
-using Modules.SalesforceIntegration.Infrastructure.Abstractions;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Http;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.Infrastructure.Security;
-using Modules.SalesforceIntegration.Infrastructure.Services;
-using Modules.SalesforceIntegration.PublicApi.Abstractions;
-using Polly;
-
 namespace Modules.SalesforceIntegration.Infrastructure;
 
 public static class SalesforceIntegrationModuleExtensions
@@ -94,6 +78,7 @@ public static class SalesforceIntegrationModuleExtensions
             });
 
         services.AddScoped<SalesforceMetadataService>();
+        services.AddScoped<IMasterDataService, MasterDataService>();
         services.AddScoped<SalesforceCompositeEngine>();
         services.AddScoped<SalesforceSyncOrchestratorService>();
 

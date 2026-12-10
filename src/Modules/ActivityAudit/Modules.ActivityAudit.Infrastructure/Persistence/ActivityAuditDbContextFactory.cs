@@ -1,6 +1,4 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Modules.Common.Infrastructure.Persistence;
 
 namespace Modules.ActivityAudit.Infrastructure.Persistence;
 

@@ -1,21 +1,3 @@
-using System.Text.Json;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-using Modules.Practitioner.Domain.Entities;
-using Modules.Practitioner.Domain.Enums;
-using Modules.Practitioner.Domain.ValueObjects;
-using Modules.Practitioner.Features.Abstractions;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Practitioner.Infrastructure.Security;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-
 namespace Modules.Practitioner.Infrastructure.Services;
 
 public sealed class PractitionerWorkflowAndApiService(

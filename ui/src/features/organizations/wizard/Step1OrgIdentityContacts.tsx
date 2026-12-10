@@ -15,14 +15,8 @@ import {
   StatusBadge,
   TagCombobox,
 } from '../../../components/ui';
-import {
-  LANGUAGES_SPOKEN_OPTIONS,
-  US_STATE_OPTIONS,
-} from '../../../constants/practitionerCatalogs';
-import {
-  ORG_CONTACT_ROLE_OPTIONS,
-  ORG_SPECIALTY_OPTIONS,
-} from '../../../constants/organizationCatalogs';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -43,6 +37,16 @@ export function Step1OrgIdentityContacts() {
     setValue,
     formState: { errors },
   } = useFormContext<OrganizationWizardFormValues>();
+  const masterData = useMasterData();
+  const languageOptions = masterData.options(PICKLIST_CATEGORIES.languageSpoken);
+  const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
+  const contactRoleOptions = masterData.options(PICKLIST_CATEGORIES.contactPersonRole);
+  const stateOptions = masterData.options(PICKLIST_CATEGORIES.usState);
+  const yesNoOptions: Array<{ value: 'yes' | 'no'; label: string }> = [];
+  for (const option of masterData.options(PICKLIST_CATEGORIES.yesNoNa)) {
+    if (option.value === 'Yes') yesNoOptions.push({ value: YES_NO_CHOICE.YES, label: option.label });
+    if (option.value === 'No') yesNoOptions.push({ value: YES_NO_CHOICE.NO, label: option.label });
+  }
 
   const [pullNotice, setPullNotice] = useState<string | null>(null);
 
@@ -75,7 +79,7 @@ export function Step1OrgIdentityContacts() {
   const showOtherSpecialty =
     Boolean(hasSpecialtyKnownFor) &&
     Array.isArray(specialties) &&
-    specialties.includes('Other (Specify)');
+    specialties.includes('Other');
 
   const handlePullSalesforceProfile = () => {
     const profileIdValue = (getValues('salesforceProfileId') || '').trim();
@@ -215,10 +219,7 @@ export function Step1OrgIdentityContacts() {
               Cultural Competency Training Completed?
             </label>
             <div className="inline-flex rounded-md border border-border bg-surface-subtle p-1">
-              {[
-                { value: YES_NO_CHOICE.YES, label: 'Yes' },
-                { value: YES_NO_CHOICE.NO, label: 'No' },
-              ].map((optionItem) => {
+              {yesNoOptions.map((optionItem) => {
                 const isSelected = culturalCompetencyTrained === optionItem.value;
                 return (
                   <button
@@ -252,7 +253,7 @@ export function Step1OrgIdentityContacts() {
               <TagCombobox
                 label="Languages Spoken Across Organization"
                 required
-                options={LANGUAGES_SPOKEN_OPTIONS}
+                options={languageOptions}
                 selectedValues={field.value}
                 onChange={field.onChange}
                 placeholder="Search and select supported languages..."
@@ -331,7 +332,7 @@ export function Step1OrgIdentityContacts() {
                   <TagCombobox
                     label="Specialties"
                     required
-                    options={ORG_SPECIALTY_OPTIONS}
+                    options={specialtyOptions}
                     selectedValues={field.value}
                     onChange={field.onChange}
                     placeholder="Select organization specialties..."
@@ -404,7 +405,7 @@ export function Step1OrgIdentityContacts() {
           <FormSelect
             label="State"
             required
-            options={US_STATE_OPTIONS}
+            options={stateOptions}
             errorMessage={errors.officeAddress?.state?.message}
             {...register('officeAddress.state')}
           />
@@ -554,7 +555,7 @@ export function Step1OrgIdentityContacts() {
                   <FormSelect
                     label="Organization Role"
                     required
-                    options={ORG_CONTACT_ROLE_OPTIONS}
+                    options={contactRoleOptions}
                     errorMessage={contactErrors?.role?.message}
                     {...register(`contacts.${contactIndex}.role`)}
                   />

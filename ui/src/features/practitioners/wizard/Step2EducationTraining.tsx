@@ -14,11 +14,8 @@ import {
   FormSelect,
   StatusBadge,
 } from '../../../components/ui';
-import {
-  DEGREE_OPTIONS,
-  TRAINING_SPECIALTY_OPTIONS,
-  TRAINING_TYPE_OPTIONS,
-} from '../../../constants/practitionerCatalogs';
+import { useMasterData } from '../../../hooks/useMasterData';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
 import { BADGE_VARIANT, BUTTON_SIZE, BUTTON_VARIANT } from '../../../types/constants';
 import type { PractitionerWizardFormValues } from './practitionerSchema';
 
@@ -29,6 +26,10 @@ export function Step2EducationTraining() {
     setValue,
     formState: { errors },
   } = useFormContext<PractitionerWizardFormValues>();
+  const masterData = useMasterData();
+  const degreeOptions = masterData.options(PICKLIST_CATEGORIES.degree);
+  const trainingTypeOptions = masterData.options(PICKLIST_CATEGORIES.medicalTrainingType);
+  const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
 
   const hasEducationRecords = useWatch({
     control,
@@ -190,7 +191,7 @@ export function Step2EducationTraining() {
                     <FormSelect
                       label="Degree"
                       required
-                      options={DEGREE_OPTIONS}
+                      options={degreeOptions}
                       placeholder="Select degree..."
                       errorMessage={
                         errors.educationRecords?.[recordIndex]?.degree?.message
@@ -350,7 +351,7 @@ export function Step2EducationTraining() {
                       <FormSelect
                         label="Medical Training Type"
                         required
-                        options={TRAINING_TYPE_OPTIONS}
+                        options={trainingTypeOptions}
                         placeholder="Select training type..."
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.trainingType
@@ -364,7 +365,7 @@ export function Step2EducationTraining() {
                       <FormSelect
                         label="Specialty"
                         required
-                        options={TRAINING_SPECIALTY_OPTIONS}
+                        options={specialtyOptions}
                         placeholder="Select specialty..."
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.specialty

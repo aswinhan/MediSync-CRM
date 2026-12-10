@@ -1,8 +1,3 @@
-using Modules.Common.Domain.Abstractions;
-using Modules.Practitioner.Domain.Abstractions;
-using Modules.Practitioner.Domain.Enums;
-using Modules.Practitioner.Domain.ValueObjects;
-
 namespace Modules.Practitioner.Domain.Entities;
 
 public sealed class PractitionerProfileEntity

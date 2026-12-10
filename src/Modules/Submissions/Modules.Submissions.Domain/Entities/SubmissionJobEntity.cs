@@ -1,8 +1,3 @@
-using Modules.Common.Domain.Abstractions;
-using Modules.Submissions.Domain.Abstractions;
-using Modules.Submissions.Domain.Enums;
-using Modules.Submissions.Domain.ValueObjects;
-
 namespace Modules.Submissions.Domain.Entities;
 
 public sealed class SubmissionJobEntity : ISubmissionsDomainEntity, IAuditableEntity

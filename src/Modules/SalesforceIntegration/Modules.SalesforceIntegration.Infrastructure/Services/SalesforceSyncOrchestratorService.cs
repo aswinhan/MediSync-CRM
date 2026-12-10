@@ -1,19 +1,3 @@
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-using Modules.SalesforceIntegration.Features.Abstractions;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.PublicApi.Abstractions;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-using Modules.Submissions.PublicApi.Abstractions;
-using Modules.Submissions.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Services;
 
 public sealed class SalesforceSyncOrchestratorService(
@@ -173,7 +157,8 @@ public sealed class SalesforceSyncOrchestratorService(
             plan.WillUseMultipartPdfUpload,
             plan.IsPostPublishAmendment,
             plan.GeneratedChangeLogSummary,
-            plan.Warnings));
+            plan.Warnings,
+            SalesforceCompositeEngine.BuildPreviewJson(plan)));
     }
 
     public async Task<Result<SalesforcePushResponse>> PushAsync(

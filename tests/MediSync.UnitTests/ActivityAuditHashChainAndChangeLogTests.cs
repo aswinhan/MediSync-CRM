@@ -1,20 +1,9 @@
-using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
-using Modules.ActivityAudit.Infrastructure.Diffing;
-using Modules.ActivityAudit.Infrastructure.Persistence;
-using Modules.ActivityAudit.Infrastructure.Services;
-using Modules.Common.Infrastructure.Time;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class ActivityAuditHashChainAndChangeLogTests
 {
-    [Fact]
+    [TestMethod]
     public async Task HashChain_Should_Verify_Intact_Chain_And_Detect_Tampering_At_Exact_Sequence()
     {
         var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
@@ -103,7 +92,7 @@ public sealed class ActivityAuditHashChainAndChangeLogTests
         tamperedResult.Value.BrokenAtSequenceNumber.Should().Be(secondRow.SequenceNumber);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task CoalescedDraftCheckpoint_Should_Suppress_Rapid_Autosaves_And_Flush_On_WizardExit()
     {
         var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
@@ -170,7 +159,7 @@ public sealed class ActivityAuditHashChainAndChangeLogTests
         (await dbContext.ActivityEvents.CountAsync()).Should().Be(2);
     }
 
-    [Fact]
+    [TestMethod]
     public void GenerateMdHhsChangeLogSummary_Should_Redact_Sensitive_Fields_And_Enforce_32000_Char_Cap()
     {
         var diffEngine = new JsonDiffEngine();
@@ -207,7 +196,7 @@ public sealed class ActivityAuditHashChainAndChangeLogTests
         massiveSummary.Should().Contain("truncated to comply with 32,000-char");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Summary_ActionFilter_Sorting_And_ChangeLogPreview_Should_Work_Correctly()
     {
         var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()

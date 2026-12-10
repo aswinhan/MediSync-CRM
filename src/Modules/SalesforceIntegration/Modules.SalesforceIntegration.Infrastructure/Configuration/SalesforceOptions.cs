@@ -1,30 +1,37 @@
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Configuration;
 
 public sealed class SalesforceOptions
 {
     public const string SectionName = "Salesforce";
 
-    public SalesforceEnvironmentCode ActiveEnvironment { get; set; } = SalesforceEnvironmentCode.SIT;
+    public SalesforceEnvironmentCode ActiveEnvironment { get; set; } = SalesforceEnvironmentCode.Production;
 
     public string ApiVersion { get; set; } = "v59.0";
 
     public int TokenRefreshBufferSeconds { get; set; } = 300;
 
-    public Dictionary<string, SalesforceEnvironmentEndpointOptions> Environments { get; set; } =
-        new(StringComparer.OrdinalIgnoreCase);
+    public string BaseUrl { get; set; } = string.Empty;
 
-    public SalesforceEnvironmentEndpointOptions ResolveEnvironment(SalesforceEnvironmentCode environment)
+    public string TokenUrl { get; set; } = string.Empty;
+
+    public string ClientId { get; set; } = string.Empty;
+
+    public string ClientSecret { get; set; } = string.Empty;
+
+    public string Username { get; set; } = string.Empty;
+
+    public string Password { get; set; } = string.Empty;
+
+    public SalesforceEnvironmentEndpointOptions ResolveEnvironment(SalesforceEnvironmentCode environment) => new()
     {
-        var key = environment.ToString();
-        if (Environments.TryGetValue(key, out var configured) && configured is not null)
-        {
-            return configured;
-        }
-
-        return new SalesforceEnvironmentEndpointOptions();
-    }
+        BaseUrl = BaseUrl,
+        TokenUrl = TokenUrl,
+        ClientId = ClientId,
+        ClientSecret = ClientSecret,
+        Username = Username,
+        Password = Password,
+        ApiVersion = ApiVersion,
+    };
 }
 
 public sealed class SalesforceEnvironmentEndpointOptions
@@ -37,11 +44,16 @@ public sealed class SalesforceEnvironmentEndpointOptions
 
     public string ClientSecret { get; set; } = string.Empty;
 
+    public string Username { get; set; } = string.Empty;
+
+    public string Password { get; set; } = string.Empty;
+
     public string ApiVersion { get; set; } = "v59.0";
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(BaseUrl) &&
         !string.IsNullOrWhiteSpace(TokenUrl) &&
         !string.IsNullOrWhiteSpace(ClientId) &&
-        !string.IsNullOrWhiteSpace(ClientSecret);
+        !string.IsNullOrWhiteSpace(ClientSecret) &&
+        (string.IsNullOrWhiteSpace(Username) == string.IsNullOrWhiteSpace(Password));
 }

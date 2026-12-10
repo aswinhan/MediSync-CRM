@@ -1,6 +1,3 @@
-using FluentValidation;
-using Modules.Common.Domain.Primitives;
-
 namespace Modules.IdentityAccess.Features.Validation;
 
 internal static class EndpointRequestValidation

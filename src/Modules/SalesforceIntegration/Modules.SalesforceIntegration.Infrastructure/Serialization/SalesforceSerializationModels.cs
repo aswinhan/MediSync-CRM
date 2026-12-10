@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Serialization;
 
 // =========================================================================
@@ -30,7 +28,8 @@ public sealed class SalesforceCompositeSubrequest
     public string ReferenceId { get; set; } = string.Empty;
 
     [JsonPropertyName("body")]
-    public SalesforceSObjectPayload Body { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SalesforceSObjectPayload? Body { get; set; }
 }
 
 public sealed class SalesforceCompositeGraphRequestEnvelope
@@ -73,7 +72,7 @@ public sealed class SalesforceSObjectTypeDescriptor
 public class SalesforceSObjectPayload
 {
     [JsonPropertyName("attributes")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore]
     public SalesforceSObjectTypeDescriptor? Attributes { get; set; }
 }
 
@@ -188,6 +187,9 @@ public sealed class SalesforceCredentialingProfileSObject : SalesforceSObjectPay
     [JsonPropertyName("Office_County__c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OfficeCounty { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement> AdditionalFields { get; set; } = new(StringComparer.Ordinal);
 }
 
 // =========================================================================
@@ -288,6 +290,41 @@ public sealed class SalesforceLicenseCertificationSObject : SalesforceSObjectPay
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LicenseCertificationType { get; set; }
 
+    [JsonPropertyName("License_Types_LARA__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LaraLicenseType { get; set; }
+
+    [JsonPropertyName("Other_License_Type__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OtherLicenseType { get; set; }
+
+    [JsonPropertyName("Board_Certifications__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BoardCertification { get; set; }
+
+    [JsonPropertyName("Other_Board_Certification__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OtherBoardCertification { get; set; }
+
+    [JsonPropertyName("Nursing_Certifications__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NursingCertification { get; set; }
+
+    [JsonPropertyName("Issue_Date__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IssueDate { get; set; }
+
+    [JsonPropertyName("Issuing_State__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IssuingState { get; set; }
+
+    [JsonPropertyName("LicenseCertification_Status__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LicenseCertificationStatus { get; set; }
+
+    [JsonPropertyName("File_Uploaded__c")]
+    public bool FileUploaded { get; set; }
+
     [JsonPropertyName("License_Number__c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LicenseNumber { get; set; }
@@ -379,6 +416,9 @@ public sealed class SalesforceDirectServiceSObject : SalesforceSObjectPayload
     [JsonPropertyName("Service_Listing__c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ServiceListingId { get; set; }
+
+    [JsonPropertyName("is_Certification__c")]
+    public bool IsCertification { get; set; }
 }
 
 public sealed class SalesforceServiceLocationLicenseSObject : SalesforceSObjectPayload
@@ -386,8 +426,12 @@ public sealed class SalesforceServiceLocationLicenseSObject : SalesforceSObjectP
     [JsonPropertyName("Credentialing_Profile__c")]
     public string CredentialingProfileFk { get; set; } = string.Empty;
 
-    [JsonPropertyName("Service_Location__c")]
+    [JsonPropertyName("Service_Locations__c")]
     public string ServiceLocationId { get; set; } = string.Empty;
+
+    [JsonPropertyName("Service_Name__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ServiceName { get; set; }
 
     [JsonPropertyName("License_Number__c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -424,6 +468,14 @@ public sealed class SalesforcePrimarySourceVerificationSObject : SalesforceSObje
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? VerifiersCredentialingOrganization { get; set; }
 
+    [JsonPropertyName("Other_Accred__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OtherAccreditingOrganization { get; set; }
+
+    [JsonPropertyName("LARA_License__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LaraLicenseType { get; set; }
+
     [JsonPropertyName("MDHHS_Sanctioned_Provider_Check__c")]
     public bool MdhhsSanctionedProviderCheck { get; set; }
 
@@ -442,6 +494,30 @@ public sealed class SalesforcePrimarySourceVerificationSObject : SalesforceSObje
     [JsonPropertyName("LARA_Uploaded__c")]
     public bool LaraUploaded { get; set; }
 
+    [JsonPropertyName("Medicare_Opt_Out__c")]
+    public bool MedicareOptOut { get; set; }
+
+    [JsonPropertyName("Official_Transcript_from_Accredited_Scho__c")]
+    public bool OfficialTranscript { get; set; }
+
+    [JsonPropertyName("Degree_Verification__c")]
+    public bool DegreeVerification { get; set; }
+
+    [JsonPropertyName("ECFMG__c")]
+    public bool Ecfmg { get; set; }
+
+    [JsonPropertyName("AMA_Verification__c")]
+    public bool AmaVerification { get; set; }
+
+    [JsonPropertyName("AOA_Verification__c")]
+    public bool AoaVerification { get; set; }
+
+    [JsonPropertyName("MI_Public_Sex_Offender_Registry_Check__c")]
+    public bool MiPublicSexOffenderRegistryCheck { get; set; }
+
+    [JsonPropertyName("National_Sex_Offender_Registry_Check__c")]
+    public bool NationalSexOffenderRegistryCheck { get; set; }
+
     [JsonPropertyName("Attachments_Finalized__c")]
     public bool AttachmentsFinalized { get; set; }
 }
@@ -455,7 +531,8 @@ public sealed class SalesforceContentVersionSObject : SalesforceSObjectPayload
     public string LinkedEntityId { get; set; } = string.Empty;
 
     [JsonPropertyName("Associated_Provider__c")]
-    public string AssociatedProvider { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssociatedProvider { get; set; }
 
     [JsonPropertyName("UC_Document_Type__c")]
     public string UcDocumentType { get; set; } = string.Empty;

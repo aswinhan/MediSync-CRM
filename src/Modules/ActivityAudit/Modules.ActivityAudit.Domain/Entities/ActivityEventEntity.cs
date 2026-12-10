@@ -1,7 +1,3 @@
-using Modules.ActivityAudit.Domain.Abstractions;
-using Modules.ActivityAudit.Domain.Enums;
-using Modules.ActivityAudit.Domain.ValueObjects;
-
 namespace Modules.ActivityAudit.Domain.Entities;
 
 public sealed class ActivityEventEntity : IActivityAuditDomainEntity

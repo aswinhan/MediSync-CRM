@@ -1,16 +1,3 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Modules.Common.Infrastructure.Persistence;
-using Modules.Common.Infrastructure.Persistence.Interceptors;
-using Modules.Practitioner.Features;
-using Modules.Practitioner.Features.Abstractions;
-using Modules.Practitioner.Infrastructure.Abstractions;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Practitioner.Infrastructure.Security;
-using Modules.Practitioner.Infrastructure.Services;
-using Modules.Practitioner.PublicApi.Abstractions;
-
 namespace Modules.Practitioner.Infrastructure;
 
 public static class PractitionerModuleExtensions

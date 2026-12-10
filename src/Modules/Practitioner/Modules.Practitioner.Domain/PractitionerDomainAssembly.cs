@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.Practitioner.Domain;
 
 public static class PractitionerDomainAssembly

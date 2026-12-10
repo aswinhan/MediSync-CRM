@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.Practitioner.Features;
 
 public static class PractitionerFeaturesAssembly

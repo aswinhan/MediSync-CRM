@@ -1,6 +1,3 @@
-using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Modules.Organization.Features;
 
 public static class OrganizationFeaturesExtensions

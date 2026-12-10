@@ -1,10 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Modules.Common.API.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.Documents.Features.Abstractions;
-
 namespace Modules.Documents.Features.Features.GetStatus;
 
 public sealed class GetDocumentsStatusEndpoint : IApiEndpoint

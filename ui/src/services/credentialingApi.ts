@@ -966,7 +966,7 @@ export const credentialingApi = {
   ): Promise<BackendAccountSiteItemDto[]> {
     const encoded = encodeURIComponent(sfProfileId.trim());
     const response = await apiClient.get<BackendAccountSiteItemDto[]>(
-      `/api/v1/salesforce/lookups/account-sites/${encoded}${refresh ? '?refresh=true' : ''}`,
+      `/api/v1/salesforce/accounts/${encoded}${refresh ? '?refresh=true' : ''}`,
     );
     return response.data;
   },

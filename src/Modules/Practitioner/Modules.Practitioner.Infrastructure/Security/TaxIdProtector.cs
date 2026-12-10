@@ -1,8 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Extensions.Configuration;
-
 namespace Modules.Practitioner.Infrastructure.Security;
 
 public sealed class TaxIdProtector(

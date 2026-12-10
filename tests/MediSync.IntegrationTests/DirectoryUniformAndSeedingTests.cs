@@ -1,70 +1,48 @@
-using FluentAssertions;
-using FluentValidation;
-using MediSync.Host.OpenApi;
-using MediSync.Host.Seeding;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.OpenApi;
-using Modules.ActivityAudit.Features;
-using Modules.ActivityAudit.Features.Abstractions;
-using Modules.ActivityAudit.Infrastructure;
-using Modules.ActivityAudit.Infrastructure.Diffing;
-using Modules.ActivityAudit.Infrastructure.Persistence;
-using Modules.ActivityAudit.Infrastructure.Services;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.Common.API.Extensions;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Application.DependencyInjection;
-using Modules.Common.Infrastructure.DependencyInjection;
-using Modules.Common.Infrastructure.Time;
-using Modules.Documents.Features;
-using Modules.Documents.Features.Abstractions;
-using Modules.Documents.Infrastructure;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.Documents.Infrastructure.Services;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.IdentityAccess.Features;
-using Modules.IdentityAccess.Infrastructure;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.Organization.Features;
-using Modules.Organization.Features.Abstractions;
-using Modules.Organization.Infrastructure;
-using Modules.Organization.Infrastructure.Persistence;
-using Modules.Organization.Infrastructure.Security;
-using Modules.Organization.Infrastructure.Services;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-using Modules.Practitioner.Features;
-using Modules.Practitioner.Features.Abstractions;
-using Modules.Practitioner.Infrastructure;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Practitioner.Infrastructure.Security;
-using Modules.Practitioner.Infrastructure.Services;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-using Modules.SalesforceIntegration.Features;
-using Modules.SalesforceIntegration.Infrastructure;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.Submissions.Features;
-using Modules.Submissions.Infrastructure;
-using Modules.Submissions.Infrastructure.Persistence;
-using NSubstitute;
-using Swashbuckle.AspNetCore.Swagger;
-using Xunit;
-
 namespace MediSync.IntegrationTests;
 
+[TestClass]
 public sealed class DirectoryUniformAndSeedingTests
 {
-    [Fact]
-    public async Task DevelopmentDataSeeder_Should_Seed_Profiles_And_Support_Uniform_Directory_And_Audit_Queries()
+    [TestMethod]
+    public async Task MasterPicklistSeeder_Should_Seed_Complete_WorkbookCatalogIdempotently()
+    {
+        var options = new DbContextOptionsBuilder<SalesforceIntegrationDbContext>()
+            .UseInMemoryDatabase($"master-data-{Guid.NewGuid():N}")
+            .Options;
+        await using var dbContext = new SalesforceIntegrationDbContext(options);
+
+        await MasterPicklistSeeder.SeedAsync(dbContext);
+        await MasterPicklistSeeder.SeedAsync(dbContext);
+
+        var nursingRows = await dbContext.MasterPicklistItems
+            .Where(item => item.Category == "NursingCertification")
+            .ToArrayAsync();
+        nursingRows.Should().HaveCount(187);
+        nursingRows.Should().Contain(item =>
+            item.Code == "RN-BC" &&
+            item.Label == "Cardiac-Vascular Nursing" &&
+            item.SubCategoryOrOrg == "www.nursingworld.org");
+        nursingRows.Where(item => item.Code == "RN-BC").Select(item => item.Label)
+            .Should().Contain(new[] { "Cardiac-Vascular Nursing", "Ambulatory Care Nursing" });
+
+        var languages = await dbContext.MasterPicklistItems
+            .Where(item => item.Category == "LanguageSpoken")
+            .Select(item => item.Code)
+            .ToArrayAsync();
+        languages.Should().Contain(new[] { "Kurdish/Kurdî", "Volapük", "Võro" });
+        languages.Should().NotContain(language => language.Contains("Ã", StringComparison.Ordinal));
+
+        var categoryCounts = await dbContext.MasterPicklistItems
+            .GroupBy(item => item.Category)
+            .Select(group => new { Category = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Category, group => group.Count);
+        categoryCounts["BoardCertification"].Should().Be(20);
+        categoryCounts["LaraLicenseType"].Should().Be(23);
+        categoryCounts["AccessibilityAccommodation"].Should().Be(21);
+    }
+
+    [TestMethod]
+    public async Task EmptyDatabase_Should_NotExposeLegacyDemoProfilesDocumentsOrAuditRows()
     {
         var services = new ServiceCollection();
         var tag = Guid.NewGuid().ToString("N");
@@ -115,81 +93,53 @@ public sealed class DirectoryUniformAndSeedingTests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
 
-        // Seed twice to confirm idempotency
-        await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider);
-        await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider);
-
         var practitionerService = scope.ServiceProvider.GetRequiredService<IPractitionerWorkflowService>();
         var organizationService = scope.ServiceProvider.GetRequiredService<IOrganizationWorkflowService>();
         var documentsApi = scope.ServiceProvider.GetRequiredService<IDocumentsModuleApi>();
         var auditService = scope.ServiceProvider.GetRequiredService<IAuditQueryAndExportService>();
 
-        // 1. Uniform Practitioners query & Summary DTO shape
         var pracAll = await practitionerService.QueryPagedAsync(
             new PractitionerQueryParameters(null, null, null, null, null, "displayname", "asc", 1, 25),
             CancellationToken.None);
 
         pracAll.IsSuccess.Should().BeTrue();
-        pracAll.Value.TotalCount.Should().Be(3);
-        pracAll.Value.Items.Select(p => p.DisplayName).Should().BeEquivalentTo(
-            ["Alexis Mitchell", "Ebony Reynolds", "Marissa Preston"]);
-
-        var ebonySummary = pracAll.Value.Items.Single(p => p.DisplayName == "Ebony Reynolds");
-        ebonySummary.Email.Should().Be("ebony.reynolds@detroitwayne.org");
-        ebonySummary.ProfileStatus.Should().Be("Published");
-        ebonySummary.PsvStatus.Should().Be("Complete");
-        ebonySummary.SyncStatus.Should().Be("Synced");
-        ebonySummary.LastSyncedAtUtc.Should().NotBeNull();
+        pracAll.Value.TotalCount.Should().Be(0);
+        pracAll.Value.Items.Should().BeEmpty();
 
         var pracExpiring30 = await practitionerService.QueryPagedAsync(
             new PractitionerQueryParameters(null, null, null, "30", null, null, null, 1, 25),
             CancellationToken.None);
-        pracExpiring30.Value.Items.Should().ContainSingle(p => p.DisplayName == "Alexis Mitchell");
+        pracExpiring30.Value.Items.Should().BeEmpty();
 
-        // 2. Uniform Organizations query & Summary DTO shape
         var orgAll = await organizationService.QueryPagedAsync(
             new OrganizationQueryParameters(null, null, null, null, null, "legalorganizationname", "asc", 1, 25),
             CancellationToken.None);
 
         orgAll.IsSuccess.Should().BeTrue();
-        orgAll.Value.TotalCount.Should().Be(3);
-        orgAll.Value.Items.Select(o => o.LegalOrganizationName).Should().BeEquivalentTo(
-        [
-            "Detroit Community Recovery Center",
-            "Great Lakes Behavioral Health Network",
-            "Huron Valley Outpatient Services",
-        ]);
-
-        var greatLakes = orgAll.Value.Items.Single(o => o.LegalOrganizationName == "Great Lakes Behavioral Health Network");
-        greatLakes.PrimaryContactName.Should().Be("John Smith");
-        greatLakes.ProfileStatus.Should().Be("Published");
-        greatLakes.PsvStatus.Should().Be("Complete");
-        greatLakes.SyncStatus.Should().Be("Synced");
-        greatLakes.LastSyncedAtUtc.Should().NotBeNull();
+        orgAll.Value.TotalCount.Should().Be(0);
+        orgAll.Value.Items.Should().BeEmpty();
 
         var orgExpiring30 = await organizationService.QueryPagedAsync(
             new OrganizationQueryParameters(null, null, null, "30", null, null, null, 1, 25),
             CancellationToken.None);
-        orgExpiring30.Value.Items.Should().ContainSingle(o => o.LegalOrganizationName == "Detroit Community Recovery Center");
+        orgExpiring30.Value.Items.Should().BeEmpty();
 
-        // 3. Seeded Documents Vault & ActivityAudit Integrity
         var vaultSummary = await documentsApi.GetDocumentVaultSummaryAsync(CancellationToken.None);
         vaultSummary.IsSuccess.Should().BeTrue();
-        vaultSummary.Value.TotalActivePdfs.Should().Be(6);
+        vaultSummary.Value.TotalActivePdfs.Should().Be(0);
 
         var auditChain = await auditService.VerifyHashChainAsync(CancellationToken.None);
         auditChain.IsSuccess.Should().BeTrue();
         auditChain.Value.IsValid.Should().BeTrue();
-        auditChain.Value.VerifiedCount.Should().Be(5);
+        auditChain.Value.VerifiedCount.Should().Be(0);
 
         var auditSummary = await auditService.GetSummaryAsync(Guid.NewGuid(), hasFullAuditAccess: true, CancellationToken.None);
         auditSummary.IsSuccess.Should().BeTrue();
-        auditSummary.Value.TotalLoggedEvents30d.Should().Be(5);
-        auditSummary.Value.SalesforceDispatchesCount.Should().Be(2);
-        auditSummary.Value.SalesforceSuccessRatePercent.Should().Be(100.0);
+        auditSummary.Value.TotalLoggedEvents30d.Should().Be(0);
+        auditSummary.Value.SalesforceDispatchesCount.Should().Be(0);
     }
 
-    [Fact]
+    [TestMethod]
     public void All_Seven_Module_DbContexts_Should_Have_Migrations_And_Zero_Pending_Model_Changes_At_Runtime()
     {
         var configuration = new ConfigurationBuilder()
@@ -237,7 +187,7 @@ public sealed class DirectoryUniformAndSeedingTests
         }
     }
 
-    [Fact]
+    [TestMethod]
     public async Task SwaggerDocument_Should_Expose_Csrf_Header_On_Mutating_Protected_Endpoints()
     {
         var configuration = new ConfigurationBuilder()

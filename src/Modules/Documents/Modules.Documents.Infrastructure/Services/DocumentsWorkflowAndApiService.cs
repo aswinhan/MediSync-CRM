@@ -1,21 +1,3 @@
-using System.Globalization;
-using System.Security.Cryptography;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Documents.Domain.Entities;
-using Modules.Documents.Domain.Enums;
-using Modules.Documents.Domain.Services;
-using Modules.Documents.Features.Abstractions;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Abstractions;
-
 namespace Modules.Documents.Infrastructure.Services;
 
 public sealed class DocumentsWorkflowAndApiService(

@@ -1,6 +1,3 @@
-using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Modules.ActivityAudit.Features;
 
 public static class ActivityAuditFeaturesExtensions

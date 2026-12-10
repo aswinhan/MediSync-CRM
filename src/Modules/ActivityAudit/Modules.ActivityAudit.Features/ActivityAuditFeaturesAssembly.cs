@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.ActivityAudit.Features;
 
 public static class ActivityAuditFeaturesAssembly

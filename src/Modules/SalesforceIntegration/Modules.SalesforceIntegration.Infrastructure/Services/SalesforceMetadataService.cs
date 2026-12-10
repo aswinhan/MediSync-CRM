@@ -1,24 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Options;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Application.Abstractions.Time;
-using Modules.Common.Domain.Primitives;
-using Modules.Organization.PublicApi.Abstractions;
-using Modules.Organization.PublicApi.Contracts;
-using Modules.Practitioner.PublicApi.Abstractions;
-using Modules.Practitioner.PublicApi.Contracts;
-using Modules.SalesforceIntegration.Domain.Entities;
-using Modules.SalesforceIntegration.Domain.Enums;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Http;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.Infrastructure.Security;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Services;
 
 public sealed class SalesforceMetadataService(
@@ -158,7 +137,8 @@ public sealed class SalesforceMetadataService(
                     row.LastCatalogSyncUtc,
                     row.ActiveServiceListingCount,
                     row.ModifiedBy,
-                    row.ModifiedOnUtc);
+                    row.ModifiedOnUtc,
+                    SalesforceSecretProtector.Mask(resolved.IntegrationPassword));
             })
             .ToArray();
 
@@ -202,6 +182,9 @@ public sealed class SalesforceMetadataService(
         var encryptedSecret = SalesforceSecretProtector.IsMaskedOrEmpty(request.NewClientSecret)
             ? null
             : secretProtector.Protect(request.NewClientSecret!);
+        var encryptedPassword = SalesforceSecretProtector.IsMaskedOrEmpty(request.NewIntegrationPassword)
+            ? null
+            : secretProtector.Protect(request.NewIntegrationPassword!);
 
         var willActivate = request.IsActiveEnvironment;
         if (willActivate)
@@ -230,6 +213,7 @@ public sealed class SalesforceMetadataService(
             request.IntegrationUsername ?? string.Empty,
             effectiveActiveFlag,
             encryptedSecret,
+            encryptedPassword,
             actorEmail,
             utcNow);
 
@@ -249,7 +233,8 @@ public sealed class SalesforceMetadataService(
                 targetEntity.Id,
                 targetEntity.DisplayName,
                 $"Updated Salesforce settings for '{targetEntity.EnvironmentKey}'" +
-                (encryptedSecret is not null ? " (ClientSecret rotated)" : string.Empty),
+                (encryptedSecret is not null ? " (ClientSecret rotated)" : string.Empty) +
+                (encryptedPassword is not null ? " (integration password rotated)" : string.Empty),
                 ExplicitDiffs:
                 [
                     new AuditFieldDiffDto("BaseUrl", "Base URL", previousBaseUrl, targetEntity.BaseUrl),
@@ -325,6 +310,39 @@ public sealed class SalesforceMetadataService(
             return recordTypesResult.Error;
         }
 
+        var category = SalesforceConstants.PicklistCategories.ServiceListing;
+        var existingListings = await dbContext.MasterPicklistItems
+            .Where(item => item.Category == category)
+            .ToListAsync(cancellationToken);
+        var existingByCode = existingListings.ToDictionary(item => item.Code, StringComparer.OrdinalIgnoreCase);
+        var activeCodes = listingsResult.Value.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        for (var index = 0; index < listingsResult.Value.Count; index++)
+        {
+            var listing = listingsResult.Value[index];
+            if (existingByCode.TryGetValue(listing.Id, out var existingListing))
+            {
+                existingListing.Update(category, listing.Id, listing.Name, null, index);
+                if (!existingListing.IsActive)
+                {
+                    existingListing.ToggleActive();
+                }
+            }
+            else
+            {
+                dbContext.MasterPicklistItems.Add(MasterPicklistItemEntity.Create(
+                    Guid.NewGuid(), category, listing.Id, listing.Name, null, index));
+            }
+        }
+
+        foreach (var staleListing in existingListings.Where(item => item.IsActive && !activeCodes.Contains(item.Code)))
+        {
+            staleListing.ToggleActive();
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await distributedCache.RemoveAsync(SalesforceConstants.MasterDataCacheKey, cancellationToken);
+
         var syncedAtUtc = dateTimeProvider.UtcNow;
         var rows = await SalesforceEnvironmentResolver.EnsureSeededAsync(
             dbContext,
@@ -362,14 +380,8 @@ public sealed class SalesforceMetadataService(
             recordTypesResult.Value.Count));
     }
 
-    private static int GetEnvironmentSortOrder(string key) => key.ToUpperInvariant() switch
-    {
-        "SIT" => 1,
-        "UAT" => 2,
-        "TRAINING" => 3,
-        "PROD" => 4,
-        _ => 99,
-    };
+    private static int GetEnvironmentSortOrder(string key) =>
+        string.Equals(key, "Production", StringComparison.OrdinalIgnoreCase) ? 1 : 99;
 
     public async Task<Result<IReadOnlyList<SalesforceServiceListingItemDto>>> GetServiceListingsAsync(
         bool forceRefresh,
@@ -553,9 +565,25 @@ public sealed class SalesforceMetadataService(
 
         var trimmedSfId = salesforceProfileId.Trim();
         var environment = await ResolveActiveEnvironmentAsync(environmentOverride, cancellationToken);
-        var path = $"/services/data/v59.0/sobjects/Credentialing_Profile__c/{Uri.EscapeDataString(trimmedSfId)}";
+        var compositePayload = new
+        {
+            allOrNone = true,
+            compositeRequest = new[]
+            {
+                new
+                {
+                    method = "GET",
+                    url = $"/services/data/{SalesforceConstants.ApiVersion52}/sobjects/{SalesforceConstants.CredentialingProfile}/{Uri.EscapeDataString(trimmedSfId)}",
+                    referenceId = "thisCredentialingProfile",
+                },
+            },
+        };
 
-        var httpResult = await apiClient.GetAsync(environment, path, cancellationToken);
+        var httpResult = await apiClient.PostJsonAsync(
+            environment,
+            $"/services/data/{SalesforceConstants.ApiVersion59}/composite/",
+            compositePayload,
+            cancellationToken);
         if (httpResult.IsFailure)
         {
             return httpResult.Error;
@@ -565,11 +593,31 @@ public sealed class SalesforceMetadataService(
         {
             return Error.Failure(
                 "Salesforce.PullProfileFailed",
-                $"Salesforce GET Credentialing_Profile__c/{trimmedSfId} failed ({httpResult.Value.StatusCode}): {httpResult.Value.ResponseBody}");
+                $"Salesforce Composite pull for Credentialing_Profile__c/{trimmedSfId} failed ({httpResult.Value.StatusCode}): {httpResult.Value.ResponseBody}");
         }
 
-        var remoteProfile = JsonSerializer.Deserialize<SalesforceCredentialingProfilePullDto>(
-            httpResult.Value.ResponseBody);
+        using var compositeResponse = JsonDocument.Parse(httpResult.Value.ResponseBody);
+        if (!compositeResponse.RootElement.TryGetProperty("compositeResponse", out var subresponses) ||
+            subresponses.ValueKind != JsonValueKind.Array ||
+            subresponses.GetArrayLength() == 0)
+        {
+            return Error.Failure(
+                "Salesforce.PullParseFailed",
+                "Salesforce Composite pull response did not contain a Credentialing_Profile__c result.");
+        }
+
+        var profileResponse = subresponses[0];
+        if (!profileResponse.TryGetProperty("httpStatusCode", out var statusCodeElement) ||
+            !statusCodeElement.TryGetInt32(out var subrequestStatus) ||
+            subrequestStatus < 200 || subrequestStatus >= 300 ||
+            !profileResponse.TryGetProperty("body", out var profileBody))
+        {
+            return Error.Failure(
+                "Salesforce.PullProfileFailed",
+                $"Salesforce Composite GET Credentialing_Profile__c/{trimmedSfId} failed: {profileResponse}");
+        }
+
+        var remoteProfile = profileBody.Deserialize<SalesforceCredentialingProfilePullDto>();
 
         if (remoteProfile is null)
         {

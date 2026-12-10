@@ -2,10 +2,7 @@ namespace Modules.SalesforceIntegration.PublicApi.Contracts;
 
 public enum SalesforceEnvironmentCode
 {
-    SIT = 0,
-    UAT = 1,
-    Training = 2,
-    Prod = 3,
+    Production = 0,
 }
 
 public enum SalesforceSyncEntityType
@@ -40,7 +37,8 @@ public sealed record SalesforcePushPreflightResponse(
     bool WillUseMultipartPdfUpload,
     bool IsPostPublishAmendment,
     string? GeneratedChangeLogSummary,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    string CompositeRequestPreviewJson = "[]");
 
 public sealed record SalesforcePushRequest(
     string? IdempotencyKey,
@@ -126,7 +124,8 @@ public sealed record SalesforceEnvironmentConfigDto(
     DateTime? LastCatalogSyncUtc,
     int ActiveServiceListingCount,
     string? ModifiedBy,
-    DateTime? ModifiedOnUtc);
+    DateTime? ModifiedOnUtc,
+    string IntegrationPassword = "");
 
 public sealed record SalesforceSettingsResponse(
     string ActiveEnvironmentKey,
@@ -139,7 +138,8 @@ public sealed record UpdateSalesforceEnvironmentSettingsRequest(
     string ClientId,
     string IntegrationUsername,
     bool IsActiveEnvironment,
-    string? NewClientSecret);
+    string? NewClientSecret,
+    string? NewIntegrationPassword = null);
 
 public sealed record SalesforceConnectionTestResultDto(
     bool Succeeded,

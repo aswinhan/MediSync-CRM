@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Identity;
-using Modules.IdentityAccess.Domain.Abstractions;
-
 namespace Modules.IdentityAccess.Domain.Entities;
 
 public sealed class ApplicationRole : IdentityRole<Guid>, IIdentityAccessDomainEntity

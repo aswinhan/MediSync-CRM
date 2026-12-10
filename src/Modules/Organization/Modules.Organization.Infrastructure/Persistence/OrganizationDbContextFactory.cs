@@ -1,7 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
-using Modules.Common.Infrastructure.Persistence;
-
 namespace Modules.Organization.Infrastructure.Persistence;
 
 internal sealed class OrganizationDbContextFactory : IDesignTimeDbContextFactory<OrganizationDbContext>

@@ -161,12 +161,13 @@ export interface VaultDocumentRecord {
 }
 
 export interface SalesforceSettingsRecord {
-  activeEnvironment: 'sit' | 'uat' | 'training' | 'prod';
+  activeEnvironment: 'production';
   baseUrl: string;
   tokenUrl: string;
   apiVersion: string;
   clientId: string;
   clientSecretMasked: string;
+  integrationPasswordMasked: string;
   lastVerifiedLabel: string;
   isConnected: boolean;
   serviceListingsCount: number;

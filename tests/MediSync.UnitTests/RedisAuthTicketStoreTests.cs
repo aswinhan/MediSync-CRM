@@ -1,17 +1,9 @@
-using System.Security.Claims;
-using FluentAssertions;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
-using Modules.IdentityAccess.Infrastructure.Security;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class RedisAuthTicketStoreTests
 {
-    [Fact]
+    [TestMethod]
     public async Task Store_Retrieve_And_Remove_Should_RoundTrip_AuthenticationTicket_ServerSide()
     {
         var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));

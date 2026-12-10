@@ -1,7 +1,3 @@
-using Modules.Common.Domain.Abstractions;
-using Modules.Documents.Domain.Abstractions;
-using Modules.Documents.Domain.Enums;
-
 namespace Modules.Documents.Domain.Entities;
 
 public sealed class CredentialingDocumentEntity

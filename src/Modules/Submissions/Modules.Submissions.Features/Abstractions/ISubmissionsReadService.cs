@@ -1,6 +1,3 @@
-using Modules.Common.Domain.Primitives;
-using Modules.Submissions.PublicApi.Contracts;
-
 namespace Modules.Submissions.Features.Abstractions;
 
 public interface ISubmissionsReadService

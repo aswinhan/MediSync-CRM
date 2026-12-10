@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.Submissions.Features;
 
 public static class SubmissionsFeaturesAssembly

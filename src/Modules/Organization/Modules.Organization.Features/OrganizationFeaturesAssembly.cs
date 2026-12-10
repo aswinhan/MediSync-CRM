@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Modules.Organization.Features;
 
 public static class OrganizationFeaturesAssembly

@@ -1,7 +1,3 @@
-using MediatR;
-using Modules.IdentityAccess.Features.Abstractions;
-using Modules.IdentityAccess.PublicApi.Events;
-
 namespace Modules.IdentityAccess.Infrastructure.Authorization;
 
 public sealed class RolePermissionsChangedEventHandler(

@@ -17,13 +17,8 @@ import {
   TagCombobox,
   type SelectOption,
 } from '../../../components/ui';
-import { NURSING_CERTIFICATION_OPTIONS } from '../../../constants/nursingCertifications';
-import {
-  BOARD_CERTIFICATION_OPTIONS,
-  LANGUAGES_SPOKEN_OPTIONS,
-  LARA_LICENSE_TYPE_OPTIONS,
-  SPECIALTY_OPTIONS,
-} from '../../../constants/practitionerCatalogs';
+import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BADGE_VARIANT,
   CONDITIONAL_PANEL_TONE,
@@ -37,30 +32,25 @@ import {
   type PractitionerWizardFormValues,
 } from './practitionerSchema';
 
-const LICENSE_STATUS_OPTIONS: readonly SelectOption[] = [
-  { value: LICENSE_STATUS_OPTION.ACTIVE, label: 'Active' },
-  { value: LICENSE_STATUS_OPTION.EXPIRED, label: 'Expired' },
-];
-
 interface SearchableNursingComboboxProps {
   value: string;
+  options: readonly SelectOption[];
   onChange: (nextValue: string) => void;
   errorMessage?: string;
 }
 
 function SearchableNursingCombobox({
   value,
+  options,
   onChange,
   errorMessage,
 }: SearchableNursingComboboxProps) {
   const inputId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const selectedLabel = useMemo(() => {
-    const matched = NURSING_CERTIFICATION_OPTIONS.find(
-      (optionItem) => optionItem.value === value,
-    );
+    const matched = options.find((optionItem) => optionItem.value === value);
     return matched ? matched.label : value;
-  }, [value]);
+  }, [options, value]);
 
   const [queryText, setQueryText] = useState<string>(selectedLabel);
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
@@ -68,14 +58,14 @@ function SearchableNursingCombobox({
   const filteredOptions = useMemo(() => {
     const normalized = queryText.trim().toLowerCase();
     if (!normalized) {
-      return NURSING_CERTIFICATION_OPTIONS;
+      return options;
     }
-    return NURSING_CERTIFICATION_OPTIONS.filter(
+    return options.filter(
       (optionItem) =>
         optionItem.value.toLowerCase().includes(normalized) ||
         optionItem.label.toLowerCase().includes(normalized),
     );
-  }, [queryText]);
+  }, [options, queryText]);
 
   return (
     <div ref={containerRef} className="relative flex flex-col gap-xs">
@@ -118,7 +108,7 @@ function SearchableNursingCombobox({
 
       <span className="font-body text-body-sm text-on-surface-muted">
         Type credential code or certifying organization to filter all{' '}
-        {NURSING_CERTIFICATION_OPTIONS.length} MDHHS nursing credentials.
+        {options.length} MDHHS nursing credentials.
       </span>
 
       {isDropdownOpen && (
@@ -178,6 +168,14 @@ export function Step3LicensesBackground() {
     setValue,
     formState: { errors },
   } = useFormContext<PractitionerWizardFormValues>();
+  const masterData = useMasterData();
+  const nursingCertificationOptions = masterData.options(PICKLIST_CATEGORIES.nursingCertification);
+  const licenseCertificationTypeOptions = masterData.options(PICKLIST_CATEGORIES.licenseCertificationType);
+  const laraLicenseTypeOptions = masterData.options(PICKLIST_CATEGORIES.laraLicenseType);
+  const boardCertificationOptions = masterData.options(PICKLIST_CATEGORIES.boardCertification);
+  const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
+  const languageOptions = masterData.options(PICKLIST_CATEGORIES.languageSpoken);
+  const licenseStatusOptions = masterData.options(PICKLIST_CATEGORIES.licenseStatus);
 
   const {
     fields: licenseFields,
@@ -321,54 +319,33 @@ export function Step3LicensesBackground() {
                     role="radiogroup"
                     aria-label={`License or Certification Type #${licenseIndex + 1}`}
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleBranchSwitch(
-                          licenseIndex,
-                          LICENSE_BRANCH_TYPE.LICENSE,
-                        )
-                      }
-                      className={
-                        activeBranch === LICENSE_BRANCH_TYPE.LICENSE
-                          ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
-                      }
-                    >
-                      License
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleBranchSwitch(
-                          licenseIndex,
-                          LICENSE_BRANCH_TYPE.CERTIFICATION,
-                        )
-                      }
-                      className={
-                        activeBranch === LICENSE_BRANCH_TYPE.CERTIFICATION
-                          ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
-                      }
-                    >
-                      Certification
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleBranchSwitch(
-                          licenseIndex,
-                          LICENSE_BRANCH_TYPE.NURSING,
-                        )
-                      }
-                      className={
-                        activeBranch === LICENSE_BRANCH_TYPE.NURSING
-                          ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
-                          : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
-                      }
-                    >
-                      Nursing Certification
-                    </button>
+                    {licenseCertificationTypeOptions.map((option) => {
+                      const branchType = option.value === 'License'
+                        ? LICENSE_BRANCH_TYPE.LICENSE
+                        : option.value === 'Certification'
+                          ? LICENSE_BRANCH_TYPE.CERTIFICATION
+                          : option.value === 'Nursing Certification'
+                            ? LICENSE_BRANCH_TYPE.NURSING
+                            : null;
+                      if (!branchType) return null;
+
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => handleBranchSwitch(licenseIndex, branchType)}
+                          aria-checked={activeBranch === branchType}
+                          role="radio"
+                          className={
+                            activeBranch === branchType
+                              ? 'h-9 px-sm rounded-sm bg-primary text-on-primary font-label text-label-md transition-colors duration-150'
+                              : 'h-9 px-sm rounded-sm text-on-surface-muted hover:bg-surface-subtle font-label text-label-md transition-colors duration-150'
+                          }
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -378,7 +355,7 @@ export function Step3LicensesBackground() {
                     <FormSelect
                       label="License Types (LARA)"
                       required
-                      options={LARA_LICENSE_TYPE_OPTIONS}
+                      options={laraLicenseTypeOptions}
                       placeholder="Select LARA license type..."
                       errorMessage={
                         errors.licenses?.[licenseIndex]?.laraLicenseType
@@ -426,7 +403,7 @@ export function Step3LicensesBackground() {
                     <FormSelect
                       label="Board Certifications"
                       required
-                      options={BOARD_CERTIFICATION_OPTIONS}
+                      options={boardCertificationOptions}
                       placeholder="Select board certification..."
                       errorMessage={
                         errors.licenses?.[licenseIndex]?.boardCertification
@@ -479,6 +456,7 @@ export function Step3LicensesBackground() {
                     render={({ field, fieldState }) => (
                       <SearchableNursingCombobox
                         value={field.value}
+                        options={nursingCertificationOptions}
                         onChange={field.onChange}
                         errorMessage={fieldState.error?.message}
                       />
@@ -501,7 +479,7 @@ export function Step3LicensesBackground() {
                   <FormSelect
                     label="License / Certification Status"
                     required
-                    options={LICENSE_STATUS_OPTIONS}
+                    options={licenseStatusOptions}
                     errorMessage={
                       errors.licenses?.[licenseIndex]?.status?.message
                     }
@@ -568,7 +546,7 @@ export function Step3LicensesBackground() {
               <TagCombobox
                 label="Specialties"
                 required
-                options={SPECIALTY_OPTIONS}
+                options={specialtyOptions}
                 selectedValues={field.value}
                 onChange={(nextSpecialties) => {
                   field.onChange(nextSpecialties);
@@ -590,7 +568,7 @@ export function Step3LicensesBackground() {
                 label="Languages Spoken"
                 required
                 chipTone="neutral"
-                options={LANGUAGES_SPOKEN_OPTIONS}
+                options={languageOptions}
                 selectedValues={field.value}
                 onChange={field.onChange}
                 placeholder="Search languages to add..."

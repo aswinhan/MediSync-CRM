@@ -1,7 +1,3 @@
-using FluentValidation;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.PublicApi.Contracts;
-
 namespace Modules.IdentityAccess.Features.Validation;
 
 internal sealed class LoginRequestValidator : AbstractValidator<LoginRequest>

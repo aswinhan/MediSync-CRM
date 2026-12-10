@@ -1,30 +1,12 @@
-using FluentAssertions;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Modules.ActivityAudit.PublicApi.Abstractions;
-using Modules.ActivityAudit.PublicApi.Contracts;
-using Modules.Common.Domain.Primitives;
-using Modules.Common.Infrastructure.Time;
-using Modules.Documents.PublicApi.Abstractions;
-using Modules.Documents.PublicApi.Contracts;
-using Modules.Organization.Features.Abstractions;
-using Modules.Organization.Features.Validation;
-using Modules.Organization.Infrastructure.Persistence;
-using Modules.Organization.Infrastructure.Security;
-using Modules.Organization.Infrastructure.Services;
-using Modules.Organization.PublicApi.Contracts;
-using NSubstitute;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class OrganizationValidationTests
 {
     private readonly PatchOrganizationDraftValidator _draftValidator = new();
     private readonly CompleteOrganizationValidator _strictValidator = new();
 
-    [Fact]
+    [TestMethod]
     public void DraftValidator_Should_Allow_Minimal_Partial_Organization_Draft()
     {
         var emptyDraft = CreateEmptyDraftDocument();
@@ -33,7 +15,7 @@ public sealed class OrganizationValidationTests
         result.IsValid.Should().BeTrue();
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Accept_Fully_Valid_Mdhhs_Organization_Document()
     {
         var validDocument = CreateValidStrictDocument();
@@ -42,7 +24,23 @@ public sealed class OrganizationValidationTests
         result.IsValid.Should().BeTrue();
     }
 
-    [Fact]
+    [TestMethod]
+    public void CompleteValidator_Should_Require_Completed_Psv_Status()
+    {
+        var document = CreateValidStrictDocument();
+        document = document with
+        {
+            OrganizationPsvDetails = document.OrganizationPsvDetails with
+            {
+                PsvRecordStatus = OrganizationPsvStatusCode.NotStarted,
+            },
+        };
+
+        var result = _strictValidator.Validate(document);
+        result.Errors.Should().Contain(error => error.PropertyName.Contains("PsvRecordStatus"));
+    }
+
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_Specialties_And_OtherSpecialty_And_Contacts()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -69,7 +67,7 @@ public sealed class OrganizationValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("Phone"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_ServiceLocation_AccessibilityOther_FacilityLicense_And_DirectService()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -137,7 +135,7 @@ public sealed class OrganizationValidationTests
         resultStage2.Errors.Should().Contain(error => error.PropertyName.Contains("FacilityLicenseStatus"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_Accreditation_And_Mandatory_Plus_Cyber_Documents()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -171,7 +169,7 @@ public sealed class OrganizationValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("CyberLiability"));
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_ThreeOption_Disclosures_Should_Require_Explanation_On_Yes_And_NotApplicable_Only()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -237,7 +235,7 @@ public sealed class OrganizationValidationTests
         explainedResult.IsValid.Should().BeTrue();
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_TwoOption_Disclosures_Should_Require_Explanation_Only_When_Yes_Selected()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -291,7 +289,7 @@ public sealed class OrganizationValidationTests
         _strictValidator.Validate(allYesExplained).IsValid.Should().BeTrue();
     }
 
-    [Fact]
+    [TestMethod]
     public void CompleteValidator_Should_Enforce_Org_Psv_Sanctions_And_Conditional_Lara_And_OtherOrg()
     {
         var baseDoc = CreateValidStrictDocument();
@@ -321,7 +319,7 @@ public sealed class OrganizationValidationTests
         result.Errors.Should().Contain(error => error.PropertyName.Contains("LaraDocumentRef"));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task PatchPsvAsync_Should_Return_423_Locked_When_EditLockedInCrm()
     {
         var dbOptions = new DbContextOptionsBuilder<OrganizationDbContext>()

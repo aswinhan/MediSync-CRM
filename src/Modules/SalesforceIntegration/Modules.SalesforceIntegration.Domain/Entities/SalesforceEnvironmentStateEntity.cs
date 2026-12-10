@@ -1,7 +1,3 @@
-using Modules.Common.Domain.Abstractions;
-using Modules.SalesforceIntegration.Domain.Abstractions;
-using Modules.SalesforceIntegration.Domain.Enums;
-
 namespace Modules.SalesforceIntegration.Domain.Entities;
 
 public sealed class SalesforceEnvironmentStateEntity

@@ -1,12 +1,9 @@
-using FluentAssertions;
-using Modules.Common.Domain.Primitives;
-using Xunit;
-
 namespace MediSync.UnitTests;
 
+[TestClass]
 public sealed class ResultPrimitivesTests
 {
-    [Fact]
+    [TestMethod]
     public void Success_Result_Should_Expose_Value_And_No_Error()
     {
         var result = Result.Success("medisync-active");
@@ -17,7 +14,7 @@ public sealed class ResultPrimitivesTests
         result.Error.Should().Be(Error.None);
     }
 
-    [Fact]
+    [TestMethod]
     public void Success_Nullable_Result_Should_Expose_Null_Value()
     {
         var result = Result.Success<DateOnly?>(null);
@@ -27,7 +24,7 @@ public sealed class ResultPrimitivesTests
         result.Error.Should().Be(Error.None);
     }
 
-    [Fact]
+    [TestMethod]
     public void Failure_Result_Should_Expose_Typed_Error_And_Throw_On_Value_Access()
     {
         var validationError = Error.Validation("Practitioner.InvalidNpi", "NPI must contain 10 digits.");

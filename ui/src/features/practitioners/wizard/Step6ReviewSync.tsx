@@ -47,6 +47,9 @@ export function Step6ReviewSync({
   const validationIssues = publishValidation.success
     ? []
     : publishValidation.error.issues;
+  const canOpenPreflight = canPushSalesforce &&
+    currentValues.profileStatus === PROFILE_STATUS.COMPLETED &&
+    publishValidation.success;
 
   const isSignedWithin180Days = Boolean(
     currentValues.appealNoticeAcknowledged &&
@@ -372,7 +375,8 @@ export function Step6ReviewSync({
           ) : (
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
-              disabled={isActionSubmitting}
+              disabled={!publishValidation.success || isActionSubmitting}
+              title={!publishValidation.success ? 'Resolve all required CVO and PSV validation issues before marking Completed' : undefined}
               onClick={onMarkCompleted}
             >
               {isActionSubmitting ? 'Validating...' : 'Mark Completed'}
@@ -382,11 +386,13 @@ export function Step6ReviewSync({
 
         <Button
           variant={BUTTON_VARIANT.PRIMARY}
-          disabled={!canPushSalesforce || isActionSubmitting}
+          disabled={!canOpenPreflight || isActionSubmitting}
           title={
             !canPushSalesforce
               ? 'Requires salesforce:push permission'
-              : 'Inspect Composite JSON and push to MDHHS Salesforce'
+              : !canOpenPreflight
+                ? 'Complete all required CVO & PSV details and mark profile Completed before pushing to Salesforce'
+                : 'Inspect Composite JSON and push to Salesforce Production'
           }
           onClick={onOpenSyncDrawer}
         >

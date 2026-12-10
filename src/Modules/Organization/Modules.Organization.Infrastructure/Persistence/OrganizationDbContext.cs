@@ -1,10 +1,3 @@
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Modules.Organization.Domain.Entities;
-using Modules.Organization.Domain.ValueObjects;
-using Modules.Organization.Infrastructure.Abstractions;
-
 namespace Modules.Organization.Infrastructure.Persistence;
 
 public sealed class OrganizationDbContext(

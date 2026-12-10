@@ -1,7 +1,3 @@
-using FluentValidation;
-using Modules.Organization.Domain.Constants;
-using Modules.Organization.PublicApi.Contracts;
-
 namespace Modules.Organization.Features.Validation;
 
 public sealed class PatchOrganizationDraftValidator : AbstractValidator<PatchOrganizationDraftRequest>
@@ -83,6 +79,10 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
             .NotEmpty()
             .WithMessage("Primary Office City is required.");
 
+        RuleFor(document => document.OfficeAddress.State)
+            .NotEmpty()
+            .WithMessage("Primary Office State is required.");
+
         RuleFor(document => document.OfficeAddress.ZipCode)
             .NotEmpty()
             .WithMessage("Primary Office Zip Code is required.");
@@ -100,6 +100,10 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
         RuleFor(document => document.CredentialingContacts)
             .Must(contacts => contacts is not null && contacts.Count > 0)
             .WithMessage("At least one Credentialing Contact is required.");
+
+        RuleFor(document => document.CredentialingContacts)
+            .Must(contacts => contacts is not null && contacts.Any(contact => contact.IsPrimary))
+            .WithMessage("At least one Credentialing Contact must be marked Primary Contact.");
 
         RuleForEach(document => document.CredentialingContacts)
             .ChildRules(contact =>
@@ -172,12 +176,30 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
                             });
                     });
 
+                location.RuleFor(item => item.FacilityLicenseDocumentRef)
+                    .Must(HasValidDocumentRef)
+                    .When(item => item.LicensedFacility && item.FacilityLicenseConfirmed)
+                    .WithMessage("Facility License PDF evidence is required.");
+
                 location.RuleForEach(item => item.DirectServices)
                     .ChildRules(service =>
                     {
                         service.RuleFor(directService => directService.ServiceListingId)
                             .NotEmpty()
                             .WithMessage("Direct Service requires a Service Listing selection.");
+
+                        service.When(directService => directService.IsCertification, () =>
+                        {
+                            service.RuleFor(directService => directService.ServiceLocationLicenseNumber)
+                                .NotEmpty()
+                                .WithMessage("Service Location License Number is required for certification services.");
+                            service.RuleFor(directService => directService.ServiceLocationLicenseExpiration)
+                                .NotNull()
+                                .WithMessage("Service Location License Expiration is required for certification services.");
+                            service.RuleFor(directService => directService.ServiceLocationLicenseStatus)
+                                .NotEmpty()
+                                .WithMessage("Service Location License Status is required for certification services.");
+                        });
                     });
             });
     }
@@ -333,6 +355,10 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
 
     private void ConfigureStep5PsvRules()
     {
+        RuleFor(document => document.OrganizationPsvDetails.PsvRecordStatus)
+            .Equal(OrganizationPsvStatusCode.Complete)
+            .WithMessage("Organization PSV status must be Complete.");
+
         RuleFor(document => document.OrganizationPsvDetails.PrimarySourceVerifier)
             .NotEmpty()
             .WithMessage("Primary Source Verifier is required.");
