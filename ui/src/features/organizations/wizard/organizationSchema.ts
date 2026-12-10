@@ -4,7 +4,7 @@ import {
   EXPIRATION_RISK,
   type AccreditationBody,
   type OrganizationProfileRecord,
-} from '../../../data/mockProfiles';
+} from '../../../data/profileModels';
 import {
   PROFILE_STATUS,
   PSV_STATUS,
@@ -949,8 +949,8 @@ export function createDefaultOrganizationValues(
           : PSV_STATUS_DROPDOWN.IN_PROGRESS,
       psvCreationDate: '2026-12-01',
       psvCompletionDate: isCompletedOrPublished ? todayIso : '',
-      primarySourceVerifier: 'Sarah Jenkins, CVO Coordinator',
-      psvOwner: 'Aswin Admin',
+      primarySourceVerifier: '',
+      psvOwner: '',
       verifierAccreditingOrg: 'NCQA',
       otherAccreditingOrgDetails: '',
       mdhhsSanctionedCheck: {
@@ -1093,7 +1093,7 @@ export function createDefaultOrganizationValues(
     psvCreationDate: todayIso,
     psvCompletionDate: '',
     primarySourceVerifier: '',
-    psvOwner: 'Aswin Admin',
+    psvOwner: '',
     verifierAccreditingOrg: '',
     otherAccreditingOrgDetails: '',
     mdhhsSanctionedCheck: { checked: false, pdfDocument: null },

@@ -297,11 +297,6 @@ public static class DevelopmentDataSeeder
         ILogger? logger,
         CancellationToken cancellationToken)
     {
-        if (await dbContext.CredentialingDocuments.IgnoreQueryFilters().AnyAsync(cancellationToken))
-        {
-            return;
-        }
-
         var seedSpecs = new[]
         {
             new DocSeedSpec(EbonyLaraDocId, OwnerEntityType.Practitioner, EbonyPractitionerId, "lic-0", UcDocumentType.LaraLicense, "Ebony_Reynolds_LARA.pdf", today.AddDays(180), "068DOC000000001"),
@@ -315,7 +310,6 @@ public static class DevelopmentDataSeeder
         foreach (var spec in seedSpecs)
         {
             var pdfBytes = Encoding.ASCII.GetBytes($"%PDF-1.7\n% MediSync Seed Document: {spec.FileName}\n%%EOF\n");
-            var hash = Convert.ToHexString(SHA256.HashData(pdfBytes)).ToLowerInvariant();
             var blobPath = $"development/{spec.OwnerType.ToString().ToLowerInvariant()}/{spec.OwnerId:D}/{spec.DocType.ToString().ToLowerInvariant()}/{spec.DocId:D}.pdf";
 
             if (binaryStore is not null)
@@ -327,9 +321,21 @@ public static class DevelopmentDataSeeder
                 }
                 catch (Exception ex)
                 {
-                    logger?.LogWarning(ex, "Skipped seed blob upload for {BlobPath}; SQL document metadata was still seeded.", blobPath);
+                    logger?.LogWarning(ex, "Failed to reconcile seed blob {BlobPath}; document metadata will remain unavailable until upload succeeds.", blobPath);
                 }
             }
+        }
+
+        if (await dbContext.CredentialingDocuments.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        foreach (var spec in seedSpecs)
+        {
+            var pdfBytes = Encoding.ASCII.GetBytes($"%PDF-1.7\n% MediSync Seed Document: {spec.FileName}\n%%EOF\n");
+            var hash = Convert.ToHexString(SHA256.HashData(pdfBytes)).ToLowerInvariant();
+            var blobPath = $"development/{spec.OwnerType.ToString().ToLowerInvariant()}/{spec.OwnerId:D}/{spec.DocType.ToString().ToLowerInvariant()}/{spec.DocId:D}.pdf";
 
             var entity = CredentialingDocumentEntity.Create(
                 spec.DocId,

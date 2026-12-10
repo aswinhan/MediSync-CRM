@@ -407,7 +407,7 @@ export function DashboardPage() {
     try {
       const initialForm = createEmptyPractitionerDraft();
       initialForm.email = user?.email ?? '';
-      initialForm.psvOwner = user?.fullName ?? 'Aswin Admin';
+      initialForm.psvOwner = user?.fullName ?? '';
       const created = await credentialingApi.createPractitioner(
         mapFormValuesToBackendPractitionerDoc(initialForm),
       );
@@ -427,7 +427,7 @@ export function DashboardPage() {
     try {
       const initialForm = createEmptyOrganizationDraft();
       initialForm.primaryEmail = user?.email ?? '';
-      initialForm.psvOwner = user?.fullName ?? 'Aswin Admin';
+      initialForm.psvOwner = user?.fullName ?? '';
       const created = await credentialingApi.createOrganization(
         mapFormValuesToBackendOrganizationDoc(initialForm),
       );

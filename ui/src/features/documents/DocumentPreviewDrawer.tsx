@@ -16,7 +16,7 @@ import {
 import {
   VAULT_SF_SYNC_STATE,
   type VaultDocumentRecord,
-} from '../../data/mockProfiles';
+} from '../../data/profileModels';
 import {
   BADGE_VARIANT,
   BUTTON_VARIANT,

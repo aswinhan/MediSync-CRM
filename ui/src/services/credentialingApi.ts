@@ -32,6 +32,9 @@ export interface BackendDocumentReferenceDto {
   fileName: string | null;
   expirationDate: string | null;
   status: string | null;
+  sizeBytes?: number;
+  sha256Hash?: string;
+  documentCategory?: string | number;
 }
 
 export interface BackendPractitionerSummaryDto {
@@ -493,13 +496,18 @@ export interface BackendAccountSiteItemDto {
 }
 
 export interface BackendSalesforcePushResponse {
-  submissionJobId: string | null;
-  entityType: string;
-  entityId: string;
+  submissionJobId: string;
+  status: string;
+  dispatchTier: string | number;
+  environment: string | number;
   salesforceProfileId: string | null;
-  tier: string | number;
-  succeeded: boolean;
-  statusMessage: string;
+  totalSubrequests: number;
+  allOrNoneRolledBack: boolean;
+  failedSubrequestReferenceId: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdRecords: Array<{ referenceId: string; salesforceId: string | null; objectApiName: string; httpStatusCode: number }>;
+  documentToContentVersionIdMap?: Record<string, string> | null;
 }
 
 export function normalizeProfileStatusLabel(
@@ -969,7 +977,7 @@ export const credentialingApi = {
   ): Promise<BackendSalesforcePushResponse> {
     const response = await apiClient.post<BackendSalesforcePushResponse>(
       `/api/v1/salesforce/push/${entityType}/${id}`,
-      { dryRun: false },
+      { idempotencyKey: null, targetEnvironment: null },
     );
     return response.data;
   },

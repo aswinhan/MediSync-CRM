@@ -18,6 +18,9 @@ import {
 } from './pdfDocumentUtils';
 import { StatusBadge } from './StatusBadge';
 import { CustomDatePicker } from './CustomDatePicker';
+import { useDocumentUploadScope } from './DocumentUploadScope';
+import { moduleApi } from '../../services/moduleApi';
+import { extractApiErrorMessage } from '../../services/apiClient';
 
 export interface PdfDropzoneProps {
   label: string;
@@ -30,6 +33,8 @@ export interface PdfDropzoneProps {
   onFileRemove?: () => void;
   onExpirationDateChange?: (nextDate: string) => void;
   onPreviewRequest?: (file: AttachedPdfFile) => void;
+  documentCategory?: 'CvoApplication' | 'PsvVerification';
+  childItemKey?: string;
   errorMessage?: string;
   disabled?: boolean;
   className?: string;
@@ -46,6 +51,8 @@ export function PdfDropzone({
   onFileRemove,
   onExpirationDateChange,
   onPreviewRequest,
+  documentCategory,
+  childItemKey,
   errorMessage,
   disabled = false,
   className = '',
@@ -55,11 +62,38 @@ export function PdfDropzone({
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
   const [localValidationError, setLocalValidationError] = useState<string>('');
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const uploadScope = useDocumentUploadScope();
 
   const computedStatus = deriveDocumentStatus(attachedFile, expirationDate);
   const effectiveError = errorMessage || localValidationError;
 
-  function validateAndAcceptFile(candidateFile: File) {
+  function resolveDocumentType(): string {
+    const normalized = label.toLowerCase();
+    if (normalized.includes('malpractice')) return 'CurrentMalpracticeInsuranceCoverage';
+    if (normalized.includes('certificate of liability')) return 'CertificateOfLiability';
+    if (normalized.includes('professional liability')) return 'ProfessionalLiability';
+    if (normalized.includes('commercial liability')) return 'CommercialLiability';
+    if (normalized.includes('workers')) return 'WorkersCompensation';
+    if (normalized.includes('cyber')) return 'CyberLiabilityIfApplicable';
+    if (normalized.includes('w-9') || normalized.includes('w9')) return 'W9';
+    if (normalized.includes('disclosure')) return 'DisclosureForm';
+    if (normalized.includes('accreditation')) return 'ProfessionalLiability';
+    if (normalized.includes('ichat')) return 'IchatBackgroundCheck';
+    if (normalized.includes('workforce')) return 'WorkforceBackgroundCheck';
+    if (normalized.includes('medicare opt')) return 'MedicareOptOut';
+    if (normalized.includes('sanction')) return 'MdhhsSanctionedProviderCheck';
+    if (normalized.includes('inspector general') || normalized.includes('oig')) return 'OfficeOfInspectorGeneralCheck';
+    if (normalized.includes('sam.gov') || normalized.includes('sam gov')) return 'SamGovCheck';
+    if (normalized.includes('mi public') || normalized.includes('mi psor')) return 'MiPublicSexOffenderRegistryCheck';
+    if (normalized.includes('national sex')) return 'NationalSexOffenderRegistryCheck';
+    if (normalized.includes('transcript') || normalized.includes('degree')) return 'OfficialTranscriptFromAccreditedSchool';
+    if (normalized.includes('lara') || normalized.includes('license')) return 'LaraLicense';
+    if (normalized.includes('work history') || normalized.includes('resume')) return 'FiveYearWorkHistory';
+    return 'CertificateOfLiability';
+  }
+
+  async function validateAndAcceptFile(candidateFile: File) {
     const isPdfExtension = candidateFile.name.toLowerCase().endsWith('.pdf');
     const isPdfMimeType =
       candidateFile.type === 'application/pdf' || candidateFile.type === '';
@@ -77,14 +111,53 @@ export function PdfDropzone({
       return;
     }
 
-    setLocalValidationError('');
     const objectUrl = URL.createObjectURL(candidateFile);
-    onFileSelect({
+    const localFile: AttachedPdfFile = {
       fileName: candidateFile.name,
       fileSizeBytes: candidateFile.size,
       previewUrl: objectUrl,
       rawFile: candidateFile,
-    });
+    };
+    setLocalValidationError('');
+
+    if (!uploadScope) {
+      onFileSelect(localFile);
+      return;
+    }
+    if (!uploadScope.ownerEntityId) {
+      URL.revokeObjectURL(objectUrl);
+      setLocalValidationError('The profile must finish loading before uploading documents.');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', candidateFile);
+      formData.append('ownerEntityType', uploadScope.ownerEntityType);
+      formData.append('ownerEntityId', uploadScope.ownerEntityId);
+      formData.append('ucDocumentType', resolveDocumentType());
+      formData.append('documentCategory', documentCategory ?? 'CvoApplication');
+      formData.append('childItemKey', childItemKey ?? label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+      if (expirationDate) formData.append('expirationDate', expirationDate);
+      const reference = (await moduleApi.uploadDocument(formData)).data;
+      onFileSelect({
+        ...localFile,
+        documentId: reference.documentId,
+        fileName: reference.fileName,
+        fileSizeBytes: reference.sizeBytes,
+        sizeBytes: reference.sizeBytes,
+        sha256Hash: reference.sha256Hash,
+        documentCategory: reference.documentCategory,
+        childItemKey: reference.childItemKey,
+        previewUrl: objectUrl,
+      });
+    } catch (error) {
+      URL.revokeObjectURL(objectUrl);
+      setLocalValidationError(extractApiErrorMessage(error, 'PDF upload failed.'));
+    } finally {
+      setIsUploading(false);
+    }
   }
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -171,7 +244,7 @@ export function PdfDropzone({
         ref={fileInputRef}
         type="file"
         accept=".pdf,application/pdf"
-        disabled={disabled}
+        disabled={disabled || isUploading}
         onChange={handleFileInputChange}
         className="hidden"
         aria-label={`Upload ${label} PDF`}
@@ -180,7 +253,7 @@ export function PdfDropzone({
       {!attachedFile ? (
         <button
           type="button"
-          disabled={disabled}
+          disabled={disabled || isUploading}
           onClick={() => fileInputRef.current?.click()}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -243,6 +316,9 @@ export function PdfDropzone({
             )}
           </div>
         </div>
+      )}
+      {isUploading && (
+        <p role="status" className="font-body text-body-sm text-primary">Uploading PDF to the Document Vault…</p>
       )}
 
       {onExpirationDateChange && (

@@ -87,7 +87,11 @@ public sealed class SyncQueueWorkflowService(
         string? entityType,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? readinessStatus = null,
+        string? payloadTier = null,
+        string? sortBy = null,
+        string? sortDir = null)
     {
         var normalizedPage = Math.Max(1, page);
         var normalizedPageSize = Math.Clamp(pageSize, 1, 200);
@@ -99,6 +103,10 @@ public sealed class SyncQueueWorkflowService(
             return await QueryHistoryAsync(
                 search,
                 normalizedEntityFilter,
+                readinessStatus,
+                payloadTier,
+                sortBy,
+                sortDir,
                 normalizedPage,
                 normalizedPageSize,
                 cancellationToken);
@@ -107,6 +115,10 @@ public sealed class SyncQueueWorkflowService(
         return await QueryReadyAndFailedAsync(
             search,
             normalizedEntityFilter,
+            readinessStatus,
+            payloadTier,
+            sortBy,
+            sortDir,
             normalizedPage,
             normalizedPageSize,
             cancellationToken);
@@ -255,6 +267,10 @@ public sealed class SyncQueueWorkflowService(
     private async Task<Result<PagedResult<SyncQueueItemDto>>> QueryReadyAndFailedAsync(
         string? search,
         SubmissionEntityTypeCode? entityFilter,
+        string? readinessStatus,
+        string? payloadTier,
+        string? sortBy,
+        string? sortDir,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -338,17 +354,8 @@ public sealed class SyncQueueWorkflowService(
                 item.EntityId.ToString().Contains(term, StringComparison.OrdinalIgnoreCase));
         }
 
-        var ordered = filtered
-            .OrderByDescending(item => item.LastActivityUtc)
-            .ToArray();
-
-        var totalCount = ordered.Length;
-        var pageSlice = ordered
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToArray();
-
-        var pageEntityIds = pageSlice.Select(item => item.EntityId).ToArray();
+        var candidates = filtered.ToArray();
+        var pageEntityIds = candidates.Select(item => item.EntityId).ToArray();
         var latestJobsByEntity = pageEntityIds.Length == 0
             ? new Dictionary<Guid, LatestJobInfo>()
             : (await dbContext.SubmissionJobs
@@ -360,8 +367,8 @@ public sealed class SyncQueueWorkflowService(
                 .GroupBy(job => job.EntityId)
                 .ToDictionary(group => group.Key, group => group.First());
 
-        var items = new List<SyncQueueItemDto>(pageSlice.Length);
-        foreach (var candidate in pageSlice)
+        var items = new List<SyncQueueItemDto>(candidates.Length);
+        foreach (var candidate in candidates)
         {
             var sfType = candidate.EntityType == SubmissionEntityTypeCode.Practitioner
                 ? SalesforceSyncEntityType.Practitioner
@@ -383,6 +390,7 @@ public sealed class SyncQueueWorkflowService(
             if (preflight.IsSuccess)
             {
                 recommendedTier = (SubmissionDispatchTierCode)preflight.Value.DispatchTier;
+                errorCount += preflight.Value.Warnings.Count;
                 estimatedSubrequests = preflight.Value.TotalSubrequests;
                 estimatedBase64Bytes = EstimateBase64Bytes(preflight.Value.TotalRawPdfBytes);
                 changeLogSummary = preflight.Value.GeneratedChangeLogSummary;
@@ -417,16 +425,16 @@ public sealed class SyncQueueWorkflowService(
                 candidate.LastActivityUtc));
         }
 
-        return Result.Success(new PagedResult<SyncQueueItemDto>(
-            items,
-            page,
-            pageSize,
-            totalCount));
+        return Result.Success(FilterSortAndPage(items, readinessStatus, payloadTier, sortBy, sortDir, page, pageSize));
     }
 
     private async Task<Result<PagedResult<SyncQueueItemDto>>> QueryHistoryAsync(
         string? search,
         SubmissionEntityTypeCode? entityFilter,
+        string? readinessStatus,
+        string? payloadTier,
+        string? sortBy,
+        string? sortDir,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -456,11 +464,8 @@ public sealed class SyncQueueWorkflowService(
         }
 
         var filteredList = filtered.ToArray();
-        var totalCount = filteredList.Length;
 
         var items = filteredList
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
             .Select(job =>
             {
                 var failed = job.Status is SubmissionJobStatus.Failed or SubmissionJobStatus.RolledBack or SubmissionJobStatus.DeadLettered;
@@ -489,12 +494,68 @@ public sealed class SyncQueueWorkflowService(
             })
             .ToArray();
 
-        return Result.Success(new PagedResult<SyncQueueItemDto>(
-            items,
-            page,
-            pageSize,
-            totalCount));
+        return Result.Success(FilterSortAndPage(items, readinessStatus, payloadTier, sortBy, sortDir, page, pageSize));
     }
+
+    private static PagedResult<SyncQueueItemDto> FilterSortAndPage(
+        IEnumerable<SyncQueueItemDto> source,
+        string? readinessStatus,
+        string? payloadTier,
+        string? sortBy,
+        string? sortDir,
+        int page,
+        int pageSize)
+    {
+        IEnumerable<SyncQueueItemDto> filtered = source;
+        var normalizedReadiness = readinessStatus?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(normalizedReadiness))
+        {
+            filtered = normalizedReadiness switch
+            {
+                "passed" => filtered.Where(item => item.ReadinessPassed && !item.IsPostPublishAmendment && !IsFailed(item)),
+                "errors" => filtered.Where(item => !item.ReadinessPassed && !IsFailed(item)),
+                "amendment" => filtered.Where(item => item.IsPostPublishAmendment && item.ReadinessPassed && !IsFailed(item)),
+                "failed" => filtered.Where(IsFailed),
+                "synced" => filtered.Where(item => item.SyncStatus.Contains("synced", StringComparison.OrdinalIgnoreCase) || string.Equals(item.JobStatus, SubmissionJobStatus.Succeeded.ToString(), StringComparison.OrdinalIgnoreCase)),
+                _ => filtered,
+            };
+        }
+
+        var normalizedTier = payloadTier?.Trim().Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+        if (!string.IsNullOrEmpty(normalizedTier))
+        {
+            filtered = filtered.Where(item => normalizedTier switch
+            {
+                "tier1composite" or "standardcomposite" or "0" => item.RecommendedTier == SubmissionDispatchTierCode.StandardComposite,
+                "tier2collections" or "compressedcollections" or "1" => item.RecommendedTier == SubmissionDispatchTierCode.CompressedCollections,
+                "tier3compositegraph" or "compositegraphmultipart" or "2" => item.RecommendedTier == SubmissionDispatchTierCode.CompositeGraphMultipart,
+                _ => true,
+            });
+        }
+
+        var descending = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        var normalizedSort = sortBy?.Trim().ToLowerInvariant();
+        IOrderedEnumerable<SyncQueueItemDto> ordered = normalizedSort switch
+        {
+            "displayname" => descending ? filtered.OrderByDescending(item => item.DisplayName, StringComparer.OrdinalIgnoreCase) : filtered.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase),
+            "salesforceprofileid" => descending ? filtered.OrderByDescending(item => item.SalesforceProfileId, StringComparer.OrdinalIgnoreCase) : filtered.OrderBy(item => item.SalesforceProfileId, StringComparer.OrdinalIgnoreCase),
+            "readinessstatus" or "readinesslabel" => descending ? filtered.OrderByDescending(item => item.ValidationErrorCount).ThenByDescending(item => item.ReadinessPassed) : filtered.OrderBy(item => item.ValidationErrorCount).ThenByDescending(item => item.ReadinessPassed),
+            "payloadtier" or "dispatchtierlabel" or "recommendedtier" => descending ? filtered.OrderByDescending(item => item.RecommendedTier) : filtered.OrderBy(item => item.RecommendedTier),
+            "lastattemptlabel" or "lastactivityutc" or "timestamp" => descending ? filtered.OrderByDescending(item => item.LastActivityUtc) : filtered.OrderBy(item => item.LastActivityUtc),
+            _ => descending ? filtered.OrderByDescending(item => item.LastActivityUtc) : filtered.OrderBy(item => item.LastActivityUtc),
+        };
+
+        var items = ordered.ThenBy(item => item.EntityId).ToArray();
+        var totalCount = items.Length;
+        var pageItems = items.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+        return new PagedResult<SyncQueueItemDto>(pageItems, page, pageSize, totalCount);
+    }
+
+    private static bool IsFailed(SyncQueueItemDto item) =>
+        item.SyncStatus.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+        (item.JobStatus?.Contains("failed", StringComparison.OrdinalIgnoreCase) ?? false) ||
+        (item.JobStatus?.Contains("rollback", StringComparison.OrdinalIgnoreCase) ?? false) ||
+        (item.JobStatus?.Contains("deadletter", StringComparison.OrdinalIgnoreCase) ?? false);
 
     private static SubmissionEntityTypeCode? ParseEntityFilter(string? entityType)
     {

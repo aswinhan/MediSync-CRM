@@ -3,7 +3,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button } from '../../../components/ui';
+import { Button, DocumentUploadScopeProvider } from '../../../components/ui';
 import {
   WizardShellLayout,
   type WizardStepDescriptor,
@@ -129,7 +129,7 @@ export function PractitionerWizardPage() {
         createdDraftOnceRef.current = true;
         const initialDraft = createEmptyPractitionerDraft();
         initialDraft.email = user?.email ?? '';
-        initialDraft.psvOwner = user?.fullName ?? 'Aswin Admin';
+        initialDraft.psvOwner = user?.fullName ?? '';
         const res = await credentialingApi.createPractitioner(
           mapFormValuesToBackendPractitionerDoc(initialDraft),
         );
@@ -343,9 +343,9 @@ export function PractitionerWizardPage() {
       applyBackendDetail(refreshed.data, refreshed.etag);
       setIsSyncDrawerOpen(false);
       setWizardToast(
-        pushResult.succeeded
-          ? 'Pushed Composite v59.0 payload to MDHHS Salesforce.'
-          : pushResult.statusMessage || 'Salesforce push queued/failed.',
+        pushResult.errorMessage
+          ? `Salesforce push ${pushResult.status}: ${pushResult.errorMessage}`
+          : `Salesforce push ${pushResult.status} via ${pushResult.dispatchTier}.`,
       );
     } catch (error) {
       setWizardToast(
@@ -358,6 +358,9 @@ export function PractitionerWizardPage() {
 
   return (
     <FormProvider {...formMethods}>
+      <DocumentUploadScopeProvider
+        value={{ ownerEntityType: 'Practitioner', ownerEntityId: activeProfileId }}
+      >
       <WizardShellLayout
         profileTypeLabel="Practitioner Profile"
         entityTitle={entityTitle}
@@ -507,6 +510,7 @@ export function PractitionerWizardPage() {
           {wizardToast}
         </div>
       )}
+      </DocumentUploadScopeProvider>
     </FormProvider>
   );
 }

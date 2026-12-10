@@ -43,7 +43,7 @@ import {
   CustomSelect,
   StatusBadge,
 } from '../../components/ui';
-import { EXPIRATION_RISK } from '../../data/mockProfiles';
+import { EXPIRATION_RISK } from '../../data/profileModels';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import {
   credentialingApi,
@@ -384,9 +384,9 @@ export function PractitionerDirectoryPage() {
           record.id,
         );
         setToastMessage(
-          result.succeeded
-            ? `Pushed ${record.fullName} to MDHHS Salesforce.`
-            : result.statusMessage || `Sync failed for ${record.fullName}.`,
+          result.errorMessage
+            ? `Salesforce push ${result.status}: ${result.errorMessage}`
+            : `Pushed ${record.fullName} to MDHHS Salesforce (${result.status}).`,
         );
         await fetchPractitioners();
       } catch (error) {
@@ -425,7 +425,7 @@ export function PractitionerDirectoryPage() {
     try {
       const initialForm = createEmptyPractitionerDraft();
       initialForm.email = user?.email ?? '';
-      initialForm.psvOwner = user?.fullName ?? 'Aswin Admin';
+      initialForm.psvOwner = user?.fullName ?? '';
       const created = await credentialingApi.createPractitioner(
         mapFormValuesToBackendPractitionerDoc(initialForm),
       );

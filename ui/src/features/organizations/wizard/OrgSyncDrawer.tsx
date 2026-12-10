@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,7 +9,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Button, SlideOverDrawer, StatusBadge } from '../../../components/ui';
-import { ACCOUNT_SITE_OPTIONS } from '../../../constants/organizationCatalogs';
+import { extractApiErrorMessage } from '../../../services/apiClient';
+import { formatSalesforceDispatchTier, moduleApi, type SalesforcePreflightResponse } from '../../../services/moduleApi';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -125,8 +126,21 @@ export function OrgSyncDrawer({
   isEditAmendment,
   onPushToSalesforce,
 }: OrgSyncDrawerProps) {
-  const [simulatedMultiSiteCount, setSimulatedMultiSiteCount] =
-    useState<number>(0);
+  const [preflight, setPreflight] = useState<SalesforcePreflightResponse | null>(null);
+  const [isLoadingPreflight, setIsLoadingPreflight] = useState<boolean>(false);
+  const [preflightError, setPreflightError] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen || !formValues.recordId) { setPreflight(null); return; }
+    let active = true;
+    setIsLoadingPreflight(true);
+    setPreflightError('');
+    void moduleApi.getSalesforcePreflight('organization', formValues.recordId)
+      .then(({ data }) => { if (active) setPreflight(data); })
+      .catch((error: unknown) => { if (active) setPreflightError(extractApiErrorMessage(error, 'Preflight failed.')); })
+      .finally(() => { if (active) setIsLoadingPreflight(false); });
+    return () => { active = false; };
+  }, [isOpen, formValues.recordId]);
 
   const directServicesCount = formValues.serviceLocations.reduce(
     (acc, locationItem) => acc + locationItem.directServices.length,
@@ -149,10 +163,8 @@ export function OrgSyncDrawer({
     formValues.psvLaraLicensePdf,
   ].filter(Boolean).length;
 
-  const effectiveSiteCount =
-    formValues.serviceLocations.length + simulatedMultiSiteCount;
-  const effectiveServicesCount =
-    directServicesCount + simulatedMultiSiteCount * 3;
+  const effectiveSiteCount = formValues.serviceLocations.length;
+  const effectiveServicesCount = directServicesCount;
 
   const breakdownRows: readonly SubrequestBreakdownRow[] = [
     {
@@ -197,14 +209,17 @@ export function OrgSyncDrawer({
     (sum, rowItem) => sum + rowItem.count,
     0,
   );
-  const usesCompositeGraph = totalSubrequests > 25;
+  const effectiveSubrequestCount = preflight?.totalSubrequests ?? totalSubrequests;
+  const usesCompositeGraph = preflight
+    ? preflight.dispatchTier === 2 || String(preflight.dispatchTier).toLowerCase().includes('graph')
+    : totalSubrequests > 25;
 
   const changeLogLines = useMemo(
     () => buildChangeLogLines(formValues, baselineSnapshot),
     [formValues, baselineSnapshot],
   );
 
-  const canPush = hasPushPermission && validationIssueCount === 0;
+  const canPush = hasPushPermission && validationIssueCount === 0 && !isLoadingPreflight && Boolean(preflight) && (preflight?.warnings.length ?? 1) === 0;
 
   return (
     <SlideOverDrawer
@@ -214,13 +229,9 @@ export function OrgSyncDrawer({
       headerBadge={
         <StatusBadge
           variant={
-            usesCompositeGraph ? BADGE_VARIANT.PSV : BADGE_VARIANT.INFO
+            preflight?.warnings.length === 0 ? BADGE_VARIANT.VERIFIED : usesCompositeGraph ? BADGE_VARIANT.PSV : BADGE_VARIANT.INFO
           }
-          label={
-            usesCompositeGraph
-              ? 'Tier 3: Composite Graph'
-              : 'Tier 1: Standard Composite'
-          }
+          label={preflight ? formatSalesforceDispatchTier(preflight.dispatchTier) : usesCompositeGraph ? 'Tier 3: Composite Graph' : 'Tier 1: Standard Composite'}
         />
       }
       footer={
@@ -247,6 +258,9 @@ export function OrgSyncDrawer({
       }
     >
       <div className="space-y-5">
+        {isLoadingPreflight && <p role="status" className="text-body-sm text-on-surface-muted">Running MDHHS preflight…</p>}
+        {preflightError && <p role="alert" className="text-body-sm text-error">{preflightError}</p>}
+        {preflight && <div className="rounded-lg border border-border-subtle bg-surface p-3.5 space-y-1"><StatusBadge variant={preflight.warnings.length === 0 ? BADGE_VARIANT.VERIFIED : BADGE_VARIANT.ERROR} label={preflight.warnings.length === 0 ? 'MDHHS Validation Passed' : `${preflight.warnings.length} MDHHS Warning(s)`} />{preflight.warnings.map((warning, index) => <p key={`${index}-${warning}`} className="text-body-sm text-error">{warning}</p>)}<p className="text-body-sm text-on-surface-muted">{preflight.totalAttachments} attachments • {preflight.totalSubrequests} subrequests • {preflight.totalRawPdfBytes.toLocaleString()} PDF bytes</p></div>}
         {!hasPushPermission ? (
           <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error-subtle p-3.5 text-body-md text-on-error-subtle">
             <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -257,29 +271,20 @@ export function OrgSyncDrawer({
           </div>
         ) : null}
 
-        {validationIssueCount > 0 ? (
+        {validationIssueCount > 0 || (preflight?.warnings.length ?? 0) > 0 ? (
           <div className="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning-subtle p-3.5 text-body-md text-on-warning-subtle">
-            <AlertTriangle
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <p>
-              {validationIssueCount} strict MDHHS validation error(s) remain.
-              Resolve highlighted items on previous steps before pushing.
-            </p>
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div>
+              {validationIssueCount > 0 && <p>{validationIssueCount} wizard validation error(s) remain. Resolve highlighted items before pushing.</p>}
+              {preflight?.warnings.map((warning, index) => <p key={`${index}-${warning}`}>{warning}</p>)}
+            </div>
           </div>
-        ) : (
+        ) : preflight ? (
           <div className="flex items-start gap-2.5 rounded-lg border border-success/30 bg-success-subtle p-3.5 text-body-md text-on-success-subtle">
-            <CheckCircle2
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <p>
-              All Region 4 organizational, multi-site, disclosure, and PSV
-              pre-flight checks passed.
-            </p>
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <p>Server-side MDHHS preflight checks passed for this organization.</p>
           </div>
-        )}
+        ) : null}
 
         {/* Routing Tier Decision Box */}
         <div className="rounded-xl border border-border-subtle bg-surface-subtle/60 p-4">
@@ -294,62 +299,21 @@ export function OrgSyncDrawer({
               </h4>
             </div>
             <span className="font-mono text-body-md font-bold tabular-nums text-on-surface">
-              {totalSubrequests} Subrequests
+              {effectiveSubrequestCount} Subrequests
             </span>
           </div>
 
           <p className="mt-1.5 text-body-sm text-on-surface-muted">
-            {usesCompositeGraph ? (
-              <>
-                Exceeds 25-subrequest Standard Composite ceiling &mdash;
-                automatically upgraded to{' '}
-                <strong className="font-mono text-tertiary">
-                  /services/data/v59.0/composite/graph
-                </strong>{' '}
-                (up to 500 subrequests, zero redundant Service Location GET
-                calls).
-              </>
+            {preflight ? (
+              <>Server-selected {formatSalesforceDispatchTier(preflight.dispatchTier)}; {preflight.estimatedCollectionsBatches} estimated collection batch(es), {preflight.totalAttachments} PDF attachment(s).</>
+            ) : usesCompositeGraph ? (
+              <>The current estimate uses <strong className="font-mono text-tertiary">/services/data/v59.0/composite/graph</strong>.</>
             ) : (
-              <>
-                Within 25-subrequest threshold &mdash; using{' '}
-                <strong className="font-mono text-primary">
-                  /services/data/v59.0/composite
-                </strong>{' '}
-                with atomic <span className="font-mono">allOrNone: true</span>.
-              </>
+              <>The current estimate uses <strong className="font-mono text-primary">/services/data/v59.0/composite</strong>.</>
             )}
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
-            <span className="text-micro font-medium text-on-surface-muted">
-              Preview Scale Simulator ({ACCOUNT_SITE_OPTIONS.length} Regional
-              Sites max):
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSimulatedMultiSiteCount(0)}
-                className={`rounded px-2 py-0.5 text-micro font-semibold ${
-                  simulatedMultiSiteCount === 0
-                    ? 'bg-secondary text-on-secondary'
-                    : 'bg-surface text-on-surface-muted border border-border'
-                }`}
-              >
-                Actual ({formValues.serviceLocations.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSimulatedMultiSiteCount(5)}
-                className={`rounded px-2 py-0.5 text-micro font-semibold ${
-                  simulatedMultiSiteCount === 5
-                    ? 'bg-tertiary text-on-tertiary'
-                    : 'bg-surface text-on-surface-muted border border-border'
-                }`}
-              >
-                +5 Sites (&gt;25 Tier 3)
-              </button>
-            </div>
-          </div>
+
         </div>
 
         {/* Subrequest Payload Breakdown */}
@@ -406,9 +370,13 @@ export function OrgSyncDrawer({
             />
           </div>
           <pre className="max-h-44 overflow-auto rounded-lg border border-border bg-secondary p-3 font-mono text-micro/relaxed text-slate-200">
-            {changeLogLines.join('\n')}
+            {preflight?.generatedChangeLogSummary ?? changeLogLines.join('\n')}
           </pre>
         </div>
+        <details className="rounded-lg border border-border-subtle bg-surface-dark text-on-primary overflow-hidden">
+          <summary className="px-3 py-2 cursor-pointer border-b border-secondary font-semibold">Inspect redacted Composite / Graph JSON</summary>
+          <pre className="max-h-64 overflow-auto p-3 font-mono text-micro/relaxed text-neutral">{JSON.stringify({ endpoint: usesCompositeGraph ? '/services/data/v59.0/composite/graph' : '/services/data/v59.0/composite', dispatchTier: preflight?.dispatchTier ?? null, totalSubrequests: preflight?.totalSubrequests ?? effectiveSubrequestCount, FirstPublishLocationId: '@{refAccount.id}', Complete_ChangeLog__c: preflight?.generatedChangeLogSummary ?? '[PREVIEW UNAVAILABLE]', authorization: '[REDACTED]', sensitivePayloadFields: '[REDACTED] — generated server-side' }, null, 2)}</pre>
+        </details>
       </div>
     </SlideOverDrawer>
   );

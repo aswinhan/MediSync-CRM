@@ -515,6 +515,7 @@ export function Step3LicensesBackground() {
                   render={({ field, fieldState }) => (
                     <PdfDropzone
                       label="Upload License / Certificate PDF"
+                      childItemKey={`license-${licenseIndex + 1}`}
                       required
                       attachedFile={field.value}
                       expirationDate={currentLicense?.expirationDate ?? ''}
@@ -714,6 +715,7 @@ export function Step3LicensesBackground() {
           render={({ field, fieldState }) => (
             <ExpandableVerificationUploadCard
               id="practitioner-coi-checkbox"
+              documentCategory="CvoApplication"
               label="Certificate of Liability *"
               helperText="General Liability, Professional Liability (Required $1 Million Per Occurrence)"
               checked={Boolean(certificateOfLiabilityChecked)}

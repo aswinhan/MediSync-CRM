@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -48,19 +48,19 @@ import {
   type AuditActionType,
   type AuditFieldDiff,
   type AuditTrailEventRecord,
-} from '../../data/mockProfiles';
-import { useProfileStore } from '../../services/profileStore';
+} from '../../data/profileModels';
+import { extractApiErrorMessage } from '../../services/apiClient';
+import { moduleApi, type AuditEventDetailDto, type AuditEventSummaryDto, type AuditSummaryDto } from '../../services/moduleApi';
+import { formatRelativeTimeFromUtc } from '../../services/credentialingApi';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
   BUTTON_VARIANT,
   ENTITY_TYPE,
   type BadgeVariant,
+  USER_ROLE,
 } from '../../types/constants';
-import {
-  exportRecordsAsCsv,
-  exportRecordsAsJson,
-} from '../../utils/exportHelpers';
+import { exportRecordsAsJson } from '../../utils/exportHelpers';
 import { PERMISSION_KEY, useAuth } from '../auth';
 
 const AUDIT_CATEGORY = {
@@ -171,30 +171,45 @@ const columnHelper = createColumnHelper<
 function resolveFieldDiffs(
   eventItem: AuditTrailEventRecord,
 ): readonly AuditFieldDiff[] {
-  if (eventItem.fieldDiffs && eventItem.fieldDiffs.length > 0) {
-    return eventItem.fieldDiffs;
-  }
-  return [
-    {
-      fieldApiName: 'Audit_Action_Summary__c',
-      beforeValue: 'Prior Recorded State',
-      afterValue: eventItem.summary,
-    },
-    {
-      fieldApiName: 'Target_Entity__c',
-      beforeValue: eventItem.entityType,
-      afterValue: eventItem.entityLabel,
-    },
-    ...(eventItem.reason
-      ? [
-          {
-            fieldApiName: 'Administrative_Reason__c',
-            beforeValue: '—',
-            afterValue: eventItem.reason,
-          },
-        ]
-      : []),
-  ];
+  return eventItem.fieldDiffs ?? [];
+}
+
+function mapAuditAction(value: string | number): AuditActionType {
+  const normalized = String(value).toLowerCase();
+  if (normalized === '0' || normalized === 'created') return AUDIT_ACTION_TYPE.CREATE;
+  if (normalized === '8' || normalized === 'pullexecuted' || normalized.includes('pull')) return AUDIT_ACTION_TYPE.SALESFORCE_PULL;
+  if (normalized === '9' || normalized === '10' || normalized === 'pushqueued' || normalized === 'pushsucceeded' || normalized.includes('push')) return AUDIT_ACTION_TYPE.SALESFORCE_PUSH;
+  if (normalized === '11' || normalized === 'pushfailed') return AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED;
+  if (normalized === '20' || normalized === 'servicecatalogsynced') return AUDIT_ACTION_TYPE.CATALOG_SYNC;
+  if (normalized === '4' || normalized === '18' || normalized === 'softdeleted' || normalized === 'documentarchived') return AUDIT_ACTION_TYPE.DELETE;
+  if (normalized === '5' || normalized === '6' || normalized === '7' || normalized.includes('document')) return AUDIT_ACTION_TYPE.PSV_VERIFY;
+  return AUDIT_ACTION_TYPE.UPDATE;
+}
+
+function mapAuditEvent(row: AuditEventSummaryDto | AuditEventDetailDto): AuditTrailEventRecord {
+  const actionType = mapAuditAction(row.action);
+  const actorRoleName = row.actorRoleSnapshot.split(',')[0]?.trim() ?? '';
+  const validRoles: readonly string[] = Object.values(USER_ROLE);
+  const actorRole = (validRoles.includes(actorRoleName) ? actorRoleName : USER_ROLE.READ_ONLY_VIEWER) as AuditTrailEventRecord['actorRole'];
+  const detail = 'beforeAfterDiff' in row ? row : null;
+  return {
+    id: row.eventId,
+    timestampIso: row.timestampUtc,
+    timestampRelative: formatRelativeTimeFromUtc(row.timestampUtc),
+    actorName: row.actorEmail,
+    actorRole,
+    actionType,
+    entityType: row.entityType.toLowerCase() === 'practitioner' ? ENTITY_TYPE.PRACTITIONER : row.entityType.toLowerCase() === 'organization' ? ENTITY_TYPE.ORGANIZATION : 'System',
+    entityId: row.entityId,
+    entityLabel: row.entityDisplayName,
+    summary: row.reason ?? `${actionType} — ${row.entityDisplayName}`,
+    reason: row.reason ?? undefined,
+    correlationId: row.correlationId,
+    sha256Hash: row.currentRowHash,
+    fieldDiffs: detail?.beforeAfterDiff.map((diff) => ({ fieldApiName: diff.fieldPath || diff.fieldLabel, beforeValue: diff.beforeValue, afterValue: diff.afterValue })),
+    changeLogLines: detail?.completeChangeLogPreview.split(/\r?\n/),
+    dotTone: actionType === AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED || actionType === AUDIT_ACTION_TYPE.DELETE ? 'error' : actionType === AUDIT_ACTION_TYPE.SALESFORCE_PUSH ? 'success' : 'primary',
+  };
 }
 
 function resolveChangeLogText(eventItem: AuditTrailEventRecord): string {
@@ -214,7 +229,6 @@ function resolveChangeLogText(eventItem: AuditTrailEventRecord): string {
 }
 
 export function AuditLogPage() {
-  const { auditEvents } = useProfileStore();
   const { hasPermission } = useAuth();
   const canExportAudit = hasPermission(PERMISSION_KEY.AUDIT_EXPORT);
 
@@ -242,69 +256,66 @@ export function AuditLogPage() {
 
   const [selectedEvent, setSelectedEvent] =
     useState<AuditTrailEventRecord | null>(null);
+  const [auditEvents, setAuditEvents] = useState<AuditTrailEventRecord[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [auditSummary, setAuditSummary] = useState<AuditSummaryDto>({ totalLoggedEvents30d: 0, profilesCreatedAndPublished: 0, salesforceDispatchesCount: 0, salesforceSuccessRatePercent: 0, adminDeletesAndRbacChangesCount: 0 });
+  const [isLoadingAudit, setIsLoadingAudit] = useState<boolean>(true);
+  const [auditError, setAuditError] = useState<string>('');
+  const [chainValid, setChainValid] = useState<boolean | null>(null);
+  const [chainVerifiedCount, setChainVerifiedCount] = useState<number>(0);
+  const [isVerifyingChain, setIsVerifyingChain] = useState<boolean>(false);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
   const [copiedNotice, setCopiedNotice] = useState<boolean>(false);
 
   const columnsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const filteredEvents = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    return auditEvents.filter((eventItem) => {
-      const matchesCategory =
-        categoryFilter === AUDIT_CATEGORY.ALL ||
-        deriveAuditCategory(eventItem.actionType) === categoryFilter;
-      const matchesAction =
-        actionFilter === 'ALL' || eventItem.actionType === actionFilter;
-      const matchesEntity =
-        entityFilter === 'ALL' || eventItem.entityType === entityFilter;
-      const eventDate = eventItem.timestampIso.slice(0, 10);
-      const matchesFrom = !dateFrom || eventDate >= dateFrom;
-      const matchesTo = !dateTo || eventDate <= dateTo;
-      const matchesSearch =
-        !normalizedQuery ||
-        eventItem.actorName.toLowerCase().includes(normalizedQuery) ||
-        eventItem.actorRole.toLowerCase().includes(normalizedQuery) ||
-        eventItem.entityLabel.toLowerCase().includes(normalizedQuery) ||
-        eventItem.summary.toLowerCase().includes(normalizedQuery) ||
-        (eventItem.correlationId ?? '')
-          .toLowerCase()
-          .includes(normalizedQuery) ||
-        (eventItem.reason ?? '').toLowerCase().includes(normalizedQuery);
+  const filteredEvents = auditEvents;
 
-      return (
-        matchesCategory &&
-        matchesAction &&
-        matchesEntity &&
-        matchesFrom &&
-        matchesTo &&
-        matchesSearch
-      );
-    });
-  }, [
-    actionFilter,
-    auditEvents,
-    categoryFilter,
-    dateFrom,
-    dateTo,
-    entityFilter,
-    searchQuery,
-  ]);
+  const loadAudit = useCallback(async () => {
+    setIsLoadingAudit(true);
+    setAuditError('');
+    const category = categoryFilter === AUDIT_CATEGORY.ALL ? undefined
+      : categoryFilter === AUDIT_CATEGORY.PROFILE_LIFECYCLE ? 'ProfileLifecycle'
+        : categoryFilter === AUDIT_CATEGORY.PSV_VERIFICATION ? 'DocumentCustody'
+          : categoryFilter === AUDIT_CATEGORY.SALESFORCE_SYNC ? 'SalesforceIntegration' : 'SecurityRbac';
+    const actionMap: Record<string, string> = {
+      [AUDIT_ACTION_TYPE.CREATE]: 'Created', [AUDIT_ACTION_TYPE.UPDATE]: 'Updated',
+      [AUDIT_ACTION_TYPE.PSV_VERIFY]: 'DocumentUploaded', [AUDIT_ACTION_TYPE.SALESFORCE_PULL]: 'PullExecuted',
+      [AUDIT_ACTION_TYPE.SALESFORCE_PUSH]: 'PushSucceeded', [AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED]: 'PushFailed',
+      [AUDIT_ACTION_TYPE.CATALOG_SYNC]: 'ServiceCatalogSynced', [AUDIT_ACTION_TYPE.DELETE]: 'SoftDeleted',
+    };
+    try {
+      const [summaryResponse, pageResponse] = await Promise.all([
+        moduleApi.getAuditSummary(),
+        moduleApi.getAuditEvents({
+          search: searchQuery.trim() || undefined,
+          category,
+          entityType: entityFilter === 'ALL' ? undefined : entityFilter,
+          action: actionFilter === 'ALL' ? undefined : actionMap[actionFilter],
+          fromUtc: dateFrom ? `${dateFrom}T00:00:00Z` : undefined,
+          toUtc: dateTo ? `${dateTo}T23:59:59Z` : undefined,
+          sortBy: sorting[0]?.id === 'actorName' ? 'actorEmail' : sorting[0]?.id === 'entityLabel' ? 'entityDisplayName' : sorting[0]?.id === 'actionType' ? 'action' : 'timestampUtc',
+          sortDir: sorting[0] ? sorting[0].desc ? 'desc' : 'asc' : 'desc',
+          page: pagination.pageIndex + 1,
+          pageSize: pagination.pageSize,
+        }),
+      ]);
+      setAuditSummary(summaryResponse.data);
+      setAuditEvents(pageResponse.data.items.map(mapAuditEvent));
+      setTotalCount(pageResponse.data.totalCount);
+    } catch (error) {
+      setAuditError(extractApiErrorMessage(error, 'Could not load the activity audit log.'));
+    } finally {
+      setIsLoadingAudit(false);
+    }
+  }, [actionFilter, categoryFilter, dateFrom, dateTo, entityFilter, pagination.pageIndex, pagination.pageSize, searchQuery, sorting]);
 
-  const syncCount = auditEvents.filter(
-    (eventItem) =>
-      eventItem.actionType === AUDIT_ACTION_TYPE.SALESFORCE_PUSH ||
-      eventItem.actionType === AUDIT_ACTION_TYPE.SALESFORCE_PULL ||
-      eventItem.actionType === AUDIT_ACTION_TYPE.CATALOG_SYNC,
-  ).length;
-  const psvAndUpdateCount = auditEvents.filter(
-    (eventItem) =>
-      eventItem.actionType === AUDIT_ACTION_TYPE.PSV_VERIFY ||
-      eventItem.actionType === AUDIT_ACTION_TYPE.CREATE ||
-      eventItem.actionType === AUDIT_ACTION_TYPE.UPDATE,
-  ).length;
-  const deleteCount = auditEvents.filter(
-    (eventItem) => eventItem.actionType === AUDIT_ACTION_TYPE.DELETE,
-  ).length;
+  useEffect(() => { void loadAudit(); }, [loadAudit]);
+
+  const syncCount = auditSummary.salesforceDispatchesCount;
+  const psvAndUpdateCount = auditSummary.profilesCreatedAndPublished;
+  const deleteCount = auditSummary.adminDeletesAndRbacChangesCount;
 
   function handleClearAllFilters() {
     setSearchQuery('');
@@ -333,29 +344,63 @@ export function AuditLogPage() {
     }));
   }
 
-  function handleExportCsv() {
-    if (!canExportAudit) {
-      return;
+  async function handleExportCsv() {
+    if (!canExportAudit) return;
+    const category = categoryFilter === AUDIT_CATEGORY.ALL ? undefined : categoryFilter === AUDIT_CATEGORY.PROFILE_LIFECYCLE ? 'ProfileLifecycle' : categoryFilter === AUDIT_CATEGORY.PSV_VERIFICATION ? 'DocumentCustody' : categoryFilter === AUDIT_CATEGORY.SALESFORCE_SYNC ? 'SalesforceIntegration' : 'SecurityRbac';
+    try {
+      const actionMap: Record<string, string> = {
+        [AUDIT_ACTION_TYPE.CREATE]: 'Created', [AUDIT_ACTION_TYPE.UPDATE]: 'Updated',
+        [AUDIT_ACTION_TYPE.PSV_VERIFY]: 'DocumentUploaded', [AUDIT_ACTION_TYPE.SALESFORCE_PULL]: 'PullExecuted',
+        [AUDIT_ACTION_TYPE.SALESFORCE_PUSH]: 'PushSucceeded', [AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED]: 'PushFailed',
+        [AUDIT_ACTION_TYPE.CATALOG_SYNC]: 'ServiceCatalogSynced', [AUDIT_ACTION_TYPE.DELETE]: 'SoftDeleted',
+      };
+      const blob = await moduleApi.exportAudit({
+        search: searchQuery.trim() || undefined,
+        category,
+        entityType: entityFilter === 'ALL' ? undefined : entityFilter,
+        action: actionFilter === 'ALL' ? undefined : actionMap[actionFilter],
+        fromUtc: dateFrom ? `${dateFrom}T00:00:00Z` : undefined,
+        toUtc: dateTo ? `${dateTo}T23:59:59Z` : undefined,
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `medisync-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setIsExportPopoverOpen(false);
+    } catch (error) {
+      setAuditError(extractApiErrorMessage(error, 'Audit CSV export failed.'));
     }
-    exportRecordsAsCsv(
-      `medisync-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`,
-      buildExportRows(),
-      [
-        { key: 'id', header: 'Event ID' },
-        { key: 'timestamp', header: 'Timestamp (UTC)' },
-        { key: 'actor', header: 'Actor' },
-        { key: 'role', header: 'RBAC Role' },
-        { key: 'category', header: 'Event Category' },
-        { key: 'actionType', header: 'Action Type' },
-        { key: 'entityType', header: 'Entity Type' },
-        { key: 'entityLabel', header: 'Entity Name' },
-        { key: 'summary', header: 'Action Summary' },
-        { key: 'correlationId', header: 'Correlation ID' },
-        { key: 'sha256Hash', header: 'SHA-256 Digest' },
-        { key: 'reason', header: 'Reason / Rationale' },
-      ],
-    );
-    setIsExportPopoverOpen(false);
+  }
+
+  async function handleVerifyChain() {
+    setIsVerifyingChain(true);
+    setAuditError('');
+    try {
+      const result = (await moduleApi.verifyAuditChain()).data;
+      setChainValid(result.isValid);
+      setChainVerifiedCount(result.verifiedCount);
+      if (!result.isValid) setAuditError(`Audit hash chain verification failed at sequence ${result.brokenAtSequenceNumber ?? 'unknown'}.`);
+    } catch (error) {
+      setAuditError(extractApiErrorMessage(error, 'Audit chain verification failed.'));
+    } finally {
+      setIsVerifyingChain(false);
+    }
+  }
+
+  async function handleInspectEvent(eventItem: AuditTrailEventRecord) {
+    setSelectedEvent(eventItem);
+    setIsLoadingDetail(true);
+    setAuditError('');
+    try {
+      const detail = (await moduleApi.getAuditEvent(eventItem.id)).data;
+      setSelectedEvent(mapAuditEvent(detail));
+    } catch (error) {
+      setAuditError(extractApiErrorMessage(error, 'Could not load audit event details.'));
+    } finally {
+      setIsLoadingDetail(false);
+    }
   }
 
   function handleExportJson() {
@@ -491,7 +536,7 @@ export function AuditLogPage() {
                 variant={BUTTON_VARIANT.SECONDARY}
                 size={BUTTON_SIZE.SM}
                 leftIcon={<FileDiff className="size-3.5" aria-hidden="true" />}
-                onClick={() => setSelectedEvent(row.original)}
+                onClick={() => void handleInspectEvent(row.original)}
               >
                 Inspect Diff
               </Button>
@@ -507,19 +552,22 @@ export function AuditLogPage() {
     columns,
     data: filteredEvents,
     getRowId: (recordItem) => recordItem.id,
+    manualSorting: true,
     state: {
       sorting,
-      pagination,
+      pagination: { pageIndex: 0, pageSize: 200 },
       columnVisibility,
     },
-    onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+    },
     onColumnVisibilityChange: setColumnVisibility,
   });
 
-  const currentPageIndex = table.state.pagination.pageIndex;
-  const currentPageSize = table.state.pagination.pageSize;
-  const totalPageCount = table.getPageCount();
+  const currentPageIndex = pagination.pageIndex;
+  const currentPageSize = pagination.pageSize;
+  const totalPageCount = Math.max(1, Math.ceil(totalCount / currentPageSize));
   const paginatedRows = table.getRowModel().rows;
 
   const activeFilterPills: { key: string; label: string; onClear: () => void }[] =
@@ -576,11 +624,14 @@ export function AuditLogPage() {
             <h1 className="font-headline text-headline-display text-on-surface">
               Activity Audit Trail
             </h1>
-            <StatusBadge
-              variant={BADGE_VARIANT.VERIFIED}
-              icon={<ShieldCheck className="size-3.5" aria-hidden="true" />}
-              label="SHA-256 Hash Chain Verified"
-            />
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              isLoading={isVerifyingChain}
+              leftIcon={<ShieldCheck className="size-3.5" aria-hidden="true" />}
+              onClick={() => void handleVerifyChain()}
+            >
+              {chainValid === null ? 'Verify Hash Chain' : chainValid ? `Chain Verified (${chainVerifiedCount})` : 'Chain Invalid'}
+            </Button>
           </div>
           <p className="font-body text-body-md text-on-surface-muted">
             Immutable HIPAA credentialing audit log tracking draft edits, PSV
@@ -606,7 +657,7 @@ export function AuditLogPage() {
             </span>
           </div>
           <div className="font-headline text-kpi-display leading-tight font-bold text-on-surface tabular-nums">
-            {auditEvents.length}
+            {auditSummary.totalLoggedEvents30d}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
             Append-only SHA-256 chained log
@@ -626,7 +677,7 @@ export function AuditLogPage() {
             {syncCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
-            v59.0 Composite, Graph &amp; pulls
+            {auditSummary.salesforceSuccessRatePercent}% Salesforce success rate
           </p>
         </article>
 
@@ -878,11 +929,12 @@ export function AuditLogPage() {
           </div>
 
           <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {filteredEvents.length} of {auditEvents.length} matching
-            events
+            Showing {filteredEvents.length} of {totalCount} matching events
           </span>
         </div>
       </section>
+
+      {auditError && <p role="alert" className="rounded-md border border-error/30 bg-error-subtle px-md py-sm text-body-sm text-on-error-subtle">{auditError}</p>}
 
       {/* Enterprise Audit DataTable Card */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
@@ -943,7 +995,9 @@ export function AuditLogPage() {
             </thead>
 
             <tbody className="divide-y divide-border-subtle">
-              {paginatedRows.length === 0 ? (
+              {isLoadingAudit ? (
+                <tr><td colSpan={table.getVisibleLeafColumns().length} className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted">Loading audit events…</td></tr>
+              ) : paginatedRows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={table.getVisibleLeafColumns().length}
@@ -973,17 +1027,10 @@ export function AuditLogPage() {
         <DataTablePagination
           pageIndex={currentPageIndex}
           pageSize={currentPageSize}
-          totalFilteredCount={filteredEvents.length}
+          totalFilteredCount={totalCount}
           pageCount={totalPageCount}
-          onPageIndexChange={(nextPageIndex) =>
-            setPagination((previous) => ({
-              ...previous,
-              pageIndex: nextPageIndex,
-            }))
-          }
-          onPageSizeChange={(nextPageSize) =>
-            setPagination({ pageIndex: 0, pageSize: nextPageSize })
-          }
+          onPageIndexChange={(nextPageIndex) => setPagination((previous) => ({ ...previous, pageIndex: nextPageIndex }))}
+          onPageSizeChange={(nextPageSize) => setPagination({ pageIndex: 0, pageSize: nextPageSize })}
         />
       </section>
 
@@ -1014,6 +1061,7 @@ export function AuditLogPage() {
       >
         {selectedEvent ? (
           <div className="flex flex-col gap-lg">
+            {isLoadingDetail && <p role="status" className="text-body-sm text-on-surface-muted">Loading event details…</p>}
             <div className="rounded-lg border border-border-subtle bg-surface-subtle p-md text-body-sm">
               <dl className="grid grid-cols-2 gap-md">
                 <div>
@@ -1076,7 +1124,9 @@ export function AuditLogPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle bg-surface">
-                    {resolveFieldDiffs(selectedEvent).map((diffItem, index) => (
+                    {resolveFieldDiffs(selectedEvent).length === 0 ? (
+                      <tr><td colSpan={3} className="px-3 py-4 text-center text-body-sm text-on-surface-muted">No field-level changes were recorded for this event.</td></tr>
+                    ) : resolveFieldDiffs(selectedEvent).map((diffItem, index) => (
                       <tr key={`${diffItem.fieldApiName}-${index}`}>
                         <td className="px-3 py-2 mono-id text-label-sm font-medium text-on-surface">
                           {diffItem.fieldApiName}

@@ -34,7 +34,11 @@ public interface ISyncQueueWorkflowService
         string? entityType,
         int page,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? readinessStatus = null,
+        string? payloadTier = null,
+        string? sortBy = null,
+        string? sortDir = null);
 
     Task<Result<BatchSyncResponseDto>> BatchPushAsync(
         BatchSyncRequest request,

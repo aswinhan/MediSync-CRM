@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Copy } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Copy } from 'lucide-react';
 import {
   Button,
   SlideOverDrawer,
   StatusBadge,
   type AttachedPdfFile,
 } from '../../../components/ui';
+import { extractApiErrorMessage } from '../../../services/apiClient';
+import { formatSalesforceDispatchTier, formatSalesforceEnvironment, moduleApi, type SalesforcePreflightResponse } from '../../../services/moduleApi';
 import {
   BADGE_VARIANT,
   BUTTON_VARIANT,
@@ -280,6 +282,21 @@ export function SalesforceSyncDrawer({
     DRAWER_TAB.SYNC_PREVIEW,
   );
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
+  const [preflight, setPreflight] = useState<SalesforcePreflightResponse | null>(null);
+  const [isLoadingPreflight, setIsLoadingPreflight] = useState<boolean>(false);
+  const [preflightError, setPreflightError] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen || !values.recordId) { setPreflight(null); return; }
+    let active = true;
+    setIsLoadingPreflight(true);
+    setPreflightError('');
+    void moduleApi.getSalesforcePreflight('practitioner', values.recordId)
+      .then(({ data }) => { if (active) setPreflight(data); })
+      .catch((error: unknown) => { if (active) setPreflightError(extractApiErrorMessage(error, 'Preflight failed.')); })
+      .finally(() => { if (active) setIsLoadingPreflight(false); });
+    return () => { active = false; };
+  }, [isOpen, values.recordId]);
 
   const attachedPdfs = useMemo(() => collectAttachedPdfs(values), [values]);
 
@@ -288,10 +305,19 @@ export function SalesforceSyncDrawer({
     [values, attachedPdfs],
   );
 
-  const formattedJson = useMemo(
-    () => JSON.stringify(compositePayload, null, 2),
-    [compositePayload],
-  );
+  const formattedJson = useMemo(() => JSON.stringify({
+    apiVersion: 'v59.0',
+    endpoint: preflight && (String(preflight.dispatchTier).toLowerCase().includes('graph') || preflight.dispatchTier === 2)
+      ? '/services/data/v59.0/composite/graph'
+      : '/services/data/v59.0/composite',
+    dispatchTier: preflight?.dispatchTier ?? '[PENDING]',
+    totalSubrequests: preflight?.totalSubrequests ?? '[PENDING]',
+    FirstPublishLocationId: '[REDACTED]',
+    Complete_ChangeLog__c: preflight?.generatedChangeLogSummary ?? '[SERVER PREFLIGHT REQUIRED]',
+    warnings: preflight?.warnings ?? [],
+    authorization: '[REDACTED]',
+    sensitivePayloadFields: '[REDACTED — generated server-side]',
+  }, null, 2), [preflight]);
 
   const totalRawBytes = useMemo(
     () =>
@@ -303,11 +329,8 @@ export function SalesforceSyncDrawer({
   );
 
   const hydratedBase64Megabytes = ((totalRawBytes * 1.333) / (1024 * 1024)).toFixed(2);
-  const subrequestCount = compositePayload.compositeRequest.length;
-  const subrequestMeterPercent = Math.min(
-    100,
-    Math.round((subrequestCount / 25) * 100),
-  );
+  const subrequestCount = preflight?.totalSubrequests ?? compositePayload.compositeRequest.length;
+  const subrequestMeterPercent = Math.min(100, Math.round((subrequestCount / 25) * 100));
   const isOverCompositeLimit = subrequestCount > 25;
 
   const providerFullName =
@@ -330,8 +353,8 @@ export function SalesforceSyncDrawer({
       title="MDHHS Salesforce Pre-Flight Check"
       headerBadge={
         <StatusBadge
-          variant={BADGE_VARIANT.DRAFT}
-          label={SALESFORCE_ENVIRONMENT_LABELS[SALESFORCE_ENVIRONMENT.SIT]}
+          variant={preflight?.warnings.length === 0 ? BADGE_VARIANT.VERIFIED : BADGE_VARIANT.DRAFT}
+          label={preflight ? formatSalesforceEnvironment(preflight.environment) : SALESFORCE_ENVIRONMENT_LABELS[SALESFORCE_ENVIRONMENT.SIT]}
         />
       }
       footer={
@@ -341,11 +364,8 @@ export function SalesforceSyncDrawer({
           </Button>
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
-            disabled={!canPushSalesforce}
-            onClick={() => {
-              onPushToSalesforce();
-              onClose();
-            }}
+            disabled={!canPushSalesforce || isLoadingPreflight || !preflight || preflight.warnings.length > 0}
+            onClick={onPushToSalesforce}
             className="flex-1"
           >
             Push to Salesforce
@@ -388,6 +408,9 @@ export function SalesforceSyncDrawer({
 
       {activeTab === DRAWER_TAB.SYNC_PREVIEW ? (
         <div className="flex flex-col gap-md">
+          {isLoadingPreflight && <p role="status" className="text-body-sm text-on-surface-muted">Running MDHHS preflight…</p>}
+          {preflightError && <p role="alert" className="text-body-sm text-error">{preflightError}</p>}
+          {preflight && <div className="rounded-md border border-border-subtle bg-surface p-md space-y-1"><StatusBadge variant={preflight.warnings.length === 0 ? BADGE_VARIANT.VERIFIED : BADGE_VARIANT.ERROR} label={preflight.warnings.length === 0 ? 'MDHHS Validation Passed' : `${preflight.warnings.length} MDHHS Warning(s)`} />{preflight.warnings.map((warning, index) => <p key={`${index}-${warning}`} className="text-body-sm text-error">{warning}</p>)}<p className="text-body-sm text-on-surface-muted">{preflight.totalAttachments} attachments • {preflight.totalSubrequests} subrequests • {preflight.totalRawPdfBytes.toLocaleString()} PDF bytes</p></div>}
           {/* Target Record Summary */}
           <div className="rounded-md border border-border-subtle bg-surface p-md flex flex-col gap-xs">
             <div className="flex items-center justify-between gap-sm">
@@ -411,7 +434,7 @@ export function SalesforceSyncDrawer({
                 Endpoint
               </span>
               <span className="mono-id text-label-sm text-on-primary-subtle">
-                /services/data/v59.0/composite
+                {preflight?.dispatchTier === 2 || String(preflight?.dispatchTier).toLowerCase().includes('graph') ? '/services/data/v59.0/composite/graph' : '/services/data/v59.0/composite'}
               </span>
             </div>
           </div>
@@ -428,11 +451,7 @@ export function SalesforceSyncDrawer({
                     ? BADGE_VARIANT.DRAFT
                     : BADGE_VARIANT.INFO
                 }
-                label={
-                  isOverCompositeLimit
-                    ? 'Tier 2: Chunked Composite Batching'
-                    : 'Tier 1: Standard Composite (allOrNone: true)'
-                }
+                label={preflight ? formatSalesforceDispatchTier(preflight.dispatchTier) : isOverCompositeLimit ? 'Tier 2: Chunked Composite Batching' : 'Tier 1: Standard Composite (allOrNone: true)'}
               />
             </div>
 
@@ -442,7 +461,7 @@ export function SalesforceSyncDrawer({
                   Subrequest Count
                 </span>
                 <span className="font-label text-label-md text-on-surface tabular-nums">
-                  {subrequestCount} / 25 safe limit
+                  {preflight?.totalSubrequests ?? subrequestCount} / 25 safe limit
                 </span>
               </div>
               <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
@@ -460,8 +479,7 @@ export function SalesforceSyncDrawer({
                 Hydrated Base64 Payload
               </span>
               <span className="font-body text-body-sm text-on-surface tabular-nums">
-                {hydratedBase64Megabytes} MB / 37.5 MB binary cap (
-                {attachedPdfs.length} PDFs)
+                {preflight ? `${(preflight.totalRawPdfBytes / (1024 * 1024)).toFixed(2)} MB` : `${hydratedBase64Megabytes} MB`} / {preflight?.totalAttachments ?? attachedPdfs.length} PDFs
               </span>
             </div>
           </div>
@@ -471,30 +489,9 @@ export function SalesforceSyncDrawer({
             <span className="font-label text-label-md text-on-surface-muted uppercase">
               Pre-Flight Validation
             </span>
-            <div className="rounded-md border border-border-subtle bg-surface p-sm flex flex-col gap-xs">
-              <div className="flex items-center gap-sm text-body-sm text-on-surface">
-                <CheckCircle2
-                  className="size-4 text-success shrink-0"
-                  aria-hidden="true"
-                />
-                <span>OAuth 2.0 Client Credentials Ready</span>
-              </div>
-              <div className="flex items-center gap-sm text-body-sm text-on-surface">
-                <CheckCircle2
-                  className="size-4 text-success shrink-0"
-                  aria-hidden="true"
-                />
-                <span>FirstPublishLocationId Linked to Profile</span>
-              </div>
-              <div className="flex items-center gap-sm text-body-sm text-on-surface">
-                <CheckCircle2
-                  className="size-4 text-success shrink-0"
-                  aria-hidden="true"
-                />
-                <span>
-                  {attachedPdfs.length} Base64 PDFs Hydrated (Native Booleans)
-                </span>
-              </div>
+            <div className="rounded-md border border-border-subtle bg-surface p-sm flex flex-col gap-xs text-body-sm text-on-surface">
+              {preflight ? (preflight.warnings.length === 0 ? <span>All server-side MDHHS validation checks passed.</span> : preflight.warnings.map((warning, index) => <span key={`${index}-${warning}`} className="text-error">{warning}</span>)) : <span>Waiting for server-side validation…</span>}
+              {preflight?.generatedChangeLogSummary && <p className="mt-1 border-t border-border-subtle pt-2 text-on-surface-muted">Complete_ChangeLog__c: {preflight.generatedChangeLogSummary}</p>}
             </div>
           </div>
 

@@ -365,7 +365,7 @@ export function Step5PractitionerPsv({
           <FormInput
             label="Primary Source Verifier"
             required
-            placeholder="e.g., Sarah Jenkins, CVO Coordinator"
+            placeholder="Enter verifier name and role"
             errorMessage={errors.primarySourceVerifier?.message}
             {...register('primarySourceVerifier')}
           />

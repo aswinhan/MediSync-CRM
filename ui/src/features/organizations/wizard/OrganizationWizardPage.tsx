@@ -3,7 +3,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
-import { Button } from '../../../components/ui';
+import { Button, DocumentUploadScopeProvider } from '../../../components/ui';
 import {
   WizardShellLayout,
   type WizardStepDescriptor,
@@ -134,7 +134,7 @@ export function OrganizationWizardPage() {
         createdDraftOnceRef.current = true;
         const initialDraft = createEmptyOrganizationDraft();
         initialDraft.primaryEmail = user?.email ?? '';
-        initialDraft.psvOwner = user?.fullName ?? 'Aswin Admin';
+        initialDraft.psvOwner = user?.fullName ?? '';
         const res = await credentialingApi.createOrganization(
           mapFormValuesToBackendOrganizationDoc(initialDraft),
         );
@@ -324,9 +324,9 @@ export function OrganizationWizardPage() {
       applyBackendDetail(refreshed.data, refreshed.etag);
       setIsSyncDrawerOpen(false);
       setWizardToast(
-        pushResult.succeeded
-          ? 'Pushed Multi-Site Organization payload to MDHHS Salesforce.'
-          : pushResult.statusMessage || 'Salesforce push queued/failed.',
+        pushResult.errorMessage
+          ? `Salesforce push ${pushResult.status}: ${pushResult.errorMessage}`
+          : `Salesforce push ${pushResult.status} via ${pushResult.dispatchTier}.`,
       );
     } catch (error) {
       setWizardToast(extractApiErrorMessage(error, 'Salesforce push failed.'));
@@ -337,6 +337,9 @@ export function OrganizationWizardPage() {
 
   return (
     <FormProvider {...formMethods}>
+      <DocumentUploadScopeProvider
+        value={{ ownerEntityType: 'Organization', ownerEntityId: activeProfileId }}
+      >
       <WizardShellLayout
         profileTypeLabel="Organization Profile"
         entityTitle={entityTitle}
@@ -469,9 +472,10 @@ export function OrganizationWizardPage() {
                 </Button>
               </footer>
             ) : null}
-          </form>
-        )}
-      </WizardShellLayout>
-    </FormProvider>
-  );
-}
+                  </form>
+                )}
+                </WizardShellLayout>
+                </DocumentUploadScopeProvider>
+              </FormProvider>
+            );
+          }

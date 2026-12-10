@@ -6,6 +6,10 @@ export interface AttachedPdfFile {
   previewUrl?: string;
   rawFile?: File;
   documentId?: string;
+  childItemKey?: string | null;
+  sizeBytes?: number;
+  sha256Hash?: string;
+  documentCategory?: string | number;
 }
 
 export function formatPdfFileSize(fileSizeBytes: number): string {

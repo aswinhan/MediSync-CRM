@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  CloudDownload,
   Eye,
   EyeOff,
   RefreshCw,
@@ -13,16 +12,13 @@ import {
   CustomSelect,
   StatusBadge,
 } from '../../components/ui';
-import { type SalesforceSettingsRecord } from '../../data/mockProfiles';
-import {
-  profileStoreActions,
-  useProfileStore,
-} from '../../services/profileStore';
+import { type SalesforceSettingsRecord } from '../../data/profileModels';
+import { extractApiErrorMessage } from '../../services/apiClient';
+import { moduleApi, type SalesforceEnvironmentConfigDto, type SalesforceSettingsResponse } from '../../services/moduleApi';
 import {
   BADGE_VARIANT,
   BUTTON_VARIANT,
 } from '../../types/constants';
-import { useAuth } from '../auth';
 
 const ENV_OPTIONS = [
   { value: 'sit', label: 'SIT Sandbox' },
@@ -31,42 +27,66 @@ const ENV_OPTIONS = [
   { value: 'prod', label: 'Production' },
 ] as const;
 
-const ENV_URL_DEFAULTS: Record<
-  SalesforceSettingsRecord['activeEnvironment'],
-  { baseUrl: string; tokenUrl: string }
-> = {
-  sit: {
-    baseUrl: 'https://mdhhs--sit.sandbox.my.salesforce.com',
-    tokenUrl: 'https://mdhhs--sit.sandbox.my.salesforce.com/services/oauth2/token',
-  },
-  uat: {
-    baseUrl: 'https://mdhhs--uat.sandbox.my.salesforce.com',
-    tokenUrl: 'https://mdhhs--uat.sandbox.my.salesforce.com/services/oauth2/token',
-  },
-  training: {
-    baseUrl: 'https://mdhhs--training.sandbox.my.salesforce.com',
-    tokenUrl: 'https://mdhhs--training.sandbox.my.salesforce.com/services/oauth2/token',
-  },
-  prod: {
-    baseUrl: 'https://mdhhs.my.salesforce.com',
-    tokenUrl: 'https://mdhhs.my.salesforce.com/services/oauth2/token',
-  },
-};
+function mapEnvironmentSettings(
+  item: SalesforceEnvironmentConfigDto,
+): SalesforceSettingsRecord {
+  const activeEnvironment = item.environmentKey.toLowerCase() as SalesforceSettingsRecord['activeEnvironment'];
+  return {
+    activeEnvironment,
+    baseUrl: item.baseUrl,
+    tokenUrl: item.tokenUrl,
+    apiVersion: item.apiVersion,
+    clientId: item.clientId,
+    clientSecretMasked: item.clientSecret ? '••••••••••••••••' : '',
+    lastVerifiedLabel: item.lastConnectionTestUtc ? new Date(item.lastConnectionTestUtc).toLocaleString() : 'Never',
+    isConnected: item.lastConnectionTestSucceeded === true,
+    serviceListingsCount: item.activeServiceListingCount,
+    lastServiceCatalogSyncLabel: item.lastCatalogSyncUtc ? new Date(item.lastCatalogSyncUtc).toLocaleString() : 'Never',
+  };
+}
 
 export function SalesforceSettingsPage() {
-  const { user } = useAuth();
-  const { salesforceSettings } = useProfileStore();
-
   const [formState, setFormState] = useState<SalesforceSettingsRecord>({
-    ...salesforceSettings,
+    activeEnvironment: 'sit',
+    baseUrl: '',
+    tokenUrl: '',
+    apiVersion: '',
+    clientId: '',
+    clientSecretMasked: '',
+    lastVerifiedLabel: 'Never',
+    isConnected: false,
+    serviceListingsCount: 0,
+    lastServiceCatalogSyncLabel: 'Never',
   });
   const [showSecret, setShowSecret] = useState<boolean>(false);
+  const [secretInput, setSecretInput] = useState<string>('');
   const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
+  const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
+  const [isSyncingCatalog, setIsSyncingCatalog] = useState<boolean>(false);
+  const [isLoadingSettings, setIsLoadingSettings] = useState<boolean>(true);
+  const [settingsError, setSettingsError] = useState<string>('');
+  const [settingsResponse, setSettingsResponse] = useState<SalesforceSettingsResponse | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
 
   useEffect(() => {
-    setFormState({ ...salesforceSettings });
-  }, [salesforceSettings]);
+    let active = true;
+    void moduleApi.getSalesforceSettings()
+      .then(({ data }) => {
+        if (!active) return;
+        setSettingsResponse(data);
+        const selected = data.environments.find((item) => item.environmentKey.toLowerCase() === data.activeEnvironmentKey.toLowerCase());
+        if (!selected) {
+          setSettingsError('The active Salesforce environment was not returned by the settings endpoint.');
+          return;
+        }
+        setFormState(mapEnvironmentSettings(selected));
+      })
+      .catch((error: unknown) => {
+        if (active) setSettingsError(extractApiErrorMessage(error, 'Could not load Salesforce settings.'));
+      })
+      .finally(() => { if (active) setIsLoadingSettings(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!toastMessage) {
@@ -79,66 +99,82 @@ export function SalesforceSettingsPage() {
   function handleEnvironmentChange(
     nextEnv: SalesforceSettingsRecord['activeEnvironment'],
   ) {
-    const defaults = ENV_URL_DEFAULTS[nextEnv];
-    setFormState((prev) => ({
-      ...prev,
-      activeEnvironment: nextEnv,
-      baseUrl: defaults.baseUrl,
-      tokenUrl: defaults.tokenUrl,
-    }));
+    const selected = settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === nextEnv);
+    if (!selected) {
+      setSettingsError(`No Salesforce configuration was returned for ${nextEnv.toUpperCase()}.`);
+      return;
+    }
+    setSettingsError('');
+    setFormState(mapEnvironmentSettings(selected));
+    setSecretInput('');
   }
 
-  function handleTestConnection() {
+  async function handleTestConnection() {
     setIsTestingConnection(true);
-    window.setTimeout(() => {
-      const nextState: SalesforceSettingsRecord = {
-        ...formState,
-        isConnected: true,
-        lastVerifiedLabel: `Verified today at ${new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`,
-      };
-      setFormState(nextState);
-      profileStoreActions.saveSalesforceSettings(
-        nextState,
-        user?.fullName ?? 'Aswin Admin',
-        user?.role ?? 'Super Admin',
-      );
+    setSettingsError('');
+    try {
+      const result = (await moduleApi.testSalesforceConnection(formState.activeEnvironment)).data;
+      setFormState((previous) => ({
+        ...previous,
+        isConnected: result.succeeded,
+        lastVerifiedLabel: `Verified ${new Date().toLocaleString()} (${result.latencyMs} ms)`,
+      }));
+      if (!result.succeeded) throw new Error(result.errorMessage || 'Salesforce connection test failed.');
+      setToastMessage(`OAuth connection verified against ${formState.activeEnvironment.toUpperCase()}.`);
+    } catch (error) {
+      setSettingsError(extractApiErrorMessage(error, 'Salesforce connection test failed.'));
+    } finally {
       setIsTestingConnection(false);
-      setToastMessage(
-        `OAuth 2.0 client_credentials verified against ${nextState.activeEnvironment.toUpperCase()} (${nextState.apiVersion}).`,
-      );
-    }, 350);
+    }
   }
 
-  function handleSaveConfiguration() {
-    profileStoreActions.saveSalesforceSettings(
-      formState,
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage('Saved Salesforce Integration configuration.');
+  async function handleSaveConfiguration() {
+    setIsSavingSettings(true);
+    setSettingsError('');
+    try {
+      const response = (await moduleApi.updateSalesforceSettings(formState.activeEnvironment, {
+        baseUrl: formState.baseUrl,
+        tokenUrl: formState.tokenUrl,
+        apiVersion: formState.apiVersion,
+        clientId: formState.clientId,
+        integrationUsername: settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment)?.integrationUsername ?? '',
+        isActiveEnvironment: true,
+        newClientSecret: secretInput.trim() || null,
+      })).data;
+      setSettingsResponse(response);
+      const selected = response.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment);
+      if (selected) setFormState(mapEnvironmentSettings(selected));
+      setSecretInput('');
+      setToastMessage('Saved Salesforce Integration configuration.');
+    } catch (error) {
+      setSettingsError(extractApiErrorMessage(error, 'Could not save Salesforce settings.'));
+    } finally {
+      setIsSavingSettings(false);
+    }
   }
 
-  function handleSyncServiceCatalog() {
-    profileStoreActions.syncOrganizationServiceCatalog(
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage('Refreshed 42 active Service_Listing__c records.');
-  }
-
-  function handleSyncRecordTypesAndSites() {
-    profileStoreActions.syncAccountSitesCatalog(
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-    setToastMessage('Synchronized RecordTypes & 128 Account_Site__c records.');
+  async function handleSyncServiceCatalog() {
+    setIsSyncingCatalog(true);
+    setSettingsError('');
+    try {
+      const result = (await moduleApi.syncSalesforceCatalog()).data;
+      setFormState((previous) => ({
+        ...previous,
+        serviceListingsCount: result.activeServiceListingCount,
+        lastServiceCatalogSyncLabel: new Date(result.syncedAtUtc).toLocaleString(),
+      }));
+      setToastMessage(`Synchronized ${result.activeServiceListingCount} active Service_Listing__c records.`);
+    } catch (error) {
+      setSettingsError(extractApiErrorMessage(error, 'Service catalog sync failed.'));
+    } finally {
+      setIsSyncingCatalog(false);
+    }
   }
 
   return (
     <div className="flex flex-col gap-lg max-w-290">
+      {settingsError && <p role="alert" className="rounded-md border border-error/30 bg-error-subtle px-md py-sm text-body-sm text-on-error-subtle">{settingsError}</p>}
+      {isLoadingSettings && <p role="status" className="text-body-sm text-on-surface-muted">Loading Salesforce settings…</p>}
       {/* Page Header */}
       <div className="flex flex-col gap-xs">
         <h1 className="font-headline text-headline-display text-on-surface">
@@ -265,13 +301,8 @@ export function SalesforceSettingsPage() {
               <input
                 id="sf-client-secret"
                 type={showSecret ? 'text' : 'password'}
-                value={formState.clientSecretMasked}
-                onChange={(event) =>
-                  setFormState((prev) => ({
-                    ...prev,
-                    clientSecretMasked: event.target.value,
-                  }))
-                }
+                value={secretInput || formState.clientSecretMasked}
+                onChange={(event) => setSecretInput(event.target.value)}
                 className="w-full h-9.5 rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <button
@@ -317,7 +348,7 @@ export function SalesforceSettingsPage() {
               variant={BUTTON_VARIANT.SECONDARY}
               isLoading={isTestingConnection}
               leftIcon={<Wifi className="size-4 text-tertiary" aria-hidden="true" />}
-              onClick={handleTestConnection}
+              onClick={() => void handleTestConnection()}
             >
               Test Connection
             </Button>
@@ -328,8 +359,9 @@ export function SalesforceSettingsPage() {
 
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
+            isLoading={isSavingSettings}
             leftIcon={<Save className="size-4" aria-hidden="true" />}
-            onClick={handleSaveConfiguration}
+            onClick={() => void handleSaveConfiguration()}
           >
             Save Configuration
           </Button>
@@ -343,11 +375,11 @@ export function SalesforceSettingsPage() {
             MDHHS Reference Catalog Sync
           </h2>
           <p className="font-body text-body-sm text-on-surface-muted mt-0.5">
-            Pull master picklists, active <code className="mono-id">Service_Listing__c</code> direct service codes, and <code className="mono-id">RecordType</code> / <code className="mono-id">Account_Site__c</code> mappings into Redis cache.
+            Pull active <code className="mono-id">Service_Listing__c</code> direct service codes into the backend catalog.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div className="grid grid-cols-1 gap-md">
           <article className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col justify-between gap-md">
             <div className="flex flex-col gap-xs">
               <div className="flex items-center justify-between gap-sm">
@@ -370,41 +402,12 @@ export function SalesforceSettingsPage() {
 
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
+              isLoading={isSyncingCatalog}
               leftIcon={<RefreshCw className="size-4 text-primary" aria-hidden="true" />}
-              onClick={handleSyncServiceCatalog}
+              onClick={() => void handleSyncServiceCatalog()}
               className="w-fit"
             >
               Sync Service Catalog (Service_Listing__c)
-            </Button>
-          </article>
-
-          <article className="rounded-lg border border-border-subtle bg-surface-input p-md flex flex-col justify-between gap-md">
-            <div className="flex flex-col gap-xs">
-              <div className="flex items-center justify-between gap-sm">
-                <h3 className="font-headline text-headline-md text-on-surface">
-                  Sync RecordTypes &amp; Account Sites
-                </h3>
-                <StatusBadge
-                  variant={BADGE_VARIANT.INFO}
-                  label={`${formState.accountSitesCount} Sites Mapped`}
-                  isTabular
-                />
-              </div>
-              <p className="font-body text-body-sm text-on-surface-muted">
-                Synchronizes dynamic <code className="mono-id">RecordType</code> IDs and valid <code className="mono-id">Account_Site__c</code> service locations.
-              </p>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                Last synced: {formState.lastAccountSitesSyncLabel}
-              </span>
-            </div>
-
-            <Button
-              variant={BUTTON_VARIANT.SECONDARY}
-              leftIcon={<CloudDownload className="size-4 text-tertiary" aria-hidden="true" />}
-              onClick={handleSyncRecordTypesAndSites}
-              className="w-fit"
-            >
-              Sync RecordTypes &amp; Account Sites
             </Button>
           </article>
         </div>

@@ -81,6 +81,7 @@ public sealed class UploadDocumentEndpoint : IApiEndpoint
                     [FromForm] CredentialingEntityType ownerEntityType,
                     [FromForm] Guid ownerEntityId,
                     [FromForm] UcDocumentTypeCode ucDocumentType,
+                    [FromForm] DocumentCategoryCode? documentCategory,
                     [FromForm] string? childItemKey,
                     [FromForm] DateOnly? expirationDate,
                     IDocumentWorkflowService workflowService,
@@ -99,7 +100,8 @@ public sealed class UploadDocumentEndpoint : IApiEndpoint
                         file.Length,
                         fileStream,
                         actorContext,
-                        cancellationToken);
+                        cancellationToken,
+                        documentCategory);
 
                     return uploadResult.ToHttpResult(createdDocument =>
                         TypedResults.Created(

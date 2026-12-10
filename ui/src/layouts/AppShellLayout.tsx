@@ -22,12 +22,10 @@ import {
   useAuth,
   type PermissionKey,
 } from '../features/auth';
-import { useProfileStore } from '../services/profileStore';
 import {
   APP_NAV_KEY,
   BADGE_VARIANT,
   ROUTE_PATH,
-  SYNC_STATUS,
   USER_ROLE,
   type AppNavKey,
   type BadgeVariant,
@@ -104,36 +102,14 @@ export function AppShellLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, hasPermission, hasAnyPermission, signOut } = useAuth();
-  const { practitioners, organizations, documents } = useProfileStore();
 
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
   const headerBreadcrumb = resolveHeaderBreadcrumb(location.pathname);
-
-  const pendingSyncCount =
-    practitioners.filter(
-      (item) =>
-        item.syncStatus === SYNC_STATUS.FAILED ||
-        (item.completedSteps === item.totalSteps &&
-          item.syncStatus === SYNC_STATUS.NOT_SYNCED),
-    ).length +
-    organizations.filter(
-      (item) =>
-        item.syncStatus === SYNC_STATUS.FAILED ||
-        (item.completedSteps === item.totalSteps &&
-          item.syncStatus === SYNC_STATUS.NOT_SYNCED),
-    ).length;
-
-  const counts: AppShellCounts = controlledCounts ?? {
-    practitioners: practitioners.length,
-    organizations: organizations.length,
-    documents: documents.length,
-    syncQueue: pendingSyncCount,
-  };
-
+  const counts: AppShellCounts = controlledCounts ?? {};
   const activeUser: AppShellUserProfile = user ?? {
-    fullName: 'Aswin Admin',
-    initials: 'AS',
-    role: USER_ROLE.SUPER_ADMIN,
+    fullName: 'Not signed in',
+    initials: '',
+    role: USER_ROLE.READ_ONLY_VIEWER,
   };
 
   async function handleSignOutClick() {

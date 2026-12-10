@@ -92,6 +92,10 @@ public sealed class GetSyncQueueEndpoint : IApiEndpoint
                     [FromQuery] string? tab,
                     [FromQuery] string? search,
                     [FromQuery] string? entityType,
+                    [FromQuery] string? readinessStatus,
+                    [FromQuery] string? payloadTier,
+                    [FromQuery] string? sortBy,
+                    [FromQuery] string? sortDir,
                     [FromQuery] int? page,
                     [FromQuery] int? pageSize,
                     ISyncQueueWorkflowService syncQueueService,
@@ -103,7 +107,11 @@ public sealed class GetSyncQueueEndpoint : IApiEndpoint
                         entityType,
                         page ?? 1,
                         pageSize ?? 25,
-                        cancellationToken);
+                        cancellationToken,
+                        readinessStatus,
+                        payloadTier,
+                        sortBy,
+                        sortDir);
 
                     return result.ToHttpResult();
                 })

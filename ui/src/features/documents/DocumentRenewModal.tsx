@@ -11,7 +11,7 @@ import {
   type AttachedPdfFile,
   type SelectOption,
 } from '../../components/ui';
-import type { VaultDocumentRecord } from '../../data/mockProfiles';
+import type { VaultDocumentRecord } from '../../data/profileModels';
 import { BADGE_VARIANT, BUTTON_SIZE, BUTTON_VARIANT } from '../../types/constants';
 
 const RENEW_STATUS_OPTIONS: readonly SelectOption[] = [
@@ -26,7 +26,7 @@ export interface DocumentRenewModalProps {
   onClose: () => void;
   onConfirmReplace: (
     targetDoc: VaultDocumentRecord,
-    nextFile: { name: string; size: number },
+    nextFile: AttachedPdfFile,
     expirationDate: string,
     statusLabel: string,
   ) => void;
@@ -85,10 +85,7 @@ export function DocumentRenewModal({
     setValidationError('');
     onConfirmReplace(
       documentRecord,
-      {
-        name: replacementFile.fileName,
-        size: replacementFile.fileSizeBytes,
-      },
+      replacementFile,
       expirationDate,
       statusLabel,
     );

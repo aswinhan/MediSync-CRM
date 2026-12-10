@@ -17,6 +17,12 @@ export const THEME_MODE = {
 export type ThemeMode = (typeof THEME_MODE)[keyof typeof THEME_MODE];
 
 const THEME_STORAGE_KEY = 'medisync.theme.mode.v1';
+const LEGACY_APP_STORAGE_KEYS = [
+  'medisync.auth.session.v2',
+  'medisync.crm.profiles.v2',
+  'medisync.crm.practitioner.drafts.v1',
+  'medisync.crm.organization.drafts.v1',
+] as const;
 
 interface ThemeContextValue {
   theme: ThemeMode;
@@ -41,6 +47,16 @@ function readInitialTheme(): ThemeMode {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => readInitialTheme());
+
+  useEffect(() => {
+    try {
+      for (const key of LEGACY_APP_STORAGE_KEYS) {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage cleanup errors in restricted contexts.
+    }
+  }, []);
 
   useEffect(() => {
     const rootElement = document.documentElement;

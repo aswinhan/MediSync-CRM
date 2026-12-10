@@ -40,6 +40,10 @@ export {
   type PdfDropzoneProps,
 } from './PdfDropzone';
 export {
+  DocumentUploadScopeProvider,
+  type DocumentUploadScopeValue,
+} from './DocumentUploadScope';
+export {
   deriveDocumentStatus,
   formatPdfFileSize,
   type AttachedPdfFile,

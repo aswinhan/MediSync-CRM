@@ -72,7 +72,18 @@ public sealed class DocumentsModuleApi(
         var hydratedList = new List<HydratedBase64DocumentDto>(documents.Count);
         foreach (var document in documents)
         {
-            var rawBytes = await binaryStore.ReadDecryptedBytesAsync(document.BlobPath, cancellationToken);
+            byte[] rawBytes;
+            try
+            {
+                rawBytes = await binaryStore.ReadDecryptedBytesAsync(document.BlobPath, cancellationToken);
+            }
+            catch (FileNotFoundException)
+            {
+                return Error.NotFound(
+                    "Documents.BlobNotFound",
+                    $"The stored blob for document '{document.Id:D}' was not found.");
+            }
+
             var base64Data = Convert.ToBase64String(rawBytes);
 
             hydratedList.Add(new HydratedBase64DocumentDto(

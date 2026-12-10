@@ -408,7 +408,7 @@ export function Step4WorkHistoryAttestations() {
           <FormInput
             label="Attestation by the applicant of the correctness and completeness of application (e-Signature)"
             required
-            placeholder="Type full legal name (e.g., Ebony Reynolds)"
+            placeholder="Type the applicant's full legal name"
             errorMessage={errors.applicantESignature?.message}
             {...register('applicantESignature', {
               onChange: (event) => {

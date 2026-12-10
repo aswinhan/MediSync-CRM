@@ -56,7 +56,10 @@ function fromDocRef(
   }
   return {
     fileName: ref.fileName,
-    fileSizeBytes: 0,
+    fileSizeBytes: ref.sizeBytes ?? 0,
+    sizeBytes: ref.sizeBytes,
+    sha256Hash: ref.sha256Hash,
+    documentCategory: ref.documentCategory,
     documentId: ref.documentId ?? undefined,
     previewUrl: ref.documentId
       ? `/api/v1/documents/${ref.documentId}/stream`
@@ -77,6 +80,9 @@ function toDocRef(
     fileName: file.fileName,
     expirationDate: toNullableDate(expirationDate),
     status: toNullableString(status),
+    sizeBytes: file.sizeBytes ?? file.fileSizeBytes,
+    sha256Hash: file.sha256Hash,
+    documentCategory: file.documentCategory,
   };
 }
 

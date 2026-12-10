@@ -44,7 +44,7 @@ import {
   CustomSelect,
   StatusBadge,
 } from '../../components/ui';
-import { EXPIRATION_RISK } from '../../data/mockProfiles';
+import { EXPIRATION_RISK } from '../../data/profileModels';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import {
   credentialingApi,
@@ -382,9 +382,9 @@ export function OrganizationDirectoryPage() {
           record.id,
         );
         setToastMessage(
-          result.succeeded
-            ? `Pushed ${record.organizationName} to MDHHS Salesforce.`
-            : result.statusMessage || `Sync failed for ${record.organizationName}.`,
+          result.errorMessage
+            ? `Salesforce push ${result.status}: ${result.errorMessage}`
+            : `Pushed ${record.organizationName} to MDHHS Salesforce (${result.status}).`,
         );
         await fetchOrganizations();
       } catch (error) {
@@ -426,7 +426,7 @@ export function OrganizationDirectoryPage() {
     try {
       const initialForm = createEmptyOrganizationDraft();
       initialForm.primaryEmail = user?.email ?? '';
-      initialForm.psvOwner = user?.fullName ?? 'Aswin Admin';
+      initialForm.psvOwner = user?.fullName ?? '';
       const created = await credentialingApi.createOrganization(
         mapFormValuesToBackendOrganizationDoc(initialForm),
       );

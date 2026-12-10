@@ -48,18 +48,13 @@ import {
   SlideOverDrawer,
   StatusBadge,
 } from '../../components/ui';
-import {
-  profileStoreActions,
-  useProfileStore,
-} from '../../services/profileStore';
+import { extractApiErrorMessage } from '../../services/apiClient';
+import { moduleApi, type SalesforcePreflightResponse, type SyncQueueItemDto, type SyncQueueSummaryDto } from '../../services/moduleApi';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
   BUTTON_VARIANT,
   ENTITY_TYPE,
-  PROFILE_STATUS,
-  PSV_STATUS,
-  SYNC_STATUS,
   type EntityType,
 } from '../../types/constants';
 import {
@@ -88,7 +83,7 @@ interface SyncQueueTableRow {
   syncStatus: string;
   readinessStatus: 'passed' | 'errors' | 'amendment' | 'failed' | 'synced';
   readinessLabel: string;
-  dispatchTierLabel: 'Tier 1 Composite' | 'Tier 3 Composite Graph';
+  dispatchTierLabel: 'Tier 1 Composite' | 'Tier 2 Collections' | 'Tier 3 Composite Graph';
   nodeCount: number;
   base64MbLabel: string;
   preFlightErrors: number;
@@ -147,13 +142,65 @@ const READINESS_FILTER_OPTIONS = [
 const PAYLOAD_TIER_OPTIONS = [
   { value: '', label: 'Payload Tier: All' },
   { value: 'Tier 1 Composite', label: 'Tier 1 Composite' },
+  { value: 'Tier 2 Collections', label: 'Tier 2 Collections' },
   { value: 'Tier 3 Composite Graph', label: 'Tier 3 Composite Graph' },
 ] as const;
 
+function mapQueueItem(item: SyncQueueItemDto, history: boolean): SyncQueueTableRow {
+  const entityType = typeof item.entityType === 'number'
+    ? item.entityType === 1 ? ENTITY_TYPE.ORGANIZATION : ENTITY_TYPE.PRACTITIONER
+    : String(item.entityType).toLowerCase() === 'organization' ? ENTITY_TYPE.ORGANIZATION : ENTITY_TYPE.PRACTITIONER;
+  const profileStatus = item.profileStatus.toLowerCase();
+  const syncStatus = item.syncStatus.toLowerCase();
+  const isAmendment = item.isPostPublishAmendment || profileStatus.includes('amendment');
+  const isFailed = syncStatus.includes('failed') || item.jobStatus?.toLowerCase().includes('failed') === true;
+  const isCompleted = profileStatus.includes('completed') || profileStatus.includes('published') || isAmendment;
+  const psvReady = item.psvStatus.toLowerCase().includes('complete');
+  let readinessStatus: SyncQueueTableRow['readinessStatus'] = 'passed';
+  let readinessLabel = 'Pre-Flight Passed';
+  if (history) {
+    readinessStatus = isFailed ? 'failed' : 'synced';
+    readinessLabel = item.jobStatus ?? item.syncStatus;
+  } else if (isFailed) {
+    readinessStatus = 'failed';
+    readinessLabel = 'Sync Failed — Retry';
+  } else if (!item.readinessPassed || item.validationErrorCount > 0) {
+    readinessStatus = 'errors';
+    readinessLabel = `${item.validationErrorCount} Pre-Flight Error${item.validationErrorCount === 1 ? '' : 's'}`;
+  } else if (isAmendment) {
+    readinessStatus = 'amendment';
+    readinessLabel = 'Amendment Ready';
+  }
+  const tierValue = typeof item.recommendedTier === 'number' ? item.recommendedTier : String(item.recommendedTier).toLowerCase();
+  const tier = tierValue === 2 || tierValue === 'compositegraphmultipart' || String(tierValue).includes('graph')
+    ? 'Tier 3 Composite Graph' : tierValue === 1 || tierValue === 'compressedcollections' || String(tierValue).includes('collection')
+      ? 'Tier 2 Collections' : 'Tier 1 Composite';
+  const bytesMb = (item.estimatedBase64Bytes / (1024 * 1024)).toFixed(1);
+  return {
+    rowKey: item.itemKey,
+    isHistory: history,
+    entityType,
+    entityId: item.entityId,
+    displayName: item.displayName,
+    salesforceProfileId: item.salesforceProfileId ?? undefined,
+    isCompleted,
+    psvReady,
+    isAmendment,
+    syncStatus: item.syncStatus,
+    readinessStatus,
+    readinessLabel,
+    dispatchTierLabel: tier,
+    nodeCount: item.estimatedSubrequests,
+    base64MbLabel: `${bytesMb} MB / 25 MB Base64`,
+    preFlightErrors: item.validationErrorCount,
+    lastAttemptLabel: item.lastActivityUtc ? new Date(item.lastActivityUtc).toLocaleString() : 'Awaiting Dispatch',
+    changeLogSummary: item.changeLogSummary ?? item.errorMessage ?? 'No change summary provided.',
+  };
+}
+
 export function SalesforceSyncQueuePage() {
   const navigate = useNavigate();
-  const { user, hasPermission } = useAuth();
-  const { practitioners, organizations, syncHistory } = useProfileStore();
+  const { hasPermission } = useAuth();
   const canPush = hasPermission(PERMISSION_KEY.SALESFORCE_PUSH);
 
   const [queueView, setQueueView] = useState<QueueView>(
@@ -182,9 +229,47 @@ export function SalesforceSyncQueuePage() {
     useState<boolean>(false);
   const [inspectedRowKey, setInspectedRowKey] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
+  const [queueRows, setQueueRows] = useState<SyncQueueTableRow[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [queueSummary, setQueueSummary] = useState<SyncQueueSummaryDto>({ readyToSync: 0, syncing: 0, syncedToday: 0, syncFailed: 0 });
+  const [isLoadingQueue, setIsLoadingQueue] = useState<boolean>(true);
+  const [queueError, setQueueError] = useState<string>('');
+  const [preflight, setPreflight] = useState<SalesforcePreflightResponse | null>(null);
+  const [isLoadingPreflight, setIsLoadingPreflight] = useState<boolean>(false);
+  const [isDispatching, setIsDispatching] = useState<boolean>(false);
 
   const columnsMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  const loadQueue = useCallback(async () => {
+    setIsLoadingQueue(true);
+    setQueueError('');
+    try {
+      const [summaryResponse, queueResponse] = await Promise.all([
+        moduleApi.getSyncQueueSummary(),
+        moduleApi.getSyncQueue({
+          tab: queueView === QUEUE_VIEW.HISTORY ? 'history' : 'ready_and_failed',
+          search: searchQuery.trim() || undefined,
+          entityType: entityFilter || undefined,
+          readinessStatus: readinessFilter || undefined,
+          payloadTier: tierFilter || undefined,
+          sortBy: sorting[0]?.id ?? 'lastActivityUtc',
+          sortDir: sorting[0] ? sorting[0].desc ? 'desc' : 'asc' : 'desc',
+          page: pagination.pageIndex + 1,
+          pageSize: pagination.pageSize,
+        }),
+      ]);
+      setQueueSummary(summaryResponse.data);
+      setQueueRows(queueResponse.data.items.map((item) => mapQueueItem(item, queueView === QUEUE_VIEW.HISTORY)));
+      setTotalCount(queueResponse.data.totalCount);
+    } catch (error) {
+      setQueueError(extractApiErrorMessage(error, 'Could not load the Salesforce sync queue.'));
+    } finally {
+      setIsLoadingQueue(false);
+    }
+  }, [entityFilter, pagination.pageIndex, pagination.pageSize, queueView, readinessFilter, searchQuery, sorting, tierFilter]);
+
+  useEffect(() => { void loadQueue(); }, [loadQueue]);
 
   useEffect(() => {
     if (!toastMessage) {
@@ -195,7 +280,8 @@ export function SalesforceSyncQueuePage() {
   }, [toastMessage]);
 
   const readyQueueRows = useMemo<SyncQueueTableRow[]>(() => {
-    const pracItems: SyncQueueTableRow[] = practitioners
+    /*
+    const legacyPractitionerItems: SyncQueueTableRow[] = practitioners
       .filter(
         (p) =>
           p.syncStatus !== SYNC_STATUS.SYNCED ||
@@ -301,134 +387,84 @@ export function SalesforceSyncQueuePage() {
         };
       });
 
-    return [...orgItems, ...pracItems];
-  }, [practitioners, organizations]);
+    */
+    return queueRows.filter((item) => !item.isHistory);
+  }, [queueRows]);
 
   const historyRows = useMemo<SyncQueueTableRow[]>(
-    () =>
-      syncHistory.map((item) => ({
-        rowKey: `hist:${item.id}`,
-        isHistory: true,
-        entityType: item.entityType,
-        entityId: item.entityId,
-        displayName: item.entityName,
-        salesforceProfileId: item.salesforceProfileId,
-        isCompleted: true,
-        psvReady: true,
-        isAmendment: false,
-        syncStatus: item.isSuccess ? SYNC_STATUS.SYNCED : SYNC_STATUS.FAILED,
-        readinessStatus: item.isSuccess ? 'synced' : 'failed',
-        readinessLabel: item.outcomeLabel,
-        dispatchTierLabel: item.dispatchTierLabel.includes('Tier 3')
-          ? 'Tier 3 Composite Graph'
-          : 'Tier 1 Composite',
-        nodeCount: item.dispatchTierLabel.includes('Tier 3') ? 32 : 11,
-        base64MbLabel: item.dispatchTierLabel.includes('Tier 3')
-          ? '12.1 MB / 25 MB Base64'
-          : '3.6 MB / 25 MB Base64',
-        preFlightErrors: 0,
-        lastAttemptLabel: item.dispatchedAtLabel,
-        changeLogSummary: `${item.outcomeLabel} dispatched at ${item.dispatchedAtLabel}.`,
-      })),
-    [syncHistory],
+    () => queueRows.filter((item) => item.isHistory),
+    [queueRows],
   );
 
   const activeSourceRows =
     queueView === QUEUE_VIEW.HISTORY ? historyRows : readyQueueRows;
 
-  const filteredRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activeSourceRows.filter((rowItem) => {
-      if (q) {
-        const matchesSearch = [
-          rowItem.displayName,
-          rowItem.entityType,
-          rowItem.salesforceProfileId ?? 'New Record',
-          rowItem.dispatchTierLabel,
-          rowItem.readinessLabel,
-        ].some((field) => field.toLowerCase().includes(q));
-        if (!matchesSearch) {
-          return false;
-        }
-      }
-      if (entityFilter && rowItem.entityType !== entityFilter) {
-        return false;
-      }
-      if (readinessFilter && rowItem.readinessStatus !== readinessFilter) {
-        return false;
-      }
-      if (tierFilter && rowItem.dispatchTierLabel !== tierFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [activeSourceRows, searchQuery, entityFilter, readinessFilter, tierFilter]);
+  const filteredRows = activeSourceRows;
 
-  const inspectedRow = useMemo(
-    () =>
-      readyQueueRows.find((r) => r.rowKey === inspectedRowKey) ??
-      historyRows.find((r) => r.rowKey === inspectedRowKey) ??
-      null,
-    [readyQueueRows, historyRows, inspectedRowKey],
-  );
+  const inspectedRow = useMemo(() => queueRows.find((row) => row.rowKey === inspectedRowKey) ?? null, [queueRows, inspectedRowKey]);
 
-  const readyCount = readyQueueRows.filter(
-    (item) => item.preFlightErrors === 0,
-  ).length;
-  const failedCount = readyQueueRows.filter(
-    (item) => item.syncStatus === SYNC_STATUS.FAILED || item.preFlightErrors > 0,
-  ).length;
+  useEffect(() => {
+    if (!inspectedRow || inspectedRow.isHistory) {
+      setPreflight(null);
+      return;
+    }
+    let active = true;
+    setIsLoadingPreflight(true);
+    setQueueError('');
+    void moduleApi.getSalesforcePreflight(inspectedRow.entityType.toLowerCase(), inspectedRow.entityId)
+      .then(({ data }) => { if (active) setPreflight(data); })
+      .catch((error: unknown) => { if (active) setQueueError(extractApiErrorMessage(error, 'Salesforce preflight failed.')); })
+      .finally(() => { if (active) setIsLoadingPreflight(false); });
+    return () => { active = false; };
+  }, [inspectedRow]);
+
+  const readyCount = queueSummary.readyToSync;
+  const failedCount = queueSummary.syncFailed;
 
   const handleDispatchSingle = useCallback(
-    (item: SyncQueueTableRow) => {
-      if (!canPush || item.isHistory || item.preFlightErrors > 0) {
-        return;
+    async (item: SyncQueueTableRow) => {
+      if (!canPush || item.isHistory || item.preFlightErrors > 0) return;
+      setIsDispatching(true);
+      setQueueError('');
+      try {
+        const check = (await moduleApi.getSalesforcePreflight(item.entityType.toLowerCase(), item.entityId)).data;
+        if (check.warnings.length > 0) {
+          setQueueError(check.warnings.join(' '));
+          return;
+        }
+        await moduleApi.pushSalesforce(item.entityType.toLowerCase(), item.entityId);
+        setRowSelection((prev) => { const next = { ...prev }; delete next[item.rowKey]; return next; });
+        setInspectedRowKey(null);
+        setToastMessage(`Dispatched ${item.displayName} to Salesforce.`);
+        await loadQueue();
+      } catch (error) {
+        setQueueError(extractApiErrorMessage(error, 'Salesforce dispatch failed.'));
+      } finally {
+        setIsDispatching(false);
       }
-      profileStoreActions.dispatchProfileToSalesforce(
-        item.entityType,
-        item.entityId,
-        user?.fullName ?? 'Aswin Admin',
-        user?.role ?? 'Super Admin',
-      );
-      setRowSelection((prev) => {
-        const next = { ...prev };
-        delete next[item.rowKey];
-        return next;
-      });
-      setInspectedRowKey(null);
-      setToastMessage(
-        `Dispatched ${item.displayName} via ${item.dispatchTierLabel} (200 OK).`,
-      );
     },
-    [canPush, user?.fullName, user?.role],
+    [canPush, loadQueue],
   );
 
   const selectedReadyItems = useMemo(
-    () =>
-      readyQueueRows.filter(
-        (item) => Boolean(rowSelection[item.rowKey]) && item.preFlightErrors === 0,
-      ),
+    () => readyQueueRows.filter((item) => Boolean(rowSelection[item.rowKey]) && item.preFlightErrors === 0),
     [readyQueueRows, rowSelection],
   );
 
-  function handleDispatchSelected() {
-    if (!canPush || selectedReadyItems.length === 0) {
-      return;
+  async function handleDispatchSelected() {
+    if (!canPush || selectedReadyItems.length === 0) return;
+    setIsDispatching(true);
+    setQueueError('');
+    try {
+      const result = await moduleApi.batchPush(selectedReadyItems.map((item) => ({ entityType: item.entityType, entityId: item.entityId })));
+      setRowSelection({});
+      setToastMessage(`Batch dispatch completed: ${result.data.succeededCount} succeeded, ${result.data.failedCount} failed.`);
+      await loadQueue();
+    } catch (error) {
+      setQueueError(extractApiErrorMessage(error, 'Batch Salesforce dispatch failed.'));
+    } finally {
+      setIsDispatching(false);
     }
-    let count = 0;
-    for (const item of selectedReadyItems) {
-      profileStoreActions.dispatchProfileToSalesforce(
-        item.entityType,
-        item.entityId,
-        user?.fullName ?? 'Aswin Admin',
-        user?.role ?? 'Super Admin',
-      );
-      count += 1;
-    }
-    setRowSelection({});
-    setToastMessage(
-      `Dispatched ${count} verified profile${count === 1 ? '' : 's'} to MDHHS Salesforce.`,
-    );
   }
 
   function handleClearAllFilters() {
@@ -614,14 +650,14 @@ export function SalesforceSyncQueuePage() {
     columns,
     data: filteredRows,
     getRowId: (item) => item.rowKey,
+    manualSorting: true,
     state: {
       sorting,
-      pagination,
+      pagination: { pageIndex: 0, pageSize: 200 },
       columnVisibility,
       rowSelection,
     },
-    onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onSortingChange: (updater) => { setSorting(updater); setPagination((prev) => ({ ...prev, pageIndex: 0 })); },
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
   });
@@ -675,7 +711,7 @@ export function SalesforceSyncQueuePage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.INFO}
-              label={`${readyQueueRows.length} queued`}
+              label={`${totalCount} queued`}
               isTabular
             />
           </div>
@@ -689,7 +725,8 @@ export function SalesforceSyncQueuePage() {
           variant={BUTTON_VARIANT.PRIMARY}
           disabled={!canPush || selectedReadyItems.length === 0}
           leftIcon={<CloudUpload className="size-4" aria-hidden="true" />}
-          onClick={handleDispatchSelected}
+          onClick={() => void handleDispatchSelected()}
+          isLoading={isDispatching}
         >
           Push Selected ({selectedReadyItems.length})
         </Button>
@@ -720,7 +757,7 @@ export function SalesforceSyncQueuePage() {
           </h2>
           <div>
             <p className="font-headline text-headline-display text-on-surface tabular-nums">
-              0
+              {queueSummary.syncing}
             </p>
             <p className="font-body text-body-sm mt-xs text-on-surface-muted">
               All outbound jobs settled
@@ -734,7 +771,7 @@ export function SalesforceSyncQueuePage() {
           </h2>
           <div>
             <p className="font-headline text-headline-display text-on-surface tabular-nums">
-              {syncHistory.length}
+              {queueSummary.syncedToday}
             </p>
             <p className="font-body text-body-sm mt-xs text-on-success-subtle">
               100% MDHHS API 200 OK
@@ -955,10 +992,12 @@ export function SalesforceSyncQueuePage() {
           </div>
 
           <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {filteredRows.length} of {activeSourceRows.length} records
+            Showing {filteredRows.length} of {totalCount} records
           </span>
         </div>
       </section>
+
+      {queueError && <p role="alert" className="rounded-md border border-error/30 bg-error-subtle px-md py-sm text-body-sm text-on-error-subtle">{queueError}</p>}
 
       {/* Full-Width Uniform DataTable */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
@@ -1011,7 +1050,9 @@ export function SalesforceSyncQueuePage() {
             </thead>
 
             <tbody className="divide-y divide-border-subtle">
-              {table.getRowModel().rows.length === 0 ? (
+              {isLoadingQueue ? (
+                <tr><td colSpan={table.getVisibleLeafColumns().length} className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted">Loading Salesforce sync queue…</td></tr>
+              ) : table.getRowModel().rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={table.getVisibleLeafColumns().length}
@@ -1054,24 +1095,21 @@ export function SalesforceSyncQueuePage() {
         </div>
 
         <DataTablePagination
-          pageIndex={table.state.pagination.pageIndex}
-          pageSize={table.state.pagination.pageSize}
-          totalFilteredCount={filteredRows.length}
-          pageCount={table.getPageCount()}
-          onPageIndexChange={(nextPage) => table.setPageIndex(nextPage)}
-          onPageSizeChange={(nextSize) => {
-            table.setPageSize(nextSize);
-            table.setPageIndex(0);
-          }}
+          pageIndex={pagination.pageIndex}
+          pageSize={pagination.pageSize}
+          totalFilteredCount={totalCount}
+          pageCount={Math.max(1, Math.ceil(totalCount / pagination.pageSize))}
+          onPageIndexChange={(nextPage) => setPagination((prev) => ({ ...prev, pageIndex: nextPage }))}
+          onPageSizeChange={(nextSize) => setPagination({ pageIndex: 0, pageSize: nextSize })}
         />
       </section>
 
       {/* Pre-Flight Multi-Site Sync & ChangeLog Slide-Over Drawer */}
       <SlideOverDrawer
         isOpen={inspectedRow !== null}
-        onClose={() => setInspectedRowKey(null)}
+        onClose={() => { setInspectedRowKey(null); setPreflight(null); }}
         widthClassName="w-135"
-        title="Pre-Flight Multi-Site Sync & ChangeLog"
+        title="Pre-Flight Sync & ChangeLog"
         headerBadge={
           inspectedRow ? (
             <StatusBadge
@@ -1113,7 +1151,7 @@ export function SalesforceSyncQueuePage() {
               {!inspectedRow.isHistory && (
                 <Button
                   variant={BUTTON_VARIANT.PRIMARY}
-                  disabled={!canPush || inspectedRow.preFlightErrors > 0}
+                  disabled={!canPush || isDispatching || isLoadingPreflight || inspectedRow.preFlightErrors > 0 || Boolean(preflight?.warnings.length)}
                   leftIcon={<Send className="size-4" aria-hidden="true" />}
                   onClick={() => handleDispatchSingle(inspectedRow)}
                 >
@@ -1126,6 +1164,17 @@ export function SalesforceSyncQueuePage() {
       >
         {inspectedRow && (
           <div className="flex flex-col gap-md">
+            {isLoadingPreflight && <p role="status" className="text-body-sm text-on-surface-muted">Running MDHHS preflight…</p>}
+            {preflight && !inspectedRow.isHistory && (
+              <section className="rounded-lg border border-border-subtle bg-surface-subtle p-md space-y-2">
+                <div className="flex items-center justify-between gap-sm">
+                  <span className="font-label text-label-lg text-on-surface">MDHHS Validation</span>
+                  <StatusBadge variant={preflight.warnings.length === 0 ? BADGE_VARIANT.VERIFIED : BADGE_VARIANT.ERROR} label={preflight.warnings.length === 0 ? 'Passed' : `${preflight.warnings.length} Warning(s)`} />
+                </div>
+                <p className="font-body text-body-sm text-on-surface-muted">{preflight.entityDisplayName} • {preflight.totalAttachments} PDF attachment(s) • {preflight.totalSubrequests} subrequests</p>
+                {preflight.warnings.map((warning, index) => <p key={`${index}-${warning}`} role="alert" className="text-body-sm text-error">{warning}</p>)}
+              </section>
+            )}
             {/* Target Summary */}
             <div className="rounded-lg border border-border-subtle bg-surface-subtle/50 p-md flex items-start justify-between gap-sm">
               <div className="flex flex-col gap-xs min-w-0">
@@ -1239,13 +1288,15 @@ export function SalesforceSyncQueuePage() {
                   <span>Salesforce REST Routing Decision</span>
                 </span>
                 <span className="mono-id text-label-md font-semibold text-on-surface tabular-nums">
-                  {inspectedRow.nodeCount} nodes • {inspectedRow.base64MbLabel}
+                  {preflight?.totalSubrequests ?? inspectedRow.nodeCount} nodes • {preflight ? `${(preflight.totalRawPdfBytes / (1024 * 1024)).toFixed(1)} MB PDFs` : inspectedRow.base64MbLabel}
                 </span>
               </div>
               <p className="font-body text-body-sm text-on-surface-muted">
-                {inspectedRow.dispatchTierLabel.includes('Tier 3')
-                  ? 'Multi-site payload routed through /services/data/v59.0/composite/graph (zero redundant GET Service_Locations__c calls).'
-                  : 'Within 25-subrequest ceiling — routed through /services/data/v59.0/composite with atomic allOrNone: true.'}
+                {preflight?.dispatchTier === 2 || String(preflight?.dispatchTier).toLowerCase().includes('graph')
+                  ? 'Backend routed this payload through Salesforce Composite Graph.'
+                  : preflight?.dispatchTier === 1 || String(preflight?.dispatchTier).toLowerCase().includes('collection')
+                    ? 'Backend routed this payload through batched Composite Collections.'
+                    : 'Backend routed this payload through Salesforce Composite.'}
               </p>
               <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden mt-1">
                 <div
@@ -1341,9 +1392,13 @@ export function SalesforceSyncQueuePage() {
   {
     apiVersion: 'v59.0',
     allOrNone: true,
-    dispatchTier: inspectedRow.dispatchTierLabel,
+    dispatchTier: preflight?.dispatchTier ?? inspectedRow.dispatchTierLabel,
+    totalSubrequests: preflight?.totalSubrequests ?? inspectedRow.nodeCount,
+    totalAttachments: preflight?.totalAttachments ?? 0,
     FirstPublishLocationId: '@{refProfile.id}',
-    Complete_ChangeLog__c: inspectedRow.changeLogSummary,
+    Complete_ChangeLog__c: preflight?.generatedChangeLogSummary ?? inspectedRow.changeLogSummary,
+    warnings: preflight?.warnings ?? [],
+    authorization: '[REDACTED]',
   },
   null,
   2,

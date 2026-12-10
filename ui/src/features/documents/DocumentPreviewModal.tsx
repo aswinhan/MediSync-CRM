@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { extractApiErrorMessage } from '../../services/apiClient';
+import { moduleApi } from '../../services/moduleApi';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
@@ -10,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, StatusBadge, formatPdfFileSize } from '../../components/ui';
-import { VAULT_SF_SYNC_STATE, type VaultDocumentRecord } from '../../data/mockProfiles';
+import { VAULT_SF_SYNC_STATE, type VaultDocumentRecord } from '../../data/profileModels';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -36,6 +38,9 @@ export function DocumentPreviewModal({
   onDownloadRawPdf,
 }: DocumentPreviewModalProps) {
   const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const [pdfUrl, setPdfUrl] = useState<string>('');
+  const [isLoadingPdf, setIsLoadingPdf] = useState<boolean>(false);
+  const [pdfError, setPdfError] = useState<string>('');
 
   useEffect(() => {
     if (!isOpen) {
@@ -52,6 +57,34 @@ export function DocumentPreviewModal({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || !documentRecord) {
+      setPdfUrl('');
+      return;
+    }
+    let active = true;
+    let objectUrl = '';
+    setIsLoadingPdf(true);
+    setPdfError('');
+    void moduleApi.streamDocument(documentRecord.id)
+      .then((blob) => {
+        if (active) {
+          objectUrl = URL.createObjectURL(blob);
+          setPdfUrl(objectUrl);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setPdfError(extractApiErrorMessage(error, 'Could not load this PDF.'));
+      })
+      .finally(() => {
+        if (active) setIsLoadingPdf(false);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isOpen, documentRecord]);
 
   if (!isOpen || !documentRecord || typeof document === 'undefined') {
     return null;
@@ -185,68 +218,18 @@ export function DocumentPreviewModal({
           </Button>
         </div>
 
-        {/* Embedded PDF Viewer Canvas */}
-        <div className="flex-1 overflow-auto bg-neutral p-6 flex justify-center">
-          <div
-            style={{
-              width: `${Math.round((680 * zoomPercent) / 100)}px`,
-              minHeight: `${Math.round((560 * zoomPercent) / 100)}px`,
-            }}
-            className="rounded-lg border border-border bg-surface shadow-md p-6 flex flex-col justify-between transition-[width] duration-150"
-          >
-            <div>
-              <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-                <span className="mono-id text-label-sm text-on-surface-muted uppercase">
-                  MDHHS CVO Document Custody Preview
-                </span>
-                <span className="mono-id text-label-sm text-primary">
-                  %PDF-1.7 VERIFIED
-                </span>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                <h3 className="font-headline text-headline-md text-on-surface">
-                  {documentRecord.ucDocumentType}
-                </h3>
-                <p className="font-body text-body-sm text-on-surface-muted">
-                  Associated Profile:{' '}
-                  <strong className="text-on-surface">
-                    {documentRecord.ownerEntityName}
-                  </strong>{' '}
-                  ({documentRecord.ownerEntityType})
-                </p>
-                <div className="rounded-md border border-border-subtle bg-surface-subtle p-4 space-y-2 text-body-sm text-on-surface-muted">
-                  <p>
-                    <strong className="text-on-surface">Filename:</strong>{' '}
-                    {documentRecord.fileName}
-                  </p>
-                  <p>
-                    <strong className="text-on-surface">SHA-256 Digest:</strong>{' '}
-                    <span className="mono-id">{documentRecord.sha256Short}</span>
-                  </p>
-                  <p>
-                    <strong className="text-on-surface">Custody Status:</strong>{' '}
-                    {documentRecord.statusLabel}
-                  </p>
-                  <p>
-                    <strong className="text-on-surface">Salesforce ContentVersion:</strong>{' '}
-                    {documentRecord.sfSyncState}
-                  </p>
-                </div>
-                <div className="pt-4 space-y-2 opacity-65">
-                  <div className="h-3 w-5/6 rounded bg-border-subtle" />
-                  <div className="h-3 w-full rounded bg-border-subtle" />
-                  <div className="h-3 w-4/5 rounded bg-border-subtle" />
-                  <div className="size-3/4 rounded bg-border-subtle" />
-                </div>
-              </div>
-            </div>
-
-            <footer className="pt-4 border-t border-border-subtle flex items-center justify-between text-label-sm text-on-surface-muted">
-              <span>MediSync Blob Custody Vault • AES-256 Encrypted</span>
-              <span className="tabular-nums">Page 1 of 1</span>
-            </footer>
-          </div>
+        <div className="flex-1 min-h-105 overflow-auto bg-neutral p-4">
+          {isLoadingPdf ? (
+            <p role="status" className="p-6 text-center font-body text-body-md text-on-surface-muted">Loading protected PDF…</p>
+          ) : pdfError ? (
+            <p role="alert" className="p-6 text-center font-body text-body-md text-error">{pdfError}</p>
+          ) : pdfUrl ? (
+            <iframe
+              title={`PDF preview: ${documentRecord.fileName}`}
+              src={`${pdfUrl}#zoom=${zoomPercent}`}
+              className="h-full min-h-140 w-full rounded-md border border-border-subtle bg-surface"
+            />
+          ) : null}
         </div>
       </div>
     </div>,

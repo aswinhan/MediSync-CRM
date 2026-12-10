@@ -1,7 +1,5 @@
 import { ROUTE_PATH } from '../types/constants';
 
-const SESSION_STORAGE_KEY = 'medisync.auth.session.v2';
-
 let csrfToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
@@ -82,14 +80,6 @@ function isMutatingMethod(method: string): boolean {
 
 function clearClientAuthAndRedirectToLogin(): void {
   setCsrfToken(null);
-
-  try {
-    window.localStorage.removeItem(SESSION_STORAGE_KEY);
-    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-  } catch {
-    // Ignore storage access errors in restricted environments.
-  }
-
   unauthorizedHandler?.();
 
   if (

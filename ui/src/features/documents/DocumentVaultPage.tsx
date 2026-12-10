@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   columnVisibilityFeature,
@@ -53,11 +53,7 @@ import {
   VAULT_SF_SYNC_STATE,
   type VaultDocCategory,
   type VaultDocumentRecord,
-} from '../../data/mockProfiles';
-import {
-  profileStoreActions,
-  useProfileStore,
-} from '../../services/profileStore';
+} from '../../data/profileModels';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -66,6 +62,9 @@ import {
   type EntityType,
 } from '../../types/constants';
 import { exportRecordsAsCsv, exportRecordsAsJson } from '../../utils/exportHelpers';
+import { extractApiErrorMessage } from '../../services/apiClient';
+import { credentialingApi, type PagedResponse } from '../../services/credentialingApi';
+import { moduleApi, type DocumentVaultRowDto, type DocumentVaultSummaryDto } from '../../services/moduleApi';
 import { PERMISSION_KEY, useAuth } from '../auth';
 import { DocumentPreviewModal } from './DocumentPreviewModal';
 import { DocumentRenewModal } from './DocumentRenewModal';
@@ -141,17 +140,94 @@ interface VaultOverflowMenuState {
   anchorEl: HTMLButtonElement;
 }
 
+function mapVaultRow(row: DocumentVaultRowDto): VaultDocumentRecord {
+  const entityType = typeof row.ownerEntityType === 'number'
+    ? row.ownerEntityType === 1 ? ENTITY_TYPE.ORGANIZATION : ENTITY_TYPE.PRACTITIONER
+    : String(row.ownerEntityType).toLowerCase() === 'organization' ? ENTITY_TYPE.ORGANIZATION : ENTITY_TYPE.PRACTITIONER;
+  const category = row.documentCategory === 2 || String(row.documentCategory).toLowerCase() === 'psvverification'
+    ? VAULT_DOC_CATEGORY.PSV_VERIFICATION
+    : VAULT_DOC_CATEGORY.CVO_APPLICATION;
+  const syncValue = typeof row.syncStatus === 'number'
+    ? row.syncStatus === 2 ? VAULT_SF_SYNC_STATE.SYNCED : row.syncStatus === 3 ? VAULT_SF_SYNC_STATE.SUPERSEDED : VAULT_SF_SYNC_STATE.PENDING
+    : String(row.syncStatus).toLowerCase() === 'synced' ? VAULT_SF_SYNC_STATE.SYNCED : String(row.syncStatus).toLowerCase() === 'superseded' ? VAULT_SF_SYNC_STATE.SUPERSEDED : VAULT_SF_SYNC_STATE.PENDING;
+  const expirationDate = row.expirationDate ?? '';
+  const daysToExpiry = expirationDate ? Math.ceil((Date.parse(`${expirationDate}T00:00:00Z`) - Date.now()) / 86_400_000) : Number.POSITIVE_INFINITY;
+  const expirationRisk = row.isSuperseded ? EXPIRATION_RISK.NONE : daysToExpiry < 0 || row.documentStatus === 1 || String(row.documentStatus).toLowerCase() === 'expired'
+    ? EXPIRATION_RISK.EXPIRED
+    : daysToExpiry <= 30 ? EXPIRATION_RISK.WITHIN_30D
+      : daysToExpiry <= 60 ? EXPIRATION_RISK.WITHIN_60D
+        : daysToExpiry <= 90 ? EXPIRATION_RISK.WITHIN_90D : EXPIRATION_RISK.NONE;
+  const statusLabel = row.isSuperseded ? 'Superseded' : expirationRisk === EXPIRATION_RISK.EXPIRED ? 'Expired' : expirationRisk === EXPIRATION_RISK.NONE ? 'Active' : `Expiring in ${Math.max(0, daysToExpiry)}d`;
+  return {
+    id: row.documentId,
+    fileName: row.fileName,
+    sizeBytes: row.sizeBytes,
+    sha256Short: row.sha256Hash.slice(0, 12),
+    ucDocumentType: row.ucDocumentTypeApiName,
+    category,
+    ownerEntityType: entityType,
+    ownerEntityId: row.ownerEntityId,
+    ownerEntityName: row.ownerDisplayName,
+    expirationDate,
+    expirationRisk,
+    statusLabel,
+    sfSyncState: syncValue,
+    sfContentVersionId: row.salesforceContentVersionId ?? undefined,
+    isSuperseded: row.isSuperseded,
+    supersededById: row.supersededById ?? undefined,
+    base64Hydrated: false,
+    uploadedAtIso: row.createdAtUtc ?? '',
+  };
+}
+
+function mapUploadDocumentType(value: string): string {
+  const types: Record<string, string> = {
+    'LARA License': 'LaraLicense',
+    'Certificate of Liability': 'CertificateOfLiability',
+    'Current Malpractice Insurance Coverage': 'CurrentMalpracticeInsuranceCoverage',
+    W9: 'W9',
+    'Disclosure Form': 'DisclosureForm',
+    'SAM.gov Check': 'SamGovCheck',
+    'Office of Inspector General Check': 'OfficeOfInspectorGeneralCheck',
+    'MDHHS Sanctioned Provider Check': 'MdhhsSanctionedProviderCheck',
+  };
+  return types[value] ?? value;
+}
+
+interface VaultOwnerOption {
+  id: string;
+  name: string;
+}
+
+async function loadAllDirectoryPages<T>(
+  loadPage: (page: number) => Promise<PagedResponse<T>>,
+): Promise<T[]> {
+  const records: T[] = [];
+  let page = 1;
+  let totalCount = 0;
+  do {
+    const response = await loadPage(page);
+    records.push(...response.items);
+    totalCount = response.totalCount;
+    if (response.items.length === 0) break;
+    page += 1;
+  } while (records.length < totalCount);
+  return records;
+}
+
 export function DocumentVaultPage() {
   const navigate = useNavigate();
-  const { user, hasAnyPermission } = useAuth();
-  const { documents, practitioners, organizations } = useProfileStore();
+  const { hasAnyPermission } = useAuth();
 
-  const canUpload = hasAnyPermission([
+  const canUploadPractitioner = hasAnyPermission([
     PERMISSION_KEY.PRACTITIONER_EDIT_CVO,
     PERMISSION_KEY.PRACTITIONER_EDIT_PSV,
+  ]);
+  const canUploadOrganization = hasAnyPermission([
     PERMISSION_KEY.ORGANIZATION_EDIT_CVO,
     PERMISSION_KEY.ORGANIZATION_EDIT_PSV,
   ]);
+  const canUpload = canUploadPractitioner || canUploadOrganization;
   const canArchive = hasAnyPermission([
     PERMISSION_KEY.PRACTITIONER_DELETE,
     PERMISSION_KEY.ORGANIZATION_DELETE,
@@ -187,24 +263,103 @@ export function DocumentVaultPage() {
   );
   const [isUploadDrawerOpen, setIsUploadDrawerOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
+  const [documents, setDocuments] = useState<VaultDocumentRecord[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [vaultSummary, setVaultSummary] = useState<DocumentVaultSummaryDto>({
+    totalActivePdfs: 0,
+    totalStoredBytes: 0,
+    expiringWithin30Days: 0,
+    expiringIn60To90Days: 0,
+    expiredCount: 0,
+  });
+  const [isLoadingVault, setIsLoadingVault] = useState<boolean>(true);
+  const [vaultError, setVaultError] = useState<string>('');
+  const [practitioners, setPractitioners] = useState<VaultOwnerOption[]>([]);
+  const [organizations, setOrganizations] = useState<VaultOwnerOption[]>([]);
+  const [isLoadingOwners, setIsLoadingOwners] = useState<boolean>(false);
+  const [ownerError, setOwnerError] = useState<string>('');
 
   // Upload drawer form state
   const [uploadOwnerType, setUploadOwnerType] = useState<EntityType>(
-    ENTITY_TYPE.PRACTITIONER,
+    canUploadPractitioner ? ENTITY_TYPE.PRACTITIONER : ENTITY_TYPE.ORGANIZATION,
   );
-  const [uploadOwnerId, setUploadOwnerId] = useState<string>(
-    practitioners[0]?.id ?? '',
-  );
+  const [uploadOwnerId, setUploadOwnerId] = useState<string>('');
   const [uploadUcType, setUploadUcType] = useState<string>('LARA License');
   const [uploadCategory, setUploadCategory] = useState<VaultDocCategory>(
     VAULT_DOC_CATEGORY.CVO_APPLICATION,
   );
   const [uploadExpirationDate, setUploadExpirationDate] = useState<string>('2028-12-31');
   const [uploadFileName, setUploadFileName] = useState<string>('');
-  const [uploadFileSize, setUploadFileSize] = useState<number>(384_000);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
 
   const columnsMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!canUpload) return;
+    let active = true;
+    setIsLoadingOwners(true);
+    setOwnerError('');
+    void Promise.all([
+      canUploadPractitioner
+        ? loadAllDirectoryPages((page) => credentialingApi.listPractitioners({ page, pageSize: 100 }))
+        : Promise.resolve([]),
+      canUploadOrganization
+        ? loadAllDirectoryPages((page) => credentialingApi.listOrganizations({ page, pageSize: 100 }))
+        : Promise.resolve([]),
+    ])
+      .then(([practitionerRows, organizationRows]) => {
+        if (!active) return;
+        const practitionerOptions = practitionerRows.map((row) => ({ id: row.id, name: row.displayName }));
+        const organizationOptions = organizationRows.map((row) => ({ id: row.id, name: row.legalOrganizationName }));
+        setPractitioners(practitionerOptions);
+        setOrganizations(organizationOptions);
+        setUploadOwnerId((current) => current || (canUploadPractitioner ? practitionerOptions[0]?.id : organizationOptions[0]?.id) || '');
+      })
+      .catch((error: unknown) => {
+        if (active) setOwnerError(extractApiErrorMessage(error, 'Could not load upload owners.'));
+      })
+      .finally(() => {
+        if (active) setIsLoadingOwners(false);
+      });
+    return () => { active = false; };
+  }, [canUpload, canUploadOrganization, canUploadPractitioner]);
+
+  const loadVault = useCallback(async () => {
+    setIsLoadingVault(true);
+    setVaultError('');
+    try {
+      const category = categoryFilter === VAULT_DOC_CATEGORY.CVO_APPLICATION
+        ? 'CvoApplication' : categoryFilter === VAULT_DOC_CATEGORY.PSV_VERIFICATION ? 'PsvVerification' : undefined;
+      const syncStatus = syncStateFilter === VAULT_SF_SYNC_STATE.SYNCED
+        ? 'Synced' : syncStateFilter === VAULT_SF_SYNC_STATE.PENDING ? 'PendingSync' : syncStateFilter === VAULT_SF_SYNC_STATE.SUPERSEDED ? 'Superseded' : undefined;
+      const [summaryResponse, pageResponse] = await Promise.all([
+        moduleApi.getDocumentSummary(),
+        moduleApi.getDocuments({
+          search: searchQuery.trim() || undefined,
+          entityType: entityTypeFilter || undefined,
+          documentCategory: category,
+          expirationStatus: expirationFilter || undefined,
+          syncStatus,
+          sortBy: sorting[0]?.id ?? 'createdAtUtc',
+          sortDir: sorting[0] ? sorting[0].desc ? 'desc' : 'asc' : 'desc',
+          page: pagination.pageIndex + 1,
+          pageSize: pagination.pageSize,
+        }),
+      ]);
+      setVaultSummary(summaryResponse.data);
+      setDocuments(pageResponse.data.items.map(mapVaultRow));
+      setTotalCount(pageResponse.data.totalCount);
+    } catch (error) {
+      setVaultError(extractApiErrorMessage(error, 'Could not load the Document Vault.'));
+    } finally {
+      setIsLoadingVault(false);
+    }
+  }, [categoryFilter, entityTypeFilter, expirationFilter, pagination.pageIndex, pagination.pageSize, searchQuery, sorting, syncStateFilter]);
+
+  useEffect(() => {
+    void loadVault();
+  }, [loadVault]);
 
   useEffect(() => {
     if (!toastMessage) {
@@ -214,79 +369,11 @@ export function DocumentVaultPage() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const activeDocs = useMemo(
-    () => documents.filter((doc) => !doc.isSuperseded),
-    [documents],
-  );
-  const expiring30Count = useMemo(
-    () =>
-      activeDocs.filter(
-        (doc) => doc.expirationRisk === EXPIRATION_RISK.WITHIN_30D,
-      ).length,
-    [activeDocs],
-  );
-  const expiring60To90Count = useMemo(
-    () =>
-      activeDocs.filter(
-        (doc) =>
-          doc.expirationRisk === EXPIRATION_RISK.WITHIN_60D ||
-          doc.expirationRisk === EXPIRATION_RISK.WITHIN_90D,
-      ).length,
-    [activeDocs],
-  );
-  const expiredCount = useMemo(
-    () =>
-      activeDocs.filter(
-        (doc) => doc.expirationRisk === EXPIRATION_RISK.EXPIRED,
-      ).length,
-    [activeDocs],
-  );
-
-  const filteredDocuments = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return documents.filter((doc) => {
-      if (query) {
-        const haystack = [
-          doc.fileName,
-          doc.ucDocumentType,
-          doc.ownerEntityName,
-          doc.sha256Short,
-          doc.sfContentVersionId ?? '',
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
-      }
-      if (entityTypeFilter && doc.ownerEntityType !== entityTypeFilter) {
-        return false;
-      }
-      if (categoryFilter && doc.category !== categoryFilter) {
-        return false;
-      }
-      if (expirationFilter) {
-        if (expirationFilter === 'active') {
-          if (doc.expirationRisk !== EXPIRATION_RISK.NONE || doc.isSuperseded) {
-            return false;
-          }
-        } else if (doc.expirationRisk !== expirationFilter) {
-          return false;
-        }
-      }
-      if (syncStateFilter && doc.sfSyncState !== syncStateFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [
-    documents,
-    searchQuery,
-    entityTypeFilter,
-    categoryFilter,
-    expirationFilter,
-    syncStateFilter,
-  ]);
+  const filteredDocuments = documents;
+  const activeDocsCount = vaultSummary.totalActivePdfs;
+  const expiring30Count = vaultSummary.expiringWithin30Days;
+  const expiring60To90Count = vaultSummary.expiringIn60To90Days;
+  const expiredCount = vaultSummary.expiredCount;
 
   const previewDocument = useMemo(
     () => documents.find((doc) => doc.id === previewDocId) ?? null,
@@ -297,20 +384,21 @@ export function DocumentVaultPage() {
     [documents, renewDocId],
   );
 
-  function handleDownloadRawPdf(doc: VaultDocumentRecord) {
-    const pdfPayload = `%PDF-1.7\n% MediSync Enterprise CVO Vault Custody Copy\n% Document: ${doc.fileName}\n% Type: ${doc.ucDocumentType}\n% Owner: ${doc.ownerEntityName}\n% SHA256: ${doc.sha256Short}\n%%EOF\n`;
-    const blob = new Blob([pdfPayload], { type: 'application/pdf' });
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = doc.fileName.toLowerCase().endsWith('.pdf')
-      ? doc.fileName
-      : `${doc.fileName}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(objectUrl);
-    setToastMessage(`Downloading ${link.download}...`);
+  async function handleDownloadRawPdf(doc: VaultDocumentRecord) {
+    try {
+      const blob = await moduleApi.streamDocument(doc.id);
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = doc.fileName.toLowerCase().endsWith('.pdf') ? doc.fileName : `${doc.fileName}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setToastMessage(`Downloaded ${link.download}.`);
+    } catch (error) {
+      setVaultError(extractApiErrorMessage(error, 'Could not download this PDF.'));
+    }
   }
 
   function handleClearAllFilters() {
@@ -346,43 +434,46 @@ export function DocumentVaultPage() {
 
   function handleUploadNewFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (file) {
-      setUploadFileName(file.name);
-      setUploadFileSize(file.size);
+    event.target.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') || (file.type && file.type !== 'application/pdf')) {
+      setVaultError('Only valid PDF files can be uploaded.');
+      return;
     }
+    setVaultError('');
+    setUploadFile(file);
+    setUploadFileName(file.name);
   }
 
-  function handleSubmitNewDocument() {
-    const ownerList =
-      uploadOwnerType === ENTITY_TYPE.PRACTITIONER
-        ? practitioners.map((p) => ({ id: p.id, name: p.fullName }))
-        : organizations.map((o) => ({ id: o.id, name: o.organizationName }));
+  async function handleSubmitNewDocument() {
+    const ownerList = uploadOwnerType === ENTITY_TYPE.PRACTITIONER
+      ? practitioners
+      : organizations;
 
     const resolvedOwner =
       ownerList.find((item) => item.id === uploadOwnerId) ?? ownerList[0];
 
-    if (!resolvedOwner || !uploadFileName.trim()) {
+    if (!resolvedOwner || !uploadFile) {
       return;
     }
 
-    profileStoreActions.uploadOrReplaceVaultDocument(
-      {
-        fileName: uploadFileName.trim(),
-        sizeBytes: uploadFileSize,
-        ucDocumentType: uploadUcType,
-        category: uploadCategory,
-        ownerEntityType: uploadOwnerType,
-        ownerEntityId: resolvedOwner.id,
-        ownerEntityName: resolvedOwner.name,
-        expirationDate: uploadExpirationDate,
-      },
-      user?.fullName ?? 'Aswin Admin',
-      user?.role ?? 'Super Admin',
-    );
-
-    setIsUploadDrawerOpen(false);
-    setUploadFileName('');
-    setToastMessage(`Uploaded ${uploadFileName} to encrypted Document Vault.`);
+    const formData = new FormData();
+    formData.append('file', uploadFile);
+    formData.append('ownerEntityType', uploadOwnerType);
+    formData.append('ownerEntityId', resolvedOwner.id);
+    formData.append('ucDocumentType', mapUploadDocumentType(uploadUcType));
+    formData.append('documentCategory', uploadCategory === VAULT_DOC_CATEGORY.PSV_VERIFICATION ? 'PsvVerification' : 'CvoApplication');
+    if (uploadExpirationDate) formData.append('expirationDate', uploadExpirationDate);
+    try {
+      await moduleApi.uploadDocument(formData);
+      await loadVault();
+      setIsUploadDrawerOpen(false);
+      setUploadFile(null);
+      setUploadFileName('');
+      setToastMessage(`Uploaded ${uploadFile.name} to the Document Vault.`);
+    } catch (error) {
+      setVaultError(extractApiErrorMessage(error, 'Document upload failed.'));
+    }
   }
 
   const columns = useMemo(
@@ -577,22 +668,25 @@ export function DocumentVaultPage() {
     columns,
     data: filteredDocuments,
     getRowId: (doc) => doc.id,
+    manualSorting: true,
     state: {
       sorting,
-      pagination,
+      pagination: { pageIndex: 0, pageSize: 200 },
       columnVisibility,
       rowSelection,
     },
-    onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
   });
 
   const ownerEntityOptions =
     uploadOwnerType === ENTITY_TYPE.PRACTITIONER
-      ? practitioners.map((p) => ({ value: p.id, label: p.fullName }))
-      : organizations.map((o) => ({ value: o.id, label: o.organizationName }));
+      ? practitioners.map((person) => ({ value: person.id, label: person.name }))
+      : organizations.map((organization) => ({ value: organization.id, label: organization.name }));
 
   return (
     <div className="flex flex-col gap-lg">
@@ -605,7 +699,7 @@ export function DocumentVaultPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.INFO}
-              label={`${documents.length} files`}
+              label={`$              {totalCount} files`}
               isTabular
             />
           </div>
@@ -645,7 +739,7 @@ export function DocumentVaultPage() {
           </h2>
           <div>
             <p className="font-headline text-headline-display text-on-surface tabular-nums">
-              {activeDocs.length}
+              {activeDocsCount}
             </p>
             <p className="font-body text-body-sm mt-xs text-on-success-subtle tabular-nums">
               Base64 sync ready • SHA-256 verified
@@ -913,6 +1007,10 @@ export function DocumentVaultPage() {
         )}
       </section>
 
+      {(vaultError || ownerError) && (
+        <p role="alert" className="rounded-md border border-error/30 bg-error-subtle px-md py-sm text-body-sm text-on-error-subtle">{vaultError || ownerError}</p>
+      )}
+
       {/* DataTable */}
       <section className="bg-surface border border-border-subtle rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
@@ -964,7 +1062,9 @@ export function DocumentVaultPage() {
             </thead>
 
             <tbody className="divide-y divide-border-subtle">
-              {table.getRowModel().rows.length === 0 ? (
+              {isLoadingVault ? (
+                <tr><td colSpan={table.getVisibleLeafColumns().length} className="px-lg py-xl text-center font-body text-body-md text-on-surface-muted">Loading Document Vault…</td></tr>
+              ) : table.getRowModel().rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={table.getVisibleLeafColumns().length}
@@ -1001,15 +1101,12 @@ export function DocumentVaultPage() {
         </div>
 
         <DataTablePagination
-          pageIndex={table.state.pagination.pageIndex}
-          pageSize={table.state.pagination.pageSize}
-          totalFilteredCount={filteredDocuments.length}
-          pageCount={table.getPageCount()}
-          onPageIndexChange={(nextPage) => table.setPageIndex(nextPage)}
-          onPageSizeChange={(nextSize) => {
-            table.setPageSize(nextSize);
-            table.setPageIndex(0);
-          }}
+          pageIndex={pagination.pageIndex}
+          pageSize={pagination.pageSize}
+          totalFilteredCount={totalCount}
+          pageCount={Math.max(1, Math.ceil(totalCount / pagination.pageSize))}
+          onPageIndexChange={(nextPage) => setPagination((prev) => ({ ...prev, pageIndex: nextPage }))}
+          onPageSizeChange={(nextSize) => setPagination({ pageIndex: 0, pageSize: nextSize })}
         />
       </section>
 
@@ -1028,28 +1125,24 @@ export function DocumentVaultPage() {
         canUpload={canUpload}
         onClose={() => setRenewDocId(null)}
         onConfirmReplace={(targetDoc, nextFile, expDate, statusLabel) => {
-          const result = profileStoreActions.uploadOrReplaceVaultDocument(
-            {
-              replaceDocumentId: targetDoc.id,
-              fileName: nextFile.name,
-              sizeBytes: nextFile.size,
-              ucDocumentType: targetDoc.ucDocumentType,
-              category: targetDoc.category,
-              ownerEntityType: targetDoc.ownerEntityType,
-              ownerEntityId: targetDoc.ownerEntityId,
-              ownerEntityName: targetDoc.ownerEntityName,
-              expirationDate: expDate,
-              statusLabel,
-            },
-            user?.fullName ?? 'Aswin Admin',
-            user?.role ?? 'Super Admin',
-          );
-          setToastMessage(
-            result.movedOwnerToAmendment
-              ? `Uploaded ${nextFile.name}; prior revision marked Superseded and ${targetDoc.ownerEntityName} moved to Amendment Draft.`
-              : `Uploaded ${nextFile.name}; prior revision marked Superseded.`,
-          );
-          setRenewDocId(null);
+          void (async () => {
+            if (!nextFile.rawFile) {
+              setVaultError('Choose a valid replacement PDF before submitting.');
+              return;
+            }
+            const formData = new FormData();
+            formData.append('file', nextFile.rawFile);
+            if (expDate) formData.append('expirationDate', expDate);
+            formData.append('documentStatus', statusLabel);
+            try {
+              await moduleApi.replaceDocument(targetDoc.id, formData);
+              await loadVault();
+              setToastMessage(`Replaced ${targetDoc.fileName} with ${nextFile.fileName}.`);
+              setRenewDocId(null);
+            } catch (error) {
+              setVaultError(extractApiErrorMessage(error, 'Document replacement failed.'));
+            }
+          })();
         }}
       />
 
@@ -1161,14 +1254,13 @@ export function DocumentVaultPage() {
           if (!archiveTarget) {
             return;
           }
-          profileStoreActions.archiveVaultDocument(
-            archiveTarget.id,
-            reason,
-            user?.fullName ?? 'Aswin Admin',
-            user?.role ?? 'Super Admin',
-          );
-          setToastMessage(`Archived ${archiveTarget.fileName}.`);
-          setArchiveTarget(null);
+          void moduleApi.archiveDocument(archiveTarget.id, reason)
+            .then(async () => {
+              await loadVault();
+              setToastMessage(`Archived ${archiveTarget.fileName}.`);
+              setArchiveTarget(null);
+            })
+            .catch((error: unknown) => setVaultError(extractApiErrorMessage(error, 'Document archival failed.')));
         }}
       />
 
@@ -1188,8 +1280,8 @@ export function DocumentVaultPage() {
             </Button>
             <Button
               variant={BUTTON_VARIANT.PRIMARY}
-              disabled={!uploadFileName.trim()}
-              onClick={handleSubmitNewDocument}
+              disabled={!uploadFile}
+              onClick={() => void handleSubmitNewDocument()}
             >
               Upload to Vault
             </Button>
@@ -1201,8 +1293,8 @@ export function DocumentVaultPage() {
             label="Owner Entity Type"
             searchable={false}
             options={[
-              { value: ENTITY_TYPE.PRACTITIONER, label: 'Practitioner' },
-              { value: ENTITY_TYPE.ORGANIZATION, label: 'Organization' },
+              ...(canUploadPractitioner ? [{ value: ENTITY_TYPE.PRACTITIONER, label: 'Practitioner' }] : []),
+              ...(canUploadOrganization ? [{ value: ENTITY_TYPE.ORGANIZATION, label: 'Organization' }] : []),
             ]}
             value={uploadOwnerType}
             onChange={(nextVal) => {
@@ -1222,6 +1314,7 @@ export function DocumentVaultPage() {
             value={uploadOwnerId}
             onChange={(nextId) => setUploadOwnerId(nextId)}
           />
+          {isLoadingOwners && <p role="status" className="text-body-sm text-on-surface-muted">Loading profiles…</p>}
 
           <CustomSelect
             label="UC_Document_Type__c"
@@ -1260,7 +1353,7 @@ export function DocumentVaultPage() {
             <label className="rounded-lg border border-dashed border-border bg-surface-input p-md flex flex-col items-center justify-center gap-xs cursor-pointer hover:border-primary transition-colors">
               <input
                 type="file"
-                accept="application/pdf"
+                accept=".pdf,application/pdf"
                 onChange={handleUploadNewFileChange}
                 className="sr-only"
               />

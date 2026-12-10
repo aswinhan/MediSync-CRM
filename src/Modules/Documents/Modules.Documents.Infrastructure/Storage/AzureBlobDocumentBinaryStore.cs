@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Azure;
 using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.DataProtection;
 using Modules.Documents.Features.Abstractions;
@@ -51,7 +52,15 @@ public sealed class AzureBlobDocumentBinaryStore : IDocumentBinaryStore
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
         using var downloadBuffer = new MemoryStream();
-        await blobClient.DownloadToAsync(downloadBuffer, cancellationToken);
+        try
+        {
+            await blobClient.DownloadToAsync(downloadBuffer, cancellationToken);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            throw new FileNotFoundException($"Encrypted document blob '{blobPath}' was not found.", blobPath, ex);
+        }
+
         return _dataProtector.Unprotect(downloadBuffer.ToArray());
     }
 

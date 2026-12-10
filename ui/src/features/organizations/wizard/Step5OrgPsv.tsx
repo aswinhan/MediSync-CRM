@@ -312,7 +312,7 @@ export function Step5OrgPsv({
 
           <FormInput
             label="PSV Record Owner"
-            placeholder="e.g., Aswin Admin"
+            placeholder="Enter the record owner"
             errorMessage={errors.psvOwner?.message}
             {...register('psvOwner')}
           />

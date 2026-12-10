@@ -48,7 +48,8 @@ public interface IDocumentWorkflowService
         long fileSizeBytes,
         Stream contentStream,
         DocumentActorContext actorContext,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        DocumentCategoryCode? documentCategory = null);
 
     Task<Result<DocumentReferenceDto>> ReplaceDocumentAsync(
         Guid documentId,

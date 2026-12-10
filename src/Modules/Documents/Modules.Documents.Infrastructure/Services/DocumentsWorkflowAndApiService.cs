@@ -231,7 +231,8 @@ public sealed class DocumentsWorkflowAndApiService(
         long fileSizeBytes,
         Stream contentStream,
         DocumentActorContext actorContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DocumentCategoryCode? documentCategory = null)
     {
         var domainOwnerType = (OwnerEntityType)ownerEntityType;
         var domainDocType = (UcDocumentType)ucDocumentType;
@@ -281,7 +282,8 @@ public sealed class DocumentsWorkflowAndApiService(
             expirationDate,
             currentDate,
             actorContext.ActorUserId,
-            actorContext.ActorEmail);
+            actorContext.ActorEmail,
+            documentCategory.HasValue ? (DocumentCategory)documentCategory.Value : null);
 
         dbContext.CredentialingDocuments.Add(newDocument);
         await dbContext.SaveChangesAsync(cancellationToken);

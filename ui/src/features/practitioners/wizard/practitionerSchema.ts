@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PractitionerProfileRecord } from '../../../data/mockProfiles';
+import type { PractitionerProfileRecord } from '../../../data/profileModels';
 import {
   PROFILE_STATUS,
   PSV_STATUS,
@@ -993,8 +993,8 @@ export function createDefaultPractitionerValues(
       psvCreationDate: '2026-12-01',
       psvCompletionDate:
         existingSummary.psvStatus === PSV_STATUS.COMPLETE ? todayIso : '',
-      primarySourceVerifier: 'Sarah Jenkins, CVO Coordinator',
-      psvOwner: 'Aswin Admin',
+      primarySourceVerifier: '',
+      psvOwner: '',
       verifierAccreditingOrg: 'NCQA',
       otherAccreditingOrgDetails: '',
       ichatBackgroundCheck: { checked: false, pdfDocument: null },
@@ -1151,7 +1151,7 @@ export function createDefaultPractitionerValues(
     psvCreationDate: todayIso,
     psvCompletionDate: '',
     primarySourceVerifier: '',
-    psvOwner: 'Aswin Admin',
+    psvOwner: '',
     verifierAccreditingOrg: '',
     otherAccreditingOrgDetails: '',
     ichatBackgroundCheck: { checked: false, pdfDocument: null },
