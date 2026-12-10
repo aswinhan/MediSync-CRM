@@ -107,7 +107,7 @@ export function AppRouter() {
             path={ROUTE_PATH.ADMIN_MASTER_DATA}
             element={
               <ProtectedRoute
-                requiredPermission={PERMISSION_KEY.RBAC_MANAGE}
+                requiredPermission={PERMISSION_KEY.MASTER_DATA_MANAGE}
                 wrapInAppShell={false}
               >
                 <MasterDataPage />

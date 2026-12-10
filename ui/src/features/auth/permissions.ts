@@ -19,6 +19,7 @@ export const PERMISSION_KEY = {
   AUDIT_VIEW: 'audit:view',
   AUDIT_EXPORT: 'audit:export',
   RBAC_MANAGE: 'rbac:manage',
+  MASTER_DATA_MANAGE: 'master_data:manage',
 } as const;
 
 export type PermissionKey = (typeof PERMISSION_KEY)[keyof typeof PERMISSION_KEY];

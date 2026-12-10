@@ -26,4 +26,5 @@ public static class IdentityPermissionCodes
     public const string AuditExport = "audit:export";
 
     public const string RbacManage = "rbac:manage";
+    public const string MasterDataManage = "master_data:manage";
 }

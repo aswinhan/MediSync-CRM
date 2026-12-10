@@ -13,7 +13,7 @@ import {
 } from '../../components/ui';
 import { type SalesforceSettingsRecord } from '../../data/profileModels';
 import { extractApiErrorMessage } from '../../services/apiClient';
-import { moduleApi, type SalesforceEnvironmentConfigDto, type SalesforceSettingsResponse } from '../../services/moduleApi';
+import { moduleApi, type SalesforceEnvironmentConfigDto } from '../../services/moduleApi';
 import {
   BADGE_VARIANT,
   BUTTON_VARIANT,
@@ -29,8 +29,8 @@ function mapEnvironmentSettings(
     tokenUrl: item.tokenUrl,
     apiVersion: item.apiVersion,
     clientId: item.clientId,
-    clientSecretMasked: item.clientSecret ? '••••••••••••••••' : '',
-    integrationPasswordMasked: item.integrationPassword ? '••••••••••••••••' : '',
+    clientSecretMasked: item.clientSecretMasked === 'Not Configured' ? '' : item.clientSecretMasked,
+    integrationPasswordMasked: item.integrationPasswordMasked === 'Not Configured' ? '' : item.integrationPasswordMasked,
     lastVerifiedLabel: item.lastConnectionTestUtc ? new Date(item.lastConnectionTestUtc).toLocaleString() : 'Never',
     isConnected: item.lastConnectionTestSucceeded === true,
     serviceListingsCount: item.activeServiceListingCount,
@@ -56,12 +56,12 @@ export function SalesforceSettingsPage() {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [secretInput, setSecretInput] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
+  const [integrationUsername, setIntegrationUsername] = useState<string>('');
   const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
   const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
   const [isSyncingCatalog, setIsSyncingCatalog] = useState<boolean>(false);
   const [isLoadingSettings, setIsLoadingSettings] = useState<boolean>(true);
   const [settingsError, setSettingsError] = useState<string>('');
-  const [settingsResponse, setSettingsResponse] = useState<SalesforceSettingsResponse | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
 
   useEffect(() => {
@@ -69,13 +69,13 @@ export function SalesforceSettingsPage() {
     void moduleApi.getSalesforceSettings()
       .then(({ data }) => {
         if (!active) return;
-        setSettingsResponse(data);
         const selected = data.environments.find((item) => item.environmentKey.toLowerCase() === data.activeEnvironmentKey.toLowerCase());
         if (!selected) {
           setSettingsError('The active Salesforce environment was not returned by the settings endpoint.');
           return;
         }
         setFormState(mapEnvironmentSettings(selected));
+        setIntegrationUsername(selected.integrationUsername);
       })
       .catch((error: unknown) => {
         if (active) setSettingsError(extractApiErrorMessage(error, 'Could not load Salesforce settings.'));
@@ -120,14 +120,16 @@ export function SalesforceSettingsPage() {
         tokenUrl: formState.tokenUrl,
         apiVersion: formState.apiVersion,
         clientId: formState.clientId,
-        integrationUsername: settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment)?.integrationUsername ?? '',
+        integrationUsername,
         isActiveEnvironment: true,
         newClientSecret: secretInput.trim() || null,
         newIntegrationPassword: passwordInput || null,
       })).data;
-      setSettingsResponse(response);
       const selected = response.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment);
-      if (selected) setFormState(mapEnvironmentSettings(selected));
+      if (selected) {
+        setFormState(mapEnvironmentSettings(selected));
+        setIntegrationUsername(selected.integrationUsername);
+      }
       setSecretInput('');
       setPasswordInput('');
       setToastMessage('Saved Salesforce Integration configuration.');
@@ -277,7 +279,8 @@ export function SalesforceSettingsPage() {
               <input
                 id="sf-client-secret"
                 type={showSecret ? 'text' : 'password'}
-                value={secretInput || formState.clientSecretMasked}
+                value={secretInput}
+                placeholder={formState.clientSecretMasked || 'Enter client secret'}
                 onChange={(event) => setSecretInput(event.target.value)}
                 className="w-full h-9.5 rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
@@ -297,14 +300,14 @@ export function SalesforceSettingsPage() {
           </div>
 
           <div className="flex flex-col gap-xs">
-            <label htmlFor="sf-username" className="font-label text-label-lg text-on-surface">Integration Username</label>
-            <input id="sf-username" type="text" autoComplete="username" value={settingsResponse?.environments.find((item) => item.environmentKey.toLowerCase() === formState.activeEnvironment)?.integrationUsername ?? ''} readOnly className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface" />
+            <label htmlFor="sf-username" className="font-label text-label-lg text-on-surface">Username</label>
+            <input id="sf-username" type="text" autoComplete="username" value={integrationUsername} onChange={(event) => setIntegrationUsername(event.target.value)} className="w-full h-9.5 rounded-md border border-border bg-surface-input px-3 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
           </div>
 
           <div className="flex flex-col gap-xs">
             <label htmlFor="sf-password" className="font-label text-label-lg text-on-surface">Password</label>
             <div className="relative">
-              <input id="sf-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={passwordInput || formState.integrationPasswordMasked} onChange={(event) => setPasswordInput(event.target.value)} className="w-full h-9.5 rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+              <input id="sf-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={passwordInput} placeholder={formState.integrationPasswordMasked || 'Enter password'} onChange={(event) => setPasswordInput(event.target.value)} className="w-full h-9.5 rounded-md border border-border bg-surface-input pl-3 pr-10 mono-id text-label-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
               <button type="button" onClick={() => setShowPassword((previous) => !previous)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="size-8.5 text-on-surface-muted hover:text-on-surface flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2">
                 {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
               </button>

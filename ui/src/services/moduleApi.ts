@@ -45,9 +45,9 @@ export interface SalesforceEnvironmentConfigDto {
   tokenUrl: string;
   apiVersion: string;
   clientId: string;
-  clientSecret: string;
+  clientSecretMasked: string;
   integrationUsername: string;
-  integrationPassword: string;
+  integrationPasswordMasked: string;
   isActiveEnvironment: boolean;
   lastConnectionTestUtc: string | null;
   lastConnectionTestSucceeded: boolean | null;
@@ -77,10 +77,7 @@ export interface MasterDataCategoryDto {
 
 export interface UpsertMasterPicklistItemRequest {
   category: string;
-  code: string;
   label: string;
-  subCategoryOrOrg: string | null;
-  sortOrder: number;
 }
 
 export interface SalesforcePreflightResponse {

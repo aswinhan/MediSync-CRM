@@ -14,7 +14,18 @@ public sealed class MasterDataService(
             var cachedItems = JsonSerializer.Deserialize<MasterDataCategoryDto[]>(cached);
             if (cachedItems is not null)
             {
-                return Result.Success<IReadOnlyList<MasterDataCategoryDto>>(cachedItems);
+                var sortedCachedItems = cachedItems
+                    .Select(group => group with
+                    {
+                        Items = group.Items
+                            .OrderBy(item => item.Label, StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(item => item.Label, StringComparer.Ordinal)
+                            .ToArray(),
+                    })
+                    .OrderBy(group => group.Category, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(group => group.Category, StringComparer.Ordinal)
+                    .ToArray();
+                return Result.Success<IReadOnlyList<MasterDataCategoryDto>>(sortedCachedItems);
             }
         }
 
@@ -22,7 +33,7 @@ public sealed class MasterDataService(
             .AsNoTracking()
             .Where(item => item.IsActive)
             .OrderBy(item => item.Category)
-            .ThenBy(item => item.SortOrder)
+            .ThenBy(item => item.Label.ToUpper())
             .ThenBy(item => item.Label)
             .Select(item => new MasterPicklistItemDto(
                 item.Id,
@@ -53,7 +64,7 @@ public sealed class MasterDataService(
         var items = await dbContext.MasterPicklistItems
             .AsNoTracking()
             .OrderBy(item => item.Category)
-            .ThenBy(item => item.SortOrder)
+            .ThenBy(item => item.Label.ToUpper())
             .ThenBy(item => item.Label)
             .Select(item => new MasterPicklistItemDto(
                 item.Id,
@@ -88,8 +99,9 @@ public sealed class MasterDataService(
             return Error.Validation("MasterData.DuplicateCode", "An item with this category and code already exists.");
         }
 
+        var label = request.Label.Trim();
         var item = MasterPicklistItemEntity.Create(
-            Guid.NewGuid(), request.Category, request.Code, request.Label, request.SubCategoryOrOrg, request.SortOrder);
+            Guid.NewGuid(), request.Category, label, label, null, 0);
         dbContext.MasterPicklistItems.Add(item);
         await dbContext.SaveChangesAsync(cancellationToken);
         await InvalidateCacheAsync(cancellationToken);
@@ -119,7 +131,8 @@ public sealed class MasterDataService(
             return Error.Validation("MasterData.DuplicateCode", "An item with this category and code already exists.");
         }
 
-        item.Update(request.Category, request.Code, request.Label, request.SubCategoryOrOrg, request.SortOrder);
+        var label = request.Label.Trim();
+        item.Update(request.Category, label, label, null, 0);
         await dbContext.SaveChangesAsync(cancellationToken);
         await InvalidateCacheAsync(cancellationToken);
 
@@ -148,7 +161,7 @@ public sealed class MasterDataService(
         await dbContext.MasterPicklistItems.AnyAsync(
             item => item.Id != exceptId &&
                 item.Category == request.Category.Trim() &&
-                item.Code == request.Code.Trim() &&
+                item.Code == request.Label.Trim() &&
                 item.Label == request.Label.Trim(),
             cancellationToken);
 
@@ -156,15 +169,14 @@ public sealed class MasterDataService(
     {
         if (request is null ||
             string.IsNullOrWhiteSpace(request.Category) ||
-            string.IsNullOrWhiteSpace(request.Code) ||
             string.IsNullOrWhiteSpace(request.Label))
         {
-            return Error.Validation("MasterData.RequiredFields", "Category, code, and label are required.");
+            return Error.Validation("MasterData.RequiredFields", "Category and label are required.");
         }
 
-        if (request.Category.Trim().Length > 80 || request.Code.Trim().Length > 160 || request.Label.Trim().Length > 256)
+        if (request.Category.Trim().Length > 80 || request.Label.Trim().Length > 160)
         {
-            return Error.Validation("MasterData.FieldTooLong", "Category, code, or label exceeds its maximum length.");
+            return Error.Validation("MasterData.FieldTooLong", "Category or label exceeds its maximum length.");
         }
 
         return null;

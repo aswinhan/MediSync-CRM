@@ -193,6 +193,16 @@ const PERMISSION_GROUPS: readonly PermissionGroupSpec[] = [
     ],
   },
   {
+    groupTitle: 'Master Data Administration',
+    items: [
+      {
+        key: PERMISSION_KEY.MASTER_DATA_MANAGE,
+        label: 'Manage Master Data',
+        description: 'View and manage application master picklists used by credentialing forms.',
+      },
+    ],
+  },
+  {
     groupTitle: 'Audit & Administration',
     items: [
       {

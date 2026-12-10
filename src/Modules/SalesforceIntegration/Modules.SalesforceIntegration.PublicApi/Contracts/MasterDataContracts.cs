@@ -15,7 +15,7 @@ public sealed record MasterDataCategoryDto(
 
 public sealed record UpsertMasterPicklistItemRequest(
     string Category,
-    string Code,
     string Label,
-    string? SubCategoryOrOrg,
-    int SortOrder);
+    string? Code = null,
+    string? SubCategoryOrOrg = null,
+    int SortOrder = 0);

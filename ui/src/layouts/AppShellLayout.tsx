@@ -193,7 +193,7 @@ export function AppShellLayout({
       label: 'Master Data',
       to: ROUTE_PATH.ADMIN_MASTER_DATA,
       icon: <ListChecks className="size-4.5 shrink-0" aria-hidden="true" />,
-      requiredPermission: PERMISSION_KEY.RBAC_MANAGE,
+      requiredPermission: PERMISSION_KEY.MASTER_DATA_MANAGE,
     },
     {
       key: APP_NAV_KEY.USERS_RBAC,

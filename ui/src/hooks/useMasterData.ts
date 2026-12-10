@@ -13,12 +13,14 @@ export function useMasterData() {
   const optionsByCategory = useMemo(
     () => new Map((query.data ?? []).map((group) => [
       group.category,
-      group.items.map((item) => ({
-        value: item.code,
-        label: group.category === 'NursingCertification'
-          ? `${item.code} — ${item.label} (${item.subCategoryOrOrg ?? 'Organization not listed'})`
-          : item.label,
-      })),
+      [...group.items]
+        .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }))
+        .map((item) => ({
+          value: item.code,
+          label: group.category === 'NursingCertification'
+            ? `${item.label} (${item.subCategoryOrOrg ?? 'Organization not listed'})`
+            : item.label,
+        })),
     ])),
     [query.data],
   );

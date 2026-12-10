@@ -16,7 +16,7 @@ public sealed class MasterDataEndpoints : IApiEndpoint
                 "/admin/master-data",
                 async (IMasterDataService service, CancellationToken cancellationToken) =>
                     (await service.GetAllAsync(cancellationToken)).ToHttpResult())
-            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .RequireAuthorization(IdentityPermissionCodes.MasterDataManage)
             .WithName("GetAllMasterData")
             .WithTags("MasterData");
 
@@ -27,7 +27,7 @@ public sealed class MasterDataEndpoints : IApiEndpoint
                     IMasterDataService service,
                     CancellationToken cancellationToken) =>
                     (await service.CreateAsync(request, cancellationToken)).ToHttpResult())
-            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .RequireAuthorization(IdentityPermissionCodes.MasterDataManage)
             .WithName("CreateMasterPicklistItem")
             .WithTags("MasterData");
 
@@ -39,7 +39,7 @@ public sealed class MasterDataEndpoints : IApiEndpoint
                     IMasterDataService service,
                     CancellationToken cancellationToken) =>
                     (await service.UpdateAsync(id, request, cancellationToken)).ToHttpResult())
-            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .RequireAuthorization(IdentityPermissionCodes.MasterDataManage)
             .WithName("UpdateMasterPicklistItem")
             .WithTags("MasterData");
 
@@ -47,7 +47,7 @@ public sealed class MasterDataEndpoints : IApiEndpoint
                 "/admin/master-data/{id:guid}/toggle-active",
                 async (Guid id, IMasterDataService service, CancellationToken cancellationToken) =>
                     (await service.ToggleActiveAsync(id, cancellationToken)).ToHttpResult())
-            .RequireAuthorization(IdentityPermissionCodes.RbacManage)
+            .RequireAuthorization(IdentityPermissionCodes.MasterDataManage)
             .WithName("ToggleMasterPicklistItemActive")
             .WithTags("MasterData");
     }

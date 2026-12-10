@@ -656,8 +656,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         initialResult.Value.Environments.Should().ContainSingle();
 
         var productionItem = initialResult.Value.Environments.Single(e => e.EnvironmentKey == "Production");
-        productionItem.ClientSecret.Should().Be("••••••••cret");
-        productionItem.ClientSecret.Should().NotContain("test-client-secret");
+        productionItem.ClientSecretMasked.Should().Be("••••••••cret");
+        productionItem.ClientSecretMasked.Should().NotContain("test-client-secret");
 
         // Prime caches before update to prove PUT evicts sf:active-env-config and sf:token:*
         await cache.SetStringAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey, "stale");
@@ -673,15 +673,18 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 "production-client-id-001",
                 "integration.production@medisync.local",
                 true,
-                "super-secret-production-8E81"),
+                "super-secret-production-8E81",
+                "integration-password-production-7F2C"),
             actor,
             CancellationToken.None);
 
         updateResult.IsSuccess.Should().BeTrue($"{updateResult.Error.Code}: {updateResult.Error.Description}");
         updateResult.Value.ActiveEnvironmentKey.Should().Be("Production");
         var updatedProduction = updateResult.Value.Environments.Single(e => e.EnvironmentKey == "Production");
-        updatedProduction.ClientSecret.Should().Be("••••••••8E81");
-        updatedProduction.ClientSecret.Should().NotContain("super-secret-production");
+        updatedProduction.ClientSecretMasked.Should().Be("••••••••8E81");
+        updatedProduction.ClientSecretMasked.Should().NotContain("super-secret-production");
+        updatedProduction.IntegrationPasswordMasked.Should().Be("••••••••7F2C");
+        updatedProduction.IntegrationPasswordMasked.Should().NotContain("integration-password-production");
         updatedProduction.IsActiveEnvironment.Should().BeTrue();
         updatedProduction.IntegrationUsername.Should().Be("integration.production@medisync.local");
 
@@ -690,6 +693,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             .SingleAsync(e => e.EnvironmentKey == "Production");
         productionEntity.ClientSecretEncrypted.Should().NotBeNullOrWhiteSpace();
         productionEntity.ClientSecretEncrypted.Should().NotContain("super-secret-production-8E81");
+        productionEntity.IntegrationPasswordEncrypted.Should().NotBeNullOrWhiteSpace();
+        productionEntity.IntegrationPasswordEncrypted.Should().NotContain("integration-password-production-7F2C");
 
         (await cache.GetStringAsync(SalesforceEnvironmentResolver.ActiveEnvConfigCacheKey)).Should().BeNull();
         (await cache.GetStringAsync("sf:token:production")).Should().BeNull();
@@ -708,8 +713,9 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             actor,
             CancellationToken.None);
         noopSecretUpdate.IsSuccess.Should().BeTrue();
-        noopSecretUpdate.Value.Environments.Single(e => e.EnvironmentKey == "Production")
-            .ClientSecret.Should().Be("••••••••8E81");
+        var unchangedProduction = noopSecretUpdate.Value.Environments.Single(e => e.EnvironmentKey == "Production");
+        unchangedProduction.ClientSecretMasked.Should().Be("••••••••8E81");
+        unchangedProduction.IntegrationPasswordMasked.Should().Be("••••••••7F2C");
 
         // 3. POST test-connection verifies OAuth + /limits and persists status
         var testResult = await settingsService.TestConnectionAsync("Production", CancellationToken.None);

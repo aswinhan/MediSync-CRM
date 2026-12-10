@@ -116,7 +116,7 @@ public sealed record SalesforceEnvironmentConfigDto(
     string TokenUrl,
     string ApiVersion,
     string ClientId,
-    string ClientSecret,
+    string ClientSecretMasked,
     string IntegrationUsername,
     bool IsActiveEnvironment,
     DateTime? LastConnectionTestUtc,
@@ -125,7 +125,7 @@ public sealed record SalesforceEnvironmentConfigDto(
     int ActiveServiceListingCount,
     string? ModifiedBy,
     DateTime? ModifiedOnUtc,
-    string IntegrationPassword = "");
+    string IntegrationPasswordMasked = "");
 
 public sealed record SalesforceSettingsResponse(
     string ActiveEnvironmentKey,

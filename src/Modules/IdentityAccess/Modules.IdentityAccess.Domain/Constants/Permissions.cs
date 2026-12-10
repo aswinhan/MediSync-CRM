@@ -26,6 +26,7 @@ public static class Permissions
     public const string AuditExport = "audit:export";
 
     public const string RbacManage = "rbac:manage";
+    public const string MasterDataManage = "master_data:manage";
 
     public static readonly IReadOnlyList<PermissionMetadata> Definitions =
     [
@@ -53,6 +54,7 @@ public static class Permissions
         new(AuditExport, nameof(AuditExport), "ActivityAudit", "Export audit logs and compliance directories to CSV/JSON."),
 
         new(RbacManage, nameof(RbacManage), "IdentityAccess", "Manage users, roles, role assignments, and live RBAC permission grants."),
+        new(MasterDataManage, nameof(MasterDataManage), "MasterData", "View and manage application master picklists."),
     ];
 
     public static readonly IReadOnlySet<string> AllCodes =
