@@ -60,6 +60,7 @@ export interface BackendSubmissionDetailsDto {
   submissionDate: string | null;
   submittedByEmail: string | null;
   salesforceProfileId: string | null;
+  salesforceRecordTypeId?: string | null;
 }
 
 export interface BackendPractitionerIdentityDto {
@@ -260,6 +261,7 @@ export interface BackendOrganizationSummaryDto {
 export interface BackendOrganizationSubmissionDetailsDto {
   submittedByEmail: string | null;
   salesforceProfileId: string | null;
+  salesforceRecordTypeId?: string | null;
 }
 
 export interface BackendOrganizationDetailsSectionDto {
@@ -478,6 +480,7 @@ export interface BackendSalesforcePullResponse {
   isEditLockedInCrm: boolean;
   providerName: string | null;
   responsibleCoordinator: string | null;
+  recordTypeId?: string | null;
 }
 
 export interface BackendServiceListingItemDto {
@@ -960,10 +963,11 @@ export const credentialingApi = {
   async pullFromSalesforce(
     entityType: 'Practitioner' | 'Organization',
     salesforceProfileId: string,
+    localProfileId?: string,
   ): Promise<BackendSalesforcePullResponse> {
     const response = await apiClient.post<BackendSalesforcePullResponse>(
       `/api/v1/salesforce/pull/${entityType}`,
-      { salesforceProfileId },
+      { salesforceProfileId, localProfileId: localProfileId ?? null },
     );
     return response.data;
   },

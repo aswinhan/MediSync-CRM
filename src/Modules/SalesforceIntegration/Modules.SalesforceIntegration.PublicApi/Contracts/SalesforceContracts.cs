@@ -77,7 +77,8 @@ public sealed record SalesforcePushActorDto(
 
 public sealed record SalesforcePullRequest(
     string SalesforceProfileId,
-    SalesforceEnvironmentCode? TargetEnvironment);
+    SalesforceEnvironmentCode? TargetEnvironment,
+    Guid? LocalProfileId = null);
 
 public sealed record SalesforcePullResponse(
     SalesforceSyncEntityType EntityType,
@@ -87,7 +88,8 @@ public sealed record SalesforcePullResponse(
     string ApplicationStatus,
     bool IsEditLockedInCrm,
     string? ProviderName,
-    string? ResponsibleCoordinator);
+    string? ResponsibleCoordinator,
+    string? RecordTypeId = null);
 
 public sealed record SalesforceServiceListingItemDto(
     string Id,

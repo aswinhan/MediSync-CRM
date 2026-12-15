@@ -22,6 +22,14 @@ public sealed class SalesforceOptions
 
     public string Password { get; set; } = string.Empty;
 
+    public string? CredentialingProfileRecordTypeId { get; set; }
+
+    public string? PractitionerProfileRecordTypeId { get; set; }
+
+    public string? OrganizationProfileRecordTypeId { get; set; }
+
+    public string? PractitionerLicenseRecordTypeId { get; set; }
+
     public Dictionary<string, string> DocumentTypeMappings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public SalesforceEnvironmentEndpointOptions ResolveEnvironment(SalesforceEnvironmentCode environment) => new()

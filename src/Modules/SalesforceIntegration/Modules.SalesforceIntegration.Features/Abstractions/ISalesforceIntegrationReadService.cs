@@ -37,7 +37,8 @@ public interface ISalesforceSyncWorkflowService
         string actorRoleSnapshot,
         string clientIp,
         string correlationId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? localProfileId = null);
 }
 
 public interface ISalesforceSettingsWorkflowService

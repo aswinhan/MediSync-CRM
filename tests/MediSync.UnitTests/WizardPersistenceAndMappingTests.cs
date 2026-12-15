@@ -347,4 +347,167 @@ public sealed class WizardPersistenceAndMappingTests
         UcDocumentType.McbapVerification.ToSalesforceApiName().Should().Be("MCBAP Verification");
         UcDocumentType.McbapVerification.ToDisplayLabel().Should().Be("MCBAP Verification");
     }
+
+    [TestMethod]
+    public async Task PractitionerAndOrganizationWorkflow_Should_Persist_Normalize_And_Rehydrate_UsState_And_RecordTypeId()
+    {
+        var pracDbOptions = new DbContextOptionsBuilder<PractitionerDbContext>()
+            .UseInMemoryDatabase($"prac-state-rehydrate-{Guid.NewGuid():N}")
+            .Options;
+        await using var pracDb = new PractitionerDbContext(pracDbOptions);
+
+        var orgDbOptions = new DbContextOptionsBuilder<OrganizationDbContext>()
+            .UseInMemoryDatabase($"org-state-rehydrate-{Guid.NewGuid():N}")
+            .Options;
+        await using var orgDb = new OrganizationDbContext(orgDbOptions);
+
+        var protector = new TaxIdProtector(new EphemeralDataProtectionProvider(), new ConfigurationBuilder().Build());
+        var orgProtector = new OrganizationTaxIdProtector(new EphemeralDataProtectionProvider(), new ConfigurationBuilder().Build());
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+        var docsApi = Substitute.For<IDocumentsModuleApi>();
+        docsApi.GetNearestExpirationDateAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<DateOnly?>(null));
+
+        var pracService = new PractitionerWorkflowAndApiService(
+            pracDb,
+            protector,
+            auditApi,
+            docsApi,
+            new SystemDateTimeProvider(),
+            _practitionerDraftValidator,
+            _practitionerCompleteValidator);
+
+        var orgService = new OrganizationWorkflowAndApiService(
+            orgDb,
+            orgProtector,
+            auditApi,
+            docsApi,
+            new SystemDateTimeProvider(),
+            _organizationDraftValidator,
+            _organizationCompleteValidator);
+
+        var pracActor = new PractitionerActorContext(Guid.NewGuid(), "tester@medisync.local", "CredentialingSpecialist", "127.0.0.1", "corr-state-p");
+        var pracBase = PractitionerValidationTests.CreateValidStrictDocument();
+        var pracDoc = pracBase with
+        {
+            SubmissionDetails = pracBase.SubmissionDetails with
+            {
+                SalesforceRecordTypeId = "0128z0000004eJRAAY",
+            },
+            OfficeAddress = pracBase.OfficeAddress with { State = "Michigan" },
+            HomeAddress = pracBase.OfficeAddress with { State = "mi" },
+            SameAsOfficeAddress = false,
+        };
+
+        var createdPrac = await pracService.CreateDraftAsync(new CreatePractitionerDraftRequest(pracDoc), pracActor, CancellationToken.None);
+        createdPrac.IsSuccess.Should().BeTrue();
+
+        var reloadedPrac = await pracService.GetByIdAsync(createdPrac.Value.Id, CancellationToken.None);
+        reloadedPrac.IsSuccess.Should().BeTrue();
+        reloadedPrac.Value.ProfileDocument.OfficeAddress.State.Should().Be("MI");
+        reloadedPrac.Value.ProfileDocument.HomeAddress.State.Should().Be("MI");
+        reloadedPrac.Value.ProfileDocument.SubmissionDetails.SalesforceRecordTypeId.Should().Be("0128z0000004eJRAAY");
+
+        var orgActor = new OrganizationActorContext(Guid.NewGuid(), "tester@medisync.local", "CredentialingSpecialist", "127.0.0.1", "corr-state-o");
+        var orgBase = OrganizationValidationTests.CreateValidStrictDocument();
+        var orgDoc = orgBase with
+        {
+            SubmissionDetails = orgBase.SubmissionDetails with
+            {
+                SalesforceRecordTypeId = "0128z0000004eJRAAY",
+            },
+            OfficeAddress = orgBase.OfficeAddress with { State = "Michigan (MI)" },
+        };
+
+        var createdOrg = await orgService.CreateDraftAsync(new CreateOrganizationDraftRequest(orgDoc), orgActor, CancellationToken.None);
+        createdOrg.IsSuccess.Should().BeTrue();
+
+        var reloadedOrg = await orgService.GetByIdAsync(createdOrg.Value.Id, CancellationToken.None);
+        reloadedOrg.IsSuccess.Should().BeTrue();
+        reloadedOrg.Value.ProfileDocument.OfficeAddress.State.Should().Be("MI");
+        reloadedOrg.Value.ProfileDocument.SubmissionDetails.SalesforceRecordTypeId.Should().Be("0128z0000004eJRAAY");
+    }
+
+    [TestMethod]
+    public async Task PractitionerWorkflow_ApplySalesforcePull_Should_Not_Overwrite_Existing_Local_Values_With_Null()
+    {
+        var dbOptions = new DbContextOptionsBuilder<PractitionerDbContext>()
+            .UseInMemoryDatabase($"prac-pull-merge-{Guid.NewGuid():N}")
+            .Options;
+        await using var dbContext = new PractitionerDbContext(dbOptions);
+
+        var protector = new TaxIdProtector(new EphemeralDataProtectionProvider(), new ConfigurationBuilder().Build());
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+        var docsApi = Substitute.For<IDocumentsModuleApi>();
+        docsApi.GetNearestExpirationDateAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<DateOnly?>(null));
+
+        var service = new PractitionerWorkflowAndApiService(
+            dbContext,
+            protector,
+            auditApi,
+            docsApi,
+            new SystemDateTimeProvider(),
+            _practitionerDraftValidator,
+            _practitionerCompleteValidator);
+
+        var actor = new PractitionerActorContext(Guid.NewGuid(), "tester@medisync.local", "CredentialingSpecialist", "127.0.0.1", "corr-pull-merge");
+        var baseDoc = PractitionerValidationTests.CreateValidStrictDocument();
+        var localDoc = baseDoc with
+        {
+            HomeAddress = new AddressDetailsDto("1420 Parker St", null, "Detroit", "MI", "48214", "Wayne"),
+            SameAsOfficeAddress = false,
+        };
+        var created = await service.CreateDraftAsync(new CreatePractitionerDraftRequest(localDoc), actor, CancellationToken.None);
+        created.IsSuccess.Should().BeTrue();
+
+        var partialPulledDoc = new PractitionerDocumentDto(
+            new SubmissionDetailsDto(null, null, "a20cs00000MftThAAJ", "0128z0000004eJRAAY"),
+            new PractitionerIdentityDto(string.Empty, null, string.Empty, null, null, null, null, false, null),
+            new AddressDetailsDto(null, null, "Lansing", "Michigan", null, null),
+            new AddressDetailsDto(null, null, null, null, null, null),
+            true,
+            [],
+            [],
+            [],
+            [],
+            new ProfessionalBackgroundDto([], null, [], null, false, null, null, null, null, null, null),
+            new WorkHistoryDto(false, null, null, null, null, null, null),
+            new DisclosuresAndAttestationsDto(null, null, null, null, null, null, null, null, null, null, false, null, null),
+            new PsvDetailsDto(
+                null, null, PractitionerPsvStatusCode.NotStarted,
+                null, null, null, null, null, null, null,
+                false, null, false, null, false, false, null, null,
+                false, null, false, null, false, null, false, null, false, null,
+                false, null, false, null, false, null, false, null, false, null));
+
+        var populatedFields = new[]
+        {
+            "SubmissionDetails.SalesforceRecordTypeId",
+            "OfficeAddress.City",
+            "OfficeAddress.State",
+        };
+
+        var pulled = await service.ApplySalesforcePullAsync(
+            new ApplySalesforcePullRequest("a20cs00000MftThAAJ", partialPulledDoc, created.Value.Id, populatedFields),
+            CancellationToken.None);
+
+        pulled.IsSuccess.Should().BeTrue();
+        pulled.Value.Id.Should().Be(created.Value.Id);
+        pulled.Value.SalesforceProfileId.Should().Be("a20cs00000MftThAAJ");
+        pulled.Value.ProfileDocument.SubmissionDetails.SalesforceRecordTypeId.Should().Be("0128z0000004eJRAAY");
+        pulled.Value.ProfileDocument.PractitionerIdentity.FirstName.Should().Be("Ebony");
+        pulled.Value.ProfileDocument.PractitionerIdentity.LastName.Should().Be("Reynolds");
+        pulled.Value.TaxIdLast4.Should().Be("2043");
+        pulled.Value.ProfileDocument.OfficeAddress.Street1.Should().Be(localDoc.OfficeAddress.Street1);
+        pulled.Value.ProfileDocument.OfficeAddress.City.Should().Be("Lansing");
+        pulled.Value.ProfileDocument.OfficeAddress.State.Should().Be("MI");
+        pulled.Value.ProfileDocument.HomeAddress.State.Should().Be("MI");
+        pulled.Value.ProfileDocument.SameAsOfficeAddress.Should().BeFalse();
+        pulled.Value.ProfileDocument.EducationRecords.Should().HaveCount(1);
+    }
 }

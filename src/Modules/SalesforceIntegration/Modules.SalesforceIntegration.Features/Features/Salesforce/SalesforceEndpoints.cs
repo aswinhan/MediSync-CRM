@@ -106,7 +106,8 @@ public sealed class PullFromSalesforceEndpoint : IApiEndpoint
                         actorContext.ActorRoleSnapshot,
                         actorContext.ClientIp,
                         actorContext.CorrelationId,
-                        cancellationToken);
+                        cancellationToken,
+                        request.LocalProfileId);
 
                     return result.ToHttpResult();
                 })

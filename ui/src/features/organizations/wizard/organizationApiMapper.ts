@@ -1,4 +1,5 @@
 import type { FieldPath } from 'react-hook-form';
+import { normalizeUsStateCode } from '../../../constants/credentialingConstants';
 import type { AttachedPdfFile } from '../../../components/ui';
 import {
   normalizeProfileStatusLabel,
@@ -215,6 +216,7 @@ export function mapBackendOrganizationToFormValues(
       detail.salesforceProfileId ??
       doc.submissionDetails.salesforceProfileId ??
       '',
+    salesforceRecordTypeId: doc.submissionDetails.salesforceRecordTypeId ?? '',
     taxId: !isMaskedServerTaxId && !savedMaskedTaxId ? serverTaxIdRaw : '',
     savedMaskedTaxId,
     orgNpi: org.organizationNpi ?? detail.organizationNpi ?? '',
@@ -238,7 +240,7 @@ export function mapBackendOrganizationToFormValues(
       street1: doc.officeAddress.street1 ?? '',
       street2: doc.officeAddress.street2 ?? '',
       city: doc.officeAddress.city ?? '',
-      state: doc.officeAddress.state ?? 'MI',
+      state: normalizeUsStateCode(doc.officeAddress.state) || 'MI',
       zipcode: doc.officeAddress.zipCode ?? '',
       county: doc.officeAddress.county ?? '',
     },
@@ -427,6 +429,7 @@ export function mapFormValuesToBackendOrganizationDoc(
     submissionDetails: {
       submittedByEmail: toNullableString(values.primaryEmail),
       salesforceProfileId: toNullableString(values.salesforceProfileId),
+      salesforceRecordTypeId: toNullableString(values.salesforceRecordTypeId),
     },
     organizationDetails: {
       legalOrganizationName: toNullableString(values.legalOrganizationName),
@@ -456,7 +459,7 @@ export function mapFormValuesToBackendOrganizationDoc(
       street1: toNullableString(values.officeAddress.street1),
       street2: toNullableString(values.officeAddress.street2),
       city: toNullableString(values.officeAddress.city),
-      state: toNullableString(values.officeAddress.state),
+      state: toNullableString(normalizeUsStateCode(values.officeAddress.state)),
       zipCode: toNullableString(values.officeAddress.zipcode),
       county: toNullableString(values.officeAddress.county),
     },

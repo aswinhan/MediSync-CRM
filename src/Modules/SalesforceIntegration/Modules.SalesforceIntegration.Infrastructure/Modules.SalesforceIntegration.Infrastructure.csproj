@@ -22,4 +22,9 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MediSync.UnitTests" />
+    <InternalsVisibleTo Include="MediSync.IntegrationTests" />
+  </ItemGroup>
 </Project>

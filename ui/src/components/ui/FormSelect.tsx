@@ -51,7 +51,7 @@ function FormSelectInner<TValue extends string = string>(
   }: FormSelectProps<TValue>,
   forwardedRef: ForwardedRef<HTMLSelectElement>,
 ) {
-  const internalSelectRef = useRef<HTMLSelectElement | null>(null);
+  const internalInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedValue, setSelectedValue] = useState<string>(() =>
     typeof value === 'string'
       ? value
@@ -62,11 +62,16 @@ function FormSelectInner<TValue extends string = string>(
 
   useEffect(() => {
     if (typeof value === 'string') {
-      setSelectedValue(value);
-    } else if (internalSelectRef.current) {
-      setSelectedValue(internalSelectRef.current.value);
+      if (value !== selectedValue) {
+        setSelectedValue(value);
+      }
+    } else if (
+      internalInputRef.current &&
+      internalInputRef.current.value !== selectedValue
+    ) {
+      setSelectedValue(internalInputRef.current.value);
     }
-  }, [value]);
+  });
 
   const effectiveOptions =
     placeholder !== undefined && options.every((opt) => opt.value !== '')
@@ -75,52 +80,47 @@ function FormSelectInner<TValue extends string = string>(
 
   function handleSelectChange(nextValue: string) {
     setSelectedValue(nextValue);
-    if (internalSelectRef.current) {
-      internalSelectRef.current.value = nextValue;
+    if (internalInputRef.current) {
+      internalInputRef.current.value = nextValue;
       onChange?.({
-        target: internalSelectRef.current,
-        currentTarget: internalSelectRef.current,
+        target: internalInputRef.current,
+        currentTarget: internalInputRef.current,
       } as unknown as React.ChangeEvent<HTMLSelectElement>);
     }
   }
 
   function handleSelectBlur() {
-    if (internalSelectRef.current) {
+    if (internalInputRef.current) {
       onBlur?.({
-        target: internalSelectRef.current,
-        currentTarget: internalSelectRef.current,
+        target: internalInputRef.current,
+        currentTarget: internalInputRef.current,
       } as unknown as React.FocusEvent<HTMLSelectElement>);
     }
   }
 
   return (
     <div className={containerClassName}>
-      <select
+      <input
+        type="text"
+        readOnly
         name={name}
         tabIndex={-1}
         aria-hidden="true"
         defaultValue={typeof defaultValue === 'string' ? defaultValue : undefined}
-        onChange={onChange}
         ref={(element) => {
-          internalSelectRef.current = element;
+          internalInputRef.current = element;
           if (element && typeof value !== 'string' && element.value !== selectedValue) {
             setSelectedValue(element.value);
           }
+          const forwardedElement = element as unknown as HTMLSelectElement | null;
           if (typeof forwardedRef === 'function') {
-            forwardedRef(element);
+            forwardedRef(forwardedElement);
           } else if (forwardedRef) {
-            forwardedRef.current = element;
+            forwardedRef.current = forwardedElement;
           }
         }}
         className="sr-only"
-      >
-        <option value="">{placeholder ?? ''}</option>
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+      />
 
       <CustomSelect
         id={id}

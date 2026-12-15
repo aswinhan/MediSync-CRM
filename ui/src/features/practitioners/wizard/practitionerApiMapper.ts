@@ -1,4 +1,5 @@
 import { getTodayIsoLocal } from '../../../utils/dateFormat';
+import { normalizeUsStateCode } from '../../../constants/credentialingConstants';
 import type { FieldPath } from 'react-hook-form';
 import type { AttachedPdfFile } from '../../../components/ui';
 import {
@@ -222,6 +223,7 @@ export function mapBackendPractitionerToFormValues(
     submissionDate: submissionDate || defaults.submissionDate,
     salesforceProfileId:
       detail.salesforceProfileId ?? doc.submissionDetails.salesforceProfileId ?? '',
+    salesforceRecordTypeId: doc.submissionDetails.salesforceRecordTypeId ?? '',
     firstName: identity.firstName ?? '',
     middleInitial: identity.middleName ?? '',
     lastName: identity.lastName ?? '',
@@ -236,7 +238,7 @@ export function mapBackendPractitionerToFormValues(
       street1: doc.officeAddress.street1 ?? '',
       street2: doc.officeAddress.street2 ?? '',
       city: doc.officeAddress.city ?? '',
-      state: doc.officeAddress.state ?? 'MI',
+      state: normalizeUsStateCode(doc.officeAddress.state) || 'MI',
       zipcode: doc.officeAddress.zipCode ?? '',
       county: doc.officeAddress.county ?? '',
     },
@@ -245,7 +247,7 @@ export function mapBackendPractitionerToFormValues(
       street1: doc.homeAddress.street1 ?? '',
       street2: doc.homeAddress.street2 ?? '',
       city: doc.homeAddress.city ?? '',
-      state: doc.homeAddress.state ?? 'MI',
+      state: normalizeUsStateCode(doc.homeAddress.state) || 'MI',
       zipcode: doc.homeAddress.zipCode ?? '',
       county: doc.homeAddress.county ?? '',
     },
@@ -508,6 +510,7 @@ export function mapFormValuesToBackendPractitionerDoc(
       submissionDate: toNullableDate(values.submissionDate),
       submittedByEmail: null,
       salesforceProfileId: toNullableString(values.salesforceProfileId),
+      salesforceRecordTypeId: toNullableString(values.salesforceRecordTypeId),
     },
     practitionerIdentity: {
       firstName: toNullableString(values.firstName),
@@ -527,7 +530,7 @@ export function mapFormValuesToBackendPractitionerDoc(
       street1: toNullableString(values.officeAddress.street1),
       street2: toNullableString(values.officeAddress.street2),
       city: toNullableString(values.officeAddress.city),
-      state: toNullableString(values.officeAddress.state),
+      state: toNullableString(normalizeUsStateCode(values.officeAddress.state)),
       zipCode: toNullableString(values.officeAddress.zipcode),
       county: toNullableString(values.officeAddress.county),
     },
@@ -535,7 +538,7 @@ export function mapFormValuesToBackendPractitionerDoc(
       street1: toNullableString(effectiveHome.street1),
       street2: toNullableString(effectiveHome.street2),
       city: toNullableString(effectiveHome.city),
-      state: toNullableString(effectiveHome.state),
+      state: toNullableString(normalizeUsStateCode(effectiveHome.state)),
       zipCode: toNullableString(effectiveHome.zipcode),
       county: toNullableString(effectiveHome.county),
     },

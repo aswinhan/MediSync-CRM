@@ -107,7 +107,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
 
         using var parsed = JsonDocument.Parse(sentJson);
         parsed.RootElement.GetProperty("allOrNone").GetBoolean().Should().BeTrue();
-        parsed.RootElement.GetProperty("collateSubrequests").GetBoolean().Should().BeFalse();
+        parsed.RootElement.TryGetProperty("collateSubrequests", out _).Should().BeFalse();
 
         var subrequests = parsed.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
         subrequests.Should().HaveCount(9);
@@ -1105,7 +1105,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
     }
 
     [TestMethod]
-    public async Task ExistingPsvRecord_Should_Patch_Existing_Psv_And_Use_ContentDocumentId_For_Duplicate_DocTypes()
+    public async Task ExistingPsvRecord_Should_Patch_Existing_Psv_And_Always_Set_FirstPublishLocationId_For_ContentVersions()
     {
         ConfigureStandardOAuthMock();
         ConfigureRecordTypesMock(includeDefaultEmptyPsvAndDocs: false);
@@ -1124,48 +1124,6 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                       "done": true,
                       "records": [
                         { "Id": "a26cs000005uvQXAAY", "Name": "PSV-0001" }
-                      ]
-                    }
-                    """));
-
-        _mockServer
-            .Given(Request.Create()
-                .WithPath("/services/data/v59.0/query/")
-                .UsingGet()
-                .WithParam("q", new WireMock.Matchers.RegexMatcher("ContentDocumentLink.*a20BZ000001PRAC001")))
-            .RespondWith(Response.Create()
-                .WithStatusCode(200)
-                .WithHeader("Content-Type", "application/json")
-                .WithBody("""
-                    {
-                      "totalSize": 1,
-                      "done": true,
-                      "records": [
-                        {
-                          "ContentDocumentId": "069EXISTINGCVO01",
-                          "ContentDocument": { "LatestPublishedVersion": { "UC_Document_Type__c": "License" } }
-                        }
-                      ]
-                    }
-                    """));
-
-        _mockServer
-            .Given(Request.Create()
-                .WithPath("/services/data/v59.0/query/")
-                .UsingGet()
-                .WithParam("q", new WireMock.Matchers.RegexMatcher("ContentDocumentLink.*a26cs000005uvQXAAY")))
-            .RespondWith(Response.Create()
-                .WithStatusCode(200)
-                .WithHeader("Content-Type", "application/json")
-                .WithBody("""
-                    {
-                      "totalSize": 1,
-                      "done": true,
-                      "records": [
-                        {
-                          "ContentDocumentId": "069EXISTINGPSV01",
-                          "ContentDocument": { "LatestPublishedVersion": { "UC_Document_Type__c": "Ichat Background Check" } }
-                        }
                       ]
                     }
                     """));
@@ -1225,22 +1183,173 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         updatePsv.GetProperty("method").GetString().Should().Be("PATCH");
         updatePsv.GetProperty("url").GetString().Should().Be("/services/data/v59.0/sobjects/Primary_Source_Verification__c/a26cs000005uvQXAAY");
 
-        // Existing CVO document type -> ContentDocumentId set, FirstPublishLocationId omitted
+        // All ContentVersions must always set FirstPublishLocationId & LinkedEntityId__c and omit ContentDocumentId
         var credFile1Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "credFile1").GetProperty("body");
-        credFile1Body.GetProperty("ContentDocumentId").GetString().Should().Be("069EXISTINGCVO01");
-        credFile1Body.TryGetProperty("FirstPublishLocationId", out _).Should().BeFalse();
+        credFile1Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("@{thisCredentialingProfile.Id}");
+        credFile1Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("@{thisCredentialingProfile.Id}");
+        credFile1Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
 
-        // Existing PSV document type -> ContentDocumentId set, FirstPublishLocationId omitted
         var psvFile1Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "psvFile1").GetProperty("body");
-        psvFile1Body.GetProperty("ContentDocumentId").GetString().Should().Be("069EXISTINGPSV01");
+        psvFile1Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("a26cs000005uvQXAAY");
         psvFile1Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("a26cs000005uvQXAAY");
-        psvFile1Body.TryGetProperty("FirstPublishLocationId", out _).Should().BeFalse();
+        psvFile1Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
 
-        // New PSV document type -> FirstPublishLocationId set to existingPsvId, ContentDocumentId omitted
         var psvFile2Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "psvFile2").GetProperty("body");
         psvFile2Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("a26cs000005uvQXAAY");
         psvFile2Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("a26cs000005uvQXAAY");
         psvFile2Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task CredFile4_ApexTriggerFailure_Should_Log_Details_Persist_In_SubmissionJob_And_Surface_In_SyncQueue()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        const string apexFailureMessage =
+            "ContentVersionTrigger: execution of BeforeInsert\n\n" +
+            "caused by: System.QueryException: Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator.\n\n" +
+            "Class.ContentVersionTriggerHandler.replaceCV: line 34, column 1\n" +
+            "Trigger.ContentVersionTrigger: line 2, column 1";
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(400)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody(JsonSerializer.Serialize(new
+                {
+                    compositeResponse = new object[]
+                    {
+                        new
+                        {
+                            body = new[] { new { errorCode = "PROCESSING_HALTED", message = "The transaction was rolled back since another operation in the same transaction failed." } },
+                            httpHeaders = new { },
+                            httpStatusCode = 400,
+                            referenceId = "thisCredentialingProfile",
+                        },
+                        new
+                        {
+                            body = new[] { new { errorCode = "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY", message = apexFailureMessage, fields = Array.Empty<string>() } },
+                            httpHeaders = new { },
+                            httpStatusCode = 400,
+                            referenceId = "credFile4",
+                        },
+                    },
+                })));
+
+        var practitionerId = Guid.NewGuid();
+        var baseSnapshot = CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 1, licenseCount: 1);
+        var pracSnapshot = baseSnapshot with
+        {
+            SalesforceProfileId = "a20cs00000MftThAAJ",
+        };
+
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(pracSnapshot));
+        practitionerApi.GetSyncQueueCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<PractitionerSyncQueueCandidateDto>>(
+            [
+                new PractitionerSyncQueueCandidateDto(
+                    practitionerId, "a20cs00000MftThAAJ", "Ebony Reynolds",
+                    PractitionerProfileStatusCode.Completed, PractitionerPsvStatusCode.Complete, PractitionerSyncStatusCode.SyncFailed,
+                    100, false, 4, DateTime.UtcNow, DateTime.UtcNow),
+            ]));
+        practitionerApi.UpdateSyncOutcomeAsync(practitionerId, Arg.Any<ApplySalesforceSyncResultRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        organizationApi.GetSyncQueueCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<OrganizationSyncQueueCandidateDto>>([]));
+
+        var cvoDocs = new[]
+        {
+            CreateTestDocument("Certificate of Liability", "a20cs00000MftThAAJ_Certificate_of_Liability.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.CertificateOfLiability),
+            CreateTestDocument("Current Malpractice Insurance Coverage", "a20cs00000MftThAAJ_Malpractice_Insurance.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.CurrentMalpracticeInsuranceCoverage),
+            CreateTestDocument("Five year work history", "a20cs00000MftThAAJ_Five_Year_Work_History.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.FiveYearWorkHistory),
+            CreateTestDocument("LARA License", "a20cs00000MftThAAJ_License_Social_Worker.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.LaraLicense, "license_Social_Worker"),
+            CreateTestDocument("Certification", "a20cs00000MftThAAJ_Board_Certification.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.Certification, "certification_0"),
+        };
+        var psvDocs = Enumerable.Range(1, 9)
+            .Select(i => CreateTestDocument("Ichat Background Check", $"a20cs00000MftThAAJ_PSV_{i}.pdf", DocumentCategoryCode.PsvVerification, UcDocumentTypeCode.IchatBackgroundCheck))
+            .ToArray();
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(cvoDocs.Concat(psvDocs).ToArray()));
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+
+        var logSink = new CapturingLogger<SalesforceCompositeEngine>();
+        using var provider = BuildServiceProvider(
+            practitionerApi,
+            organizationApi,
+            documentsApi,
+            auditApi,
+            compositeLogger: logSink);
+        await using var scope = provider.CreateAsyncScope();
+
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var pushResult = await workflow.PushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            new SalesforcePushRequest("idem-credfile4-001", SalesforceEnvironmentCode.Production),
+            SampleActor(),
+            CancellationToken.None);
+
+        pushResult.IsSuccess.Should().BeTrue($"{pushResult.Error.Code}: {pushResult.Error.Description}");
+        pushResult.Value.Status.Should().Be("RolledBack");
+        pushResult.Value.AllOrNoneRolledBack.Should().BeTrue();
+        pushResult.Value.FailedSubrequestReferenceId.Should().Be("credFile4");
+        pushResult.Value.ErrorCode.Should().Be("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY");
+        pushResult.Value.ErrorMessage.Should().Contain("credFile4");
+        pushResult.Value.ErrorMessage.Should().Contain("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY");
+        pushResult.Value.ErrorMessage.Should().Contain("ContentVersionTriggerHandler.replaceCV: line 34, column 1");
+
+        // Verify outgoing Composite payload sent FirstPublishLocationId on all 5 credFiles & 9 psvFiles, and omitted collateSubrequests
+        var compositeLog = _mockServer.LogEntries.Should()
+            .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite").Subject;
+        using var sentDoc = JsonDocument.Parse(compositeLog.RequestMessage!.Body!);
+        sentDoc.RootElement.TryGetProperty("collateSubrequests", out _).Should().BeFalse();
+
+        var subrequests = sentDoc.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
+        var credFile4Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "credFile4").GetProperty("body");
+        credFile4Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("@{thisCredentialingProfile.Id}");
+        credFile4Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("@{thisCredentialingProfile.Id}");
+        credFile4Body.GetProperty("Associated_Provider__c").GetString().Should().Be("@{thisCredentialingProfile.Provider_Name__c}");
+        credFile4Body.GetProperty("UC_Document_Type__c").GetString().Should().Be("License");
+        credFile4Body.GetProperty("Title").GetString().Should().Be("a20cs00000MftThAAJ_License_Social_Worker.pdf");
+        credFile4Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
+
+        var psvFile9Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "psvFile9").GetProperty("body");
+        psvFile9Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("@{newPSVRecord.id}");
+        psvFile9Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("@{newPSVRecord.id}");
+
+        // Verify structured ILogger error entry recorded subrequest + errorCode + Apex line
+        logSink.Messages.Should().ContainSingle(entry =>
+            entry.Level == LogLevel.Error &&
+            entry.Message.Contains("credFile4", StringComparison.Ordinal) &&
+            entry.Message.Contains("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY", StringComparison.Ordinal) &&
+            entry.Message.Contains("ContentVersionTriggerHandler.replaceCV: line 34, column 1", StringComparison.Ordinal));
+
+        // Verify SyncQueue exposes ReferenceId, ErrorCode, and full Apex message in both Ready & Failed and History
+        var syncQueueService = scope.ServiceProvider.GetRequiredService<Modules.Submissions.Features.Abstractions.ISyncQueueWorkflowService>();
+        var readyQueue = await syncQueueService.QuerySyncQueueAsync("ready_and_failed", null, "All", 1, 25, CancellationToken.None);
+        readyQueue.IsSuccess.Should().BeTrue();
+        var queueItem = readyQueue.Value.Items.Should().ContainSingle(i => i.EntityId == practitionerId).Subject;
+        queueItem.FailedSubrequestReferenceId.Should().Be("credFile4");
+        queueItem.ErrorCode.Should().Be("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY");
+        queueItem.ErrorMessage.Should().Contain("ContentVersionTriggerHandler.replaceCV: line 34, column 1");
+
+        var historyQueue = await syncQueueService.QuerySyncQueueAsync("history", null, "All", 1, 25, CancellationToken.None);
+        historyQueue.IsSuccess.Should().BeTrue();
+        var historyItem = historyQueue.Value.Items.Should().ContainSingle(i => i.EntityId == practitionerId).Subject;
+        historyItem.FailedSubrequestReferenceId.Should().Be("credFile4");
+        historyItem.ErrorCode.Should().Be("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY");
+        historyItem.ErrorMessage.Should().Contain("ContentVersionTriggerHandler.replaceCV: line 34, column 1");
     }
 
     [TestMethod]
@@ -1761,6 +1870,268 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             entry.RequestMessage.Path.Contains("/composite", StringComparison.OrdinalIgnoreCase));
     }
 
+    [TestMethod]
+    public async Task Pull_PartialNullFields_And_NonDefaultRecordTypeId_Should_Hydrate_NonNullFields_And_Preserve_LocalDraft()
+    {
+        ConfigureStandardOAuthMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite/").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "compositeResponse": [
+                        {
+                          "body": {
+                            "Id": "a20cs00000MftThAAJ",
+                            "RecordTypeId": "0128z0000004eJRAAY",
+                            "Application_Status__c": "Draft",
+                            "Provider_Name__c": "Ebony Reynolds",
+                            "First_Name__c": null,
+                            "Last_Name__c": "Reynolds",
+                            "Middle_Initial__c": "M",
+                            "Former_Last_Name__c": "Smith",
+                            "Date_of_Birth__c": "1986-05-14",
+                            "Tax_ID__c": null,
+                            "Practitioner_NPI__c": "1124391891",
+                            "Office_Address_Street_1__c": "707 W. Milwaukee Ave",
+                            "Office_Address_City__c": "Detroit",
+                            "Office_Address_State__c": "Michigan",
+                            "Office_Address_Zipcode__c": "48202",
+                            "Office_Address_County__c": "Wayne",
+                            "Home_Address_Street_1__c": "1420 Parker St",
+                            "Home_Address_City__c": "Detroit",
+                            "Home_Address_State__c": "MI",
+                            "Home_Address_Zipcode__c": "48214",
+                            "Home_Address_County__c": "Wayne",
+                            "Languages_Spoken__c": "English;Spanish",
+                            "Specialties__c": "Adult Psych;Child Psych",
+                            "Certificate_of_Liability__c": true,
+                            "Certificate_of_Liability_Expiration_Date__c": "2028-06-30",
+                            "Current_Malpractice_Insurance_Coverage__c": "Yes",
+                            "History_of_loss_of_license__c": "No",
+                            "Please_acknowledge_If_denied_credential__c": true,
+                            "Attestation_by_the_applicant_of_the_corr__c": "Ebony Reynolds",
+                            "Responsible_Credentialing_Coordinator__c": "coordinator@dwmha.org"
+                          },
+                          "httpHeaders": {},
+                          "httpStatusCode": 200,
+                          "referenceId": "thisCredentialingProfile"
+                        },
+                        {
+                          "body": {
+                            "totalSize": 1,
+                            "done": true,
+                            "records": [
+                              {
+                                "Id": "a26PSV_PULL_01",
+                                "Name": "PSV-9001",
+                                "PSV_Status__c": "Complete",
+                                "MDHHS_Sanctioned_Provider_Check__c": true,
+                                "Office_of_Inspector_General_Check__c": true,
+                                "SAM_gov_Check__c": true
+                              }
+                            ]
+                          },
+                          "httpHeaders": {},
+                          "httpStatusCode": 200,
+                          "referenceId": "thisPsvRecords"
+                        }
+                      ]
+                    }
+                    """));
+
+        var pracDbOptions = new DbContextOptionsBuilder<PractitionerDbContext>()
+            .UseInMemoryDatabase($"prac-wiremock-pull-{Guid.NewGuid():N}")
+            .Options;
+        await using var pracDb = new PractitionerDbContext(pracDbOptions);
+        var protector = new TaxIdProtector(new EphemeralDataProtectionProvider(), new ConfigurationBuilder().Build());
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+        var docsApi = Substitute.For<IDocumentsModuleApi>();
+        docsApi.GetNearestExpirationDateAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<DateOnly?>(null));
+        docsApi.GetDocumentsByEntityAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<DocumentReferenceDto>>([]));
+
+        var pracService = new PractitionerWorkflowAndApiService(
+            pracDb,
+            protector,
+            auditApi,
+            docsApi,
+            new SystemDateTimeProvider(),
+            new Modules.Practitioner.Features.Validation.PatchPractitionerDraftValidator(),
+            new Modules.Practitioner.Features.Validation.CompletePractitionerValidator());
+
+        var actor = new PractitionerActorContext(Guid.NewGuid(), "cvo@medisync.local", "CvoSpecialist", "127.0.0.1", "corr-wm-pull");
+        var seedDraft = CreatePractitionerSnapshot(Guid.NewGuid(), false, 1, 1).ProfileDocument;
+        seedDraft = seedDraft with
+        {
+            PractitionerIdentity = seedDraft.PractitionerIdentity with
+            {
+                FirstName = "Ebony",
+                TaxIdRaw = "384922043",
+            },
+            OfficeAddress = seedDraft.OfficeAddress with { City = "Flint" },
+        };
+        var createdLocal = await pracService.CreateDraftAsync(new CreatePractitionerDraftRequest(seedDraft), actor, CancellationToken.None);
+        createdLocal.IsSuccess.Should().BeTrue();
+
+        using var provider = BuildServiceProvider(
+            pracService,
+            Substitute.For<IOrganizationModuleApi>(),
+            docsApi,
+            auditApi);
+        await using var scope = provider.CreateAsyncScope();
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+
+        var pullResult = await workflow.PullCredentialingProfileAsync(
+            SalesforceSyncEntityType.Practitioner,
+            "a20cs00000MftThAAJ",
+            SalesforceEnvironmentCode.Production,
+            actor.ActorUserId,
+            actor.ActorEmail,
+            actor.ActorRoleSnapshot,
+            actor.ClientIp,
+            actor.CorrelationId,
+            CancellationToken.None,
+            createdLocal.Value.Id);
+
+        pullResult.IsSuccess.Should().BeTrue($"{pullResult.Error.Code}: {pullResult.Error.Description}");
+        pullResult.Value.LocalProfileId.Should().Be(createdLocal.Value.Id);
+        pullResult.Value.RecordTypeId.Should().Be("0128z0000004eJRAAY");
+
+        var reloaded = await pracService.GetByIdAsync(createdLocal.Value.Id, CancellationToken.None);
+        reloaded.IsSuccess.Should().BeTrue();
+        var doc = reloaded.Value.ProfileDocument;
+        doc.SubmissionDetails.SalesforceProfileId.Should().Be("a20cs00000MftThAAJ");
+        doc.SubmissionDetails.SalesforceRecordTypeId.Should().Be("0128z0000004eJRAAY");
+        doc.PractitionerIdentity.FirstName.Should().Be("Ebony");
+        doc.PractitionerIdentity.MiddleName.Should().Be("M");
+        doc.PractitionerIdentity.LastName.Should().Be("Reynolds");
+        doc.PractitionerIdentity.FormerLastName.Should().Be("Smith");
+        doc.PractitionerIdentity.DateOfBirth.Should().Be(new DateOnly(1986, 5, 14));
+        doc.PractitionerIdentity.IndividualNpi.Should().Be("1124391891");
+        reloaded.Value.TaxIdLast4.Should().Be("2043");
+        doc.OfficeAddress.City.Should().Be("Detroit");
+        doc.OfficeAddress.State.Should().Be("MI");
+        doc.SameAsOfficeAddress.Should().BeFalse();
+        doc.HomeAddress.Street1.Should().Be("1420 Parker St");
+        doc.HomeAddress.State.Should().Be("MI");
+        doc.ProfessionalBackground.LanguagesSpoken.Should().BeEquivalentTo(["English", "Spanish"]);
+        doc.ProfessionalBackground.Specialties.Should().BeEquivalentTo(["Adult Psych", "Child Psych"]);
+        doc.ProfessionalBackground.CertificateOfLiability.Should().BeTrue();
+        doc.ProfessionalBackground.CertificateOfLiabilityExpirationDate.Should().Be(new DateOnly(2028, 6, 30));
+        doc.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage.Should().Be("Yes");
+        doc.DisclosuresAndAttestations.HistoryOfLossOfLicense.Should().Be("No");
+        doc.DisclosuresAndAttestations.AppealNoticeAcknowledged.Should().BeTrue();
+        doc.DisclosuresAndAttestations.AttestationSignature.Should().Be("Ebony Reynolds");
+        doc.PsvDetails.PsvId.Should().Be("PSV-9001");
+        doc.PsvDetails.PsvRecordStatus.Should().Be(PractitionerPsvStatusCode.Complete);
+        doc.PsvDetails.MdhhsSanctionedProviderCheck.Should().BeTrue();
+        doc.PsvDetails.OfficeOfInspectorGeneralCheck.Should().BeTrue();
+        doc.PsvDetails.SamGovCheck.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task UpdateCredentialingProfile_Patch_Should_Omit_Unconfigured_RecordTypeId_And_Emit_CompleteChangeLog_Last()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        var practitionerId = Guid.NewGuid();
+        var organizationId = Guid.NewGuid();
+
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 1, licenseCount: 1)));
+
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        organizationApi.GetCanonicalSnapshotAsync(organizationId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreateOrganizationSnapshot(organizationId)));
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>([]));
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.GenerateMdHhsChangeLogSummary(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>())
+            .Returns("INITIAL: Profile ready");
+
+        using var provider = BuildServiceProvider(practitionerApi, organizationApi, documentsApi, auditApi);
+        await using var scope = provider.CreateAsyncScope();
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+
+        var pracPreflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        pracPreflight.IsSuccess.Should().BeTrue();
+
+        using (var parsedPrac = JsonDocument.Parse(pracPreflight.Value.CompositeRequestPreviewJson))
+        {
+            var patchBody = parsedPrac.RootElement.GetProperty("compositeRequest")
+                .EnumerateArray()
+                .Single(req => req.GetProperty("referenceId").GetString() == "updateCredentialingProfile")
+                .GetProperty("body");
+
+            patchBody.TryGetProperty("RecordTypeId", out _).Should().BeFalse();
+            var propertyNames = patchBody.EnumerateObject().Select(p => p.Name).ToList();
+            propertyNames[^1].Should().Be("Complete_ChangeLog__c");
+            propertyNames[^2].Should().Be("Attestation_by_the_applicant_of_the_corr__c");
+        }
+
+        var orgPreflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Organization,
+            organizationId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        orgPreflight.IsSuccess.Should().BeTrue();
+
+        using (var parsedOrg = JsonDocument.Parse(orgPreflight.Value.CompositeRequestPreviewJson))
+        {
+            var patchBody = parsedOrg.RootElement.GetProperty("compositeRequest")
+                .EnumerateArray()
+                .Single(req => req.GetProperty("referenceId").GetString() == "updateCredentialingProfile")
+                .GetProperty("body");
+
+            patchBody.TryGetProperty("RecordTypeId", out _).Should().BeFalse();
+            var propertyNames = patchBody.EnumerateObject().Select(p => p.Name).ToList();
+            propertyNames[^1].Should().Be("Complete_ChangeLog__c");
+            propertyNames[^2].Should().Be("Attestation_by_the_applicant_of_the_corr__c");
+        }
+
+        // Verify explicit RecordTypeId override in SalesforceOptions is respected when configured
+        using var overrideProvider = BuildServiceProvider(
+            practitionerApi,
+            organizationApi,
+            documentsApi,
+            auditApi,
+            new Dictionary<string, string?>
+            {
+                ["Salesforce:PractitionerProfileRecordTypeId"] = "0128z0000004eJRAAY",
+            });
+        await using var overrideScope = overrideProvider.CreateAsyncScope();
+        var overrideWorkflow = overrideScope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var overridePreflight = await overrideWorkflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        overridePreflight.IsSuccess.Should().BeTrue();
+
+        using var parsedOverride = JsonDocument.Parse(overridePreflight.Value.CompositeRequestPreviewJson);
+        var overrideBody = parsedOverride.RootElement.GetProperty("compositeRequest")
+            .EnumerateArray()
+            .Single(req => req.GetProperty("referenceId").GetString() == "updateCredentialingProfile")
+            .GetProperty("body");
+        overrideBody.GetProperty("RecordTypeId").GetString().Should().Be("0128z0000004eJRAAY");
+    }
+
     private void ConfigureStandardOAuthMock()
     {
         _mockServer
@@ -1811,7 +2182,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         IOrganizationModuleApi organizationApi,
         IDocumentsModuleApi documentsApi,
         IAuditModuleApi auditApi,
-        IReadOnlyDictionary<string, string?>? extraConfig = null)
+        IReadOnlyDictionary<string, string?>? extraConfig = null,
+        ILogger<SalesforceCompositeEngine>? compositeLogger = null)
     {
         var services = new ServiceCollection();
         var configValues = new Dictionary<string, string?>
@@ -1871,6 +2243,10 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 options.Retry.BackoffType = Polly.DelayBackoffType.Exponential;
             });
         services.AddScoped<SalesforceMetadataService>();
+        if (compositeLogger is not null)
+        {
+            services.AddSingleton(compositeLogger);
+        }
         services.AddScoped<SalesforceCompositeEngine>();
         services.AddScoped<SalesforceSyncOrchestratorService>();
         services.AddScoped<Modules.SalesforceIntegration.PublicApi.Abstractions.ISalesforceIntegrationModuleApi>(
@@ -1998,5 +2374,41 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             OrganizationSyncStatusCode.NotSynced,
             doc,
             null);
+    }
+
+    private static HydratedBase64DocumentDto CreateTestDocument(
+        string ucDocTypeApiName,
+        string fileName,
+        DocumentCategoryCode category,
+        UcDocumentTypeCode ucDocType,
+        string? childItemKey = null) =>
+        new(
+            Guid.NewGuid(),
+            ucDocTypeApiName,
+            fileName,
+            fileName,
+            Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nTEST\n%%EOF")),
+            256,
+            category,
+            UcDocumentType: ucDocType,
+            ChildItemKey: childItemKey);
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add((logLevel, formatter(state, exception)));
+        }
     }
 }

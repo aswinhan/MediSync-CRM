@@ -1,0 +1,240 @@
+using Modules.SalesforceIntegration.Domain;
+using Modules.SalesforceIntegration.Infrastructure.Http;
+using Modules.SalesforceIntegration.Infrastructure.Serialization;
+using Modules.SalesforceIntegration.Infrastructure.Services;
+using Modules.SalesforceIntegration.PublicApi.Contracts;
+
+namespace MediSync.UnitTests;
+
+[TestClass]
+public sealed class SalesforceCompositeEngineTests
+{
+    [TestMethod]
+    public void BuildOrderedSubrequests_Should_Populate_FirstPublishLocationId_And_Omit_ContentDocumentId_For_CredFiles_And_PsvFiles()
+    {
+        var cvoAttachments = new[]
+        {
+            CreateAttachment("Certificate of Liability", "a20cs00000MftThAAJ_Certificate_of_Liability.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.CertificateOfLiability),
+            CreateAttachment("Current Malpractice Insurance Coverage", "a20cs00000MftThAAJ_Malpractice_Insurance.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.CurrentMalpracticeInsuranceCoverage),
+            CreateAttachment("Five year work history", "a20cs00000MftThAAJ_Five_Year_Work_History.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.FiveYearWorkHistory),
+            CreateAttachment("LARA License", "a20cs00000MftThAAJ_License_Social_Worker.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.LaraLicense, "license_Social_Worker"),
+            CreateAttachment("Certification", "a20cs00000MftThAAJ_Board_Certification.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.Certification, "certification_0"),
+        };
+
+        var psvAttachments = Enumerable.Range(1, 9)
+            .Select(index => CreateAttachment(
+                "Ichat Background Check",
+                $"a20cs00000MftThAAJ_PSV_{index}.pdf",
+                DocumentCategoryCode.PsvVerification,
+                UcDocumentTypeCode.IchatBackgroundCheck))
+            .ToArray();
+
+        var allAttachments = cvoAttachments.Concat(psvAttachments).ToArray();
+        var resolvedTypes = allAttachments.ToDictionary(
+            doc => doc.DocumentId,
+            doc => SalesforceCompositeEngine.ResolveSalesforceDocumentType(doc, null));
+
+        var profilePayload = new SalesforceCredentialingProfileSObject
+        {
+            Attributes = new SalesforceSObjectTypeDescriptor { Type = "Credentialing_Profile__c" },
+            TaxId = 384922043,
+            PractitionerNpi = "1124391891",
+        };
+        profilePayload.AdditionalFields["First_Name__c"] = JsonSerializer.SerializeToElement("Ebony");
+        profilePayload.AdditionalFields["Complete_ChangeLog__c"] = JsonSerializer.SerializeToElement("INITIAL: Ready");
+
+        var childOps = new List<(string ReferenceId, string ObjectApiName, SalesforceSObjectPayload Payload)>
+        {
+            ("PLC1", "Practitioner_Licenses_Certifications__c", new SalesforceLicenseCertificationSObject
+            {
+                CredentialingProfileFk = "@{thisCredentialingProfile.Id}",
+                LicenseCertificationType = "License",
+                FileUploaded = true,
+            }),
+        };
+
+        var planWithNewPsv = new SalesforceExecutionPlan(
+            SalesforceSyncEntityType.Practitioner,
+            Guid.NewGuid(),
+            "Ebony Reynolds",
+            SalesforceEnvironmentCode.Production,
+            "a20cs00000MftThAAJ",
+            ExistingPsvId: null,
+            ExistingProfileContentDocumentIdsByType: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["License"] = "069LEGACYDOC004",
+            },
+            ExistingPsvContentDocumentIdsByType: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+            SalesforceDispatchTierCode.StandardComposite,
+            profilePayload,
+            childOps,
+            new SalesforcePrimarySourceVerificationSObject
+            {
+                CredentialingProfileFk = "@{thisCredentialingProfile.Id}",
+                Cvo = true,
+                PsvStatus = "Complete",
+            },
+            allAttachments,
+            TotalSubrequests: 19,
+            TotalRawPdfBytes: 14 * 256,
+            EstimatedCollectionsBatches: 0,
+            WillUseMultipartPdfUpload: false,
+            IsPostPublishAmendment: false,
+            GeneratedChangeLogSummary: "INITIAL: Ready",
+            Warnings: [],
+            ValidationErrors: [],
+            ResolvedUcDocumentTypes: resolvedTypes);
+
+        var subrequests = SalesforceCompositeEngine.BuildOrderedSubrequests(planWithNewPsv, includeAttachments: true);
+
+        subrequests.Select(s => s.ReferenceId).Should().Equal(
+            "thisCredentialingProfile",
+            "updateCredentialingProfile",
+            "PLC1",
+            "credFile1", "credFile2", "credFile3", "credFile4", "credFile5",
+            "newPSVRecord",
+            "updatePSVRecord",
+            "psvFile1", "psvFile2", "psvFile3", "psvFile4", "psvFile5", "psvFile6", "psvFile7", "psvFile8", "psvFile9");
+
+        var credFile4 = subrequests.Single(s => s.ReferenceId == "credFile4")
+            .Body.Should().BeOfType<SalesforceContentVersionSObject>().Subject;
+        credFile4.ContentDocumentId.Should().BeNull();
+        credFile4.FirstPublishLocationId.Should().Be("@{thisCredentialingProfile.Id}");
+        credFile4.LinkedEntityId.Should().Be("@{thisCredentialingProfile.Id}");
+        credFile4.AssociatedProvider.Should().Be("@{thisCredentialingProfile.Provider_Name__c}");
+        credFile4.UcDocumentType.Should().Be(SalesforceConstants.DocumentTypes.License);
+        credFile4.Title.Should().Be("a20cs00000MftThAAJ_License_Social_Worker.pdf");
+        credFile4.PathOnClient.Should().Be("a20cs00000MftThAAJ_License_Social_Worker.pdf");
+
+        foreach (var psvIndex in Enumerable.Range(1, 9))
+        {
+            var psvFile = subrequests.Single(s => s.ReferenceId == $"psvFile{psvIndex}")
+                .Body.Should().BeOfType<SalesforceContentVersionSObject>().Subject;
+            psvFile.ContentDocumentId.Should().BeNull();
+            psvFile.FirstPublishLocationId.Should().Be("@{newPSVRecord.id}");
+            psvFile.LinkedEntityId.Should().Be("@{newPSVRecord.id}");
+            psvFile.AssociatedProvider.Should().Be("@{thisCredentialingProfile.Provider_Name__c}");
+        }
+
+        // Verify preview JSON omits collateSubrequests when false and serializes Complete_ChangeLog__c last
+        var previewJson = SalesforceCompositeEngine.BuildPreviewJson(planWithNewPsv);
+        using var parsedPreview = JsonDocument.Parse(previewJson);
+        parsedPreview.RootElement.TryGetProperty("collateSubrequests", out _).Should().BeFalse();
+
+        var previewCred4Body = parsedPreview.RootElement.GetProperty("compositeRequest")
+            .EnumerateArray()
+            .Single(req => req.GetProperty("referenceId").GetString() == "credFile4")
+            .GetProperty("body");
+        previewCred4Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
+        previewCred4Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("@{thisCredentialingProfile.Id}");
+
+        var patchProps = parsedPreview.RootElement.GetProperty("compositeRequest")[1]
+            .GetProperty("body")
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ToList();
+        patchProps[^1].Should().Be("Complete_ChangeLog__c");
+
+        // Verify existing PSV ID also sets FirstPublishLocationId for psvFile1..psvFile9
+        var planWithExistingPsv = planWithNewPsv with
+        {
+            ExistingPsvId = "a26cs000005uvQXAAY",
+            ExistingPsvContentDocumentIdsByType = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Ichat Background Check"] = "069LEGACYPSV001",
+            },
+        };
+        var existingPsvSubrequests = SalesforceCompositeEngine.BuildOrderedSubrequests(planWithExistingPsv, includeAttachments: true);
+        existingPsvSubrequests.Should().NotContain(s => s.ReferenceId == "newPSVRecord");
+
+        var existingPsvFile9 = existingPsvSubrequests.Single(s => s.ReferenceId == "psvFile9")
+            .Body.Should().BeOfType<SalesforceContentVersionSObject>().Subject;
+        existingPsvFile9.ContentDocumentId.Should().BeNull();
+        existingPsvFile9.FirstPublishLocationId.Should().Be("a26cs000005uvQXAAY");
+        existingPsvFile9.LinkedEntityId.Should().Be("a26cs000005uvQXAAY");
+    }
+
+    [TestMethod]
+    public void ParseCompositeResponse_Should_Preserve_CredFile4_Apex_QueryException_Details_And_Location()
+    {
+        const string compositeJson = """
+            {
+              "compositeResponse": [
+                {
+                  "body": [{ "errorCode": "PROCESSING_HALTED", "message": "The transaction was rolled back since another operation in the same transaction failed." }],
+                  "httpHeaders": {},
+                  "httpStatusCode": 400,
+                  "referenceId": "credFile1"
+                },
+                {
+                  "body": [
+                    {
+                      "message": "ContentVersionTrigger: execution of BeforeInsert\n\ncaused by: System.QueryException: Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator.\n\nClass.ContentVersionTriggerHandler.replaceCV: line 34, column 1\nTrigger.ContentVersionTrigger: line 2, column 1",
+                      "errorCode": "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY",
+                      "fields": []
+                    }
+                  ],
+                  "httpHeaders": {},
+                  "httpStatusCode": 400,
+                  "referenceId": "credFile4"
+                }
+              ]
+            }
+            """;
+
+        var outcome = SalesforceCompositeEngine.ParseCompositeResponse(
+            new SalesforceRawHttpResult(400, compositeJson, false),
+            "a20cs00000MftThAAJ");
+
+        outcome.OverallSuccess.Should().BeFalse();
+        outcome.AllOrNoneRolledBack.Should().BeTrue();
+        outcome.FailedSubrequestReferenceId.Should().Be("credFile4");
+        outcome.ErrorCode.Should().Be("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY");
+        outcome.ErrorMessage.Should().Contain("credFile4");
+        outcome.ErrorMessage.Should().Contain("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY");
+        outcome.ErrorMessage.Should().Contain("System.QueryException");
+        outcome.ErrorMessage.Should().Contain("Class.ContentVersionTriggerHandler.replaceCV: line 34, column 1");
+
+        var apexLocation = SalesforceCompositeEngine.ExtractApexLocation(outcome.ErrorMessage);
+        apexLocation.Should().Be("Class.ContentVersionTriggerHandler.replaceCV: line 34, column 1 <- Trigger.ContentVersionTrigger: line 2, column 1");
+    }
+
+    [TestMethod]
+    public void ParseCompositeResponse_Should_Extract_TopLevel_Error_Array_Details()
+    {
+        const string topLevelErrorJson = """
+            [
+              {
+                "message": "Unexpected property 'collateSubrequests'",
+                "errorCode": "JSON_PARSER_ERROR"
+              }
+            ]
+            """;
+
+        var outcome = SalesforceCompositeEngine.ParseCompositeResponse(
+            new SalesforceRawHttpResult(400, topLevelErrorJson, false),
+            "a20cs00000MftThAAJ");
+
+        outcome.OverallSuccess.Should().BeFalse();
+        outcome.ErrorCode.Should().Be("JSON_PARSER_ERROR");
+        outcome.ErrorMessage.Should().Contain("JSON_PARSER_ERROR");
+        outcome.ErrorMessage.Should().Contain("collateSubrequests");
+    }
+
+    private static HydratedBase64DocumentDto CreateAttachment(
+        string ucDocTypeApiName,
+        string fileName,
+        DocumentCategoryCode category,
+        UcDocumentTypeCode ucDocType,
+        string? childItemKey = null) =>
+        new(
+            Guid.NewGuid(),
+            ucDocTypeApiName,
+            fileName,
+            fileName,
+            Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nTEST\n%%EOF")),
+            256,
+            category,
+            UcDocumentType: ucDocType,
+            ChildItemKey: childItemKey);
+}

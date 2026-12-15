@@ -20,6 +20,8 @@ public sealed class SubmissionDetailsSection
     public string? SubmittedByEmail { get; set; }
 
     public string? SalesforceProfileId { get; set; }
+
+    public string? SalesforceRecordTypeId { get; set; }
 }
 
 public sealed class PractitionerIdentitySection

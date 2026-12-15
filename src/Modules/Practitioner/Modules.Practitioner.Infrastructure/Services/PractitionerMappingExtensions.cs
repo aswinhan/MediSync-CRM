@@ -14,6 +14,7 @@ internal static class PractitionerMappingExtensions
                 SubmissionDate = dto.SubmissionDetails.SubmissionDate,
                 SubmittedByEmail = dto.SubmissionDetails.SubmittedByEmail,
                 SalesforceProfileId = dto.SubmissionDetails.SalesforceProfileId,
+                SalesforceRecordTypeId = dto.SubmissionDetails.SalesforceRecordTypeId,
             },
             PractitionerIdentity = new PractitionerIdentitySection
             {
@@ -185,7 +186,8 @@ internal static class PractitionerMappingExtensions
             new SubmissionDetailsDto(
                 document.SubmissionDetails.SubmissionDate,
                 document.SubmissionDetails.SubmittedByEmail,
-                document.SubmissionDetails.SalesforceProfileId),
+                document.SubmissionDetails.SalesforceProfileId,
+                document.SubmissionDetails.SalesforceRecordTypeId),
             new PractitionerIdentityDto(
                 document.PractitionerIdentity.FirstName,
                 document.PractitionerIdentity.MiddleName,
@@ -361,7 +363,7 @@ internal static class PractitionerMappingExtensions
             Street1 = dto.Street1,
             Street2 = dto.Street2,
             City = dto.City,
-            State = dto.State,
+            State = UsStateNormalizer.Normalize(dto.State),
             ZipCode = dto.ZipCode,
             County = dto.County,
         };
@@ -371,7 +373,7 @@ internal static class PractitionerMappingExtensions
             section.Street1,
             section.Street2,
             section.City,
-            section.State,
+            UsStateNormalizer.Normalize(section.State),
             section.ZipCode,
             section.County);
 

@@ -257,9 +257,13 @@ export function OrganizationWizardPage() {
     if (!cleanId) return;
     setIsActionSubmitting(true);
     try {
+      if (isHydrated && activeProfileId) {
+        await persistDraftNow();
+      }
       const pullResult = await credentialingApi.pullFromSalesforce(
         'Organization',
         cleanId,
+        activeProfileId ?? undefined,
       );
       if (pullResult.localProfileId) {
         const refreshed = await credentialingApi.getOrganization(

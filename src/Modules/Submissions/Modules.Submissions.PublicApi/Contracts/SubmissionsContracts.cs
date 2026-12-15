@@ -128,7 +128,10 @@ public sealed record SyncQueueItemDto(
     Guid? SubmissionJobId,
     string? JobStatus,
     string? ErrorMessage,
-    DateTime? LastActivityUtc);
+    DateTime? LastActivityUtc,
+    string? ErrorCode = null,
+    string? FailedSubrequestReferenceId = null,
+    string? RawResponseExcerpt = null);
 
 public sealed record BatchSyncItemRequest(
     SubmissionEntityTypeCode EntityType,

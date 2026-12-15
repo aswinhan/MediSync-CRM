@@ -649,19 +649,40 @@ public sealed class OrganizationWorkflowAndApiService(
         CancellationToken cancellationToken)
     {
         var trimmedSfId = request.SalesforceProfileId.Trim();
-        var existingEntity = await dbContext.OrganizationProfiles
+        OrganizationProfileEntity? existingEntity = null;
+
+        if (request.TargetProfileId.HasValue)
+        {
+            existingEntity = await dbContext.OrganizationProfiles
+                .SingleOrDefaultAsync(
+                    profile => profile.Id == request.TargetProfileId.Value,
+                    cancellationToken);
+        }
+
+        existingEntity ??= await dbContext.OrganizationProfiles
             .SingleOrDefaultAsync(
                 profile => profile.SalesforceProfileId == trimmedSfId,
                 cancellationToken);
 
-        var domainDoc = request.PulledDocument.ToDomainDocument();
-        domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
+        var populated = request.PopulatedFields is null
+            ? null
+            : new HashSet<string>(request.PopulatedFields, StringComparer.OrdinalIgnoreCase);
 
-        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
-            request.PulledDocument.OrganizationDetails.TaxIdRaw);
+        var rawTaxId = request.PulledDocument.OrganizationDetails.TaxIdRaw;
+        var hasValidPulledTaxId = !string.IsNullOrWhiteSpace(rawTaxId) &&
+            !rawTaxId.Contains('*', StringComparison.Ordinal) &&
+            OrganizationTaxIdProtector.ExtractDigits(rawTaxId).Length > 0 &&
+            (populated is null || populated.Contains("OrganizationDetails.TaxIdRaw"));
+
+        var (encryptedTaxId, last4, taxIdHash) = hasValidPulledTaxId
+            ? taxIdProtector.Protect(rawTaxId)
+            : (string.Empty, string.Empty, string.Empty);
 
         if (existingEntity is null)
         {
+            var domainDoc = request.PulledDocument.ToDomainDocument();
+            domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
+
             var createdEntity = OrganizationProfileEntity.CreateDraft(
                 Guid.NewGuid(),
                 domainDoc,
@@ -675,8 +696,24 @@ public sealed class OrganizationWorkflowAndApiService(
             return Result.Success(createdEntity.ToDetailDto());
         }
 
-        existingEntity.ApplyDraftPatch(domainDoc, encryptedTaxId, last4, taxIdHash);
-        existingEntity.ApplySyncOutcome(OrganizationSyncStatus.Synced, trimmedSfId, domainDoc);
+        var mergedDoc = MergePulledOrganizationDocument(
+            existingEntity.ProfileDocument,
+            request.PulledDocument.ToDomainDocument(),
+            trimmedSfId,
+            populated);
+
+        var wasPublished = existingEntity.ProfileStatus == OrganizationProfileStatus.Published;
+        existingEntity.ApplyDraftPatch(
+            mergedDoc,
+            hasValidPulledTaxId ? encryptedTaxId : null,
+            hasValidPulledTaxId ? last4 : null,
+            hasValidPulledTaxId ? taxIdHash : null);
+
+        if (wasPublished)
+        {
+            existingEntity.ApplySyncOutcome(OrganizationSyncStatus.Synced, trimmedSfId, mergedDoc);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success(existingEntity.ToDetailDto());
@@ -768,6 +805,186 @@ public sealed class OrganizationWorkflowAndApiService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    private static OrganizationProfileDocument MergePulledOrganizationDocument(
+        OrganizationProfileDocument existing,
+        OrganizationProfileDocument pulled,
+        string salesforceProfileId,
+        HashSet<string>? populated)
+    {
+        bool HasField(string key) => populated is null || populated.Contains(key);
+
+        string? MergeString(string key, string? pulledValue, string? existingValue)
+        {
+            if (!string.IsNullOrWhiteSpace(pulledValue) && (HasField(key) || string.IsNullOrWhiteSpace(existingValue)))
+            {
+                return pulledValue.Trim();
+            }
+
+            return existingValue;
+        }
+
+        DateOnly? MergeDate(string key, DateOnly? pulledValue, DateOnly? existingValue) =>
+            pulledValue.HasValue && (HasField(key) || !existingValue.HasValue)
+                ? pulledValue.Value
+                : existingValue;
+
+        bool MergeBool(string key, bool pulledValue, bool existingValue) =>
+            populated is not null
+                ? (populated.Contains(key) ? pulledValue : existingValue)
+                : (pulledValue || existingValue);
+
+        List<string> MergeList(string key, List<string> pulledValues, List<string> existingValues) =>
+            pulledValues.Count > 0 && (HasField(key) || existingValues.Count == 0)
+                ? pulledValues.ToList()
+                : existingValues.ToList();
+
+        OrganizationDocumentSlot MergeSlot(string prefix, OrganizationDocumentSlot pulledSlot, OrganizationDocumentSlot existingSlot) =>
+            new()
+            {
+                DocumentRef = existingSlot.DocumentRef,
+                ExpirationDate = MergeDate($"{prefix}.ExpirationDate", pulledSlot.ExpirationDate, existingSlot.ExpirationDate),
+                Status = MergeString($"{prefix}.Status", pulledSlot.Status, existingSlot.Status),
+                SizeBytes = existingSlot.SizeBytes,
+            };
+
+        ThreeOptionDisclosureAnswer MergeThreeOption(string key, ThreeOptionDisclosureAnswer pulledVal, ThreeOptionDisclosureAnswer existingVal) =>
+            HasField(key) ? pulledVal : existingVal;
+
+        YesNoDisclosureAnswer MergeYesNo(string key, YesNoDisclosureAnswer pulledVal, YesNoDisclosureAnswer existingVal) =>
+            HasField(key) ? pulledVal : existingVal;
+
+        var existingDisclosures = existing.OrganizationDisclosuresAndAttestation;
+        var pulledDisclosures = pulled.OrganizationDisclosuresAndAttestation;
+        var existingPsv = existing.OrganizationPsvDetails;
+        var pulledPsv = pulled.OrganizationPsvDetails;
+
+        return new OrganizationProfileDocument
+        {
+            SubmissionDetails = new OrganizationSubmissionDetails
+            {
+                SubmittedByEmail = MergeString("SubmissionDetails.SubmittedByEmail", pulled.SubmissionDetails.SubmittedByEmail, existing.SubmissionDetails.SubmittedByEmail),
+                SalesforceProfileId = salesforceProfileId,
+                SalesforceRecordTypeId = MergeString("SubmissionDetails.SalesforceRecordTypeId", pulled.SubmissionDetails.SalesforceRecordTypeId, existing.SubmissionDetails.SalesforceRecordTypeId),
+            },
+            OrganizationDetails = new OrganizationDetailsSection
+            {
+                LegalOrganizationName = MergeString("OrganizationDetails.LegalOrganizationName", pulled.OrganizationDetails.LegalOrganizationName, existing.OrganizationDetails.LegalOrganizationName),
+                TaxIdLast4 = existing.OrganizationDetails.TaxIdLast4,
+                OrganizationNpi = MergeString("OrganizationDetails.OrganizationNpi", pulled.OrganizationDetails.OrganizationNpi, existing.OrganizationDetails.OrganizationNpi),
+                GroupAffiliation = MergeString("OrganizationDetails.GroupAffiliation", pulled.OrganizationDetails.GroupAffiliation, existing.OrganizationDetails.GroupAffiliation),
+                Website = MergeString("OrganizationDetails.Website", pulled.OrganizationDetails.Website, existing.OrganizationDetails.Website),
+                PrimaryEmail = MergeString("OrganizationDetails.PrimaryEmail", pulled.OrganizationDetails.PrimaryEmail, existing.OrganizationDetails.PrimaryEmail),
+                CulturalCompetencyTrained = MergeBool("OrganizationDetails.CulturalCompetencyTrained", pulled.OrganizationDetails.CulturalCompetencyTrained, existing.OrganizationDetails.CulturalCompetencyTrained),
+                LanguagesSpoken = MergeList("OrganizationDetails.LanguagesSpoken", pulled.OrganizationDetails.LanguagesSpoken, existing.OrganizationDetails.LanguagesSpoken),
+                MedicaidEnrolled = MergeBool("OrganizationDetails.MedicaidEnrolled", pulled.OrganizationDetails.MedicaidEnrolled, existing.OrganizationDetails.MedicaidEnrolled),
+                MedicareEnrolled = MergeBool("OrganizationDetails.MedicareEnrolled", pulled.OrganizationDetails.MedicareEnrolled, existing.OrganizationDetails.MedicareEnrolled),
+                InterpretationServicesOffered = MergeBool("OrganizationDetails.InterpretationServicesOffered", pulled.OrganizationDetails.InterpretationServicesOffered, existing.OrganizationDetails.InterpretationServicesOffered),
+                IsOrganizationAccredited = MergeBool("OrganizationDetails.IsOrganizationAccredited", pulled.OrganizationDetails.IsOrganizationAccredited, existing.OrganizationDetails.IsOrganizationAccredited),
+                HasSpecialtyKnownFor = MergeBool("OrganizationDetails.HasSpecialtyKnownFor", pulled.OrganizationDetails.HasSpecialtyKnownFor, existing.OrganizationDetails.HasSpecialtyKnownFor),
+                Specialties = MergeList("OrganizationDetails.Specialties", pulled.OrganizationDetails.Specialties, existing.OrganizationDetails.Specialties),
+                SpecialtyOther = MergeString("OrganizationDetails.SpecialtyOther", pulled.OrganizationDetails.SpecialtyOther, existing.OrganizationDetails.SpecialtyOther),
+                OfficeSecondaryPhone = MergeString("OrganizationDetails.OfficeSecondaryPhone", pulled.OrganizationDetails.OfficeSecondaryPhone, existing.OrganizationDetails.OfficeSecondaryPhone),
+                OfficePhone = MergeString("OrganizationDetails.OfficePhone", pulled.OrganizationDetails.OfficePhone, existing.OrganizationDetails.OfficePhone),
+                OfficeFax = MergeString("OrganizationDetails.OfficeFax", pulled.OrganizationDetails.OfficeFax, existing.OrganizationDetails.OfficeFax),
+            },
+            OfficeAddress = new OrganizationAddressDetails
+            {
+                Street1 = MergeString("OfficeAddress.Street1", pulled.OfficeAddress.Street1, existing.OfficeAddress.Street1),
+                Street2 = MergeString("OfficeAddress.Street2", pulled.OfficeAddress.Street2, existing.OfficeAddress.Street2),
+                City = MergeString("OfficeAddress.City", pulled.OfficeAddress.City, existing.OfficeAddress.City),
+                State = UsStateNormalizer.Normalize(MergeString("OfficeAddress.State", pulled.OfficeAddress.State, existing.OfficeAddress.State)),
+                ZipCode = MergeString("OfficeAddress.ZipCode", pulled.OfficeAddress.ZipCode, existing.OfficeAddress.ZipCode),
+                County = MergeString("OfficeAddress.County", pulled.OfficeAddress.County, existing.OfficeAddress.County),
+            },
+            CredentialingContacts = pulled.CredentialingContacts.Count > 0
+                ? pulled.CredentialingContacts.ToList()
+                : existing.CredentialingContacts.ToList(),
+            ServiceLocations = pulled.ServiceLocations.Count > 0
+                ? pulled.ServiceLocations.ToList()
+                : existing.ServiceLocations.ToList(),
+            AccreditationInfo = new OrganizationAccreditationSection
+            {
+                IsOrganizationAccredited = MergeBool("AccreditationInfo.IsOrganizationAccredited", pulled.AccreditationInfo.IsOrganizationAccredited, existing.AccreditationInfo.IsOrganizationAccredited),
+                AccreditingBody = MergeString("AccreditationInfo.AccreditingBody", pulled.AccreditationInfo.AccreditingBody, existing.AccreditationInfo.AccreditingBody),
+                AccreditingBodyOther = MergeString("AccreditationInfo.AccreditingBodyOther", pulled.AccreditationInfo.AccreditingBodyOther, existing.AccreditationInfo.AccreditingBodyOther),
+                LastAccreditationSurveyDate = MergeDate("AccreditationInfo.LastAccreditationSurveyDate", pulled.AccreditationInfo.LastAccreditationSurveyDate, existing.AccreditationInfo.LastAccreditationSurveyDate),
+                AccreditationStartDate = MergeDate("AccreditationInfo.AccreditationStartDate", pulled.AccreditationInfo.AccreditationStartDate, existing.AccreditationInfo.AccreditationStartDate),
+                AccreditationEndDate = MergeDate("AccreditationInfo.AccreditationEndDate", pulled.AccreditationInfo.AccreditationEndDate, existing.AccreditationInfo.AccreditationEndDate),
+                ProofOfAccreditation = MergeBool("AccreditationInfo.ProofOfAccreditation", pulled.AccreditationInfo.ProofOfAccreditation, existing.AccreditationInfo.ProofOfAccreditation),
+                ProofOfAccreditationExpiration = MergeDate("AccreditationInfo.ProofOfAccreditationExpiration", pulled.AccreditationInfo.ProofOfAccreditationExpiration, existing.AccreditationInfo.ProofOfAccreditationExpiration),
+                ProofOfAccreditationStatus = MergeString("AccreditationInfo.ProofOfAccreditationStatus", pulled.AccreditationInfo.ProofOfAccreditationStatus, existing.AccreditationInfo.ProofOfAccreditationStatus),
+                ProofOfAccreditationDocumentRef = existing.AccreditationInfo.ProofOfAccreditationDocumentRef,
+            },
+            OrganizationDocuments = new OrganizationDocumentsSection
+            {
+                W9 = MergeSlot("OrganizationDocuments.W9", pulled.OrganizationDocuments.W9, existing.OrganizationDocuments.W9),
+                DisclosureForm = MergeSlot("OrganizationDocuments.DisclosureForm", pulled.OrganizationDocuments.DisclosureForm, existing.OrganizationDocuments.DisclosureForm),
+                ProfessionalLiability = MergeSlot("OrganizationDocuments.ProfessionalLiability", pulled.OrganizationDocuments.ProfessionalLiability, existing.OrganizationDocuments.ProfessionalLiability),
+                CommercialLiability = MergeSlot("OrganizationDocuments.CommercialLiability", pulled.OrganizationDocuments.CommercialLiability, existing.OrganizationDocuments.CommercialLiability),
+                WorkersCompensation = MergeSlot("OrganizationDocuments.WorkersCompensation", pulled.OrganizationDocuments.WorkersCompensation, existing.OrganizationDocuments.WorkersCompensation),
+                CyberLiabilityApplicable = MergeBool("OrganizationDocuments.CyberLiabilityApplicable", pulled.OrganizationDocuments.CyberLiabilityApplicable, existing.OrganizationDocuments.CyberLiabilityApplicable),
+                CyberLiability = MergeSlot("OrganizationDocuments.CyberLiability", pulled.OrganizationDocuments.CyberLiability, existing.OrganizationDocuments.CyberLiability),
+            },
+            OrganizationDisclosuresAndAttestation = new OrganizationDisclosuresSection
+            {
+                AppealNoticeAcknowledged = MergeBool("OrganizationDisclosuresAndAttestation.AppealNoticeAcknowledged", pulledDisclosures.AppealNoticeAcknowledged, existingDisclosures.AppealNoticeAcknowledged),
+                FiveYearOrgLiabilityClaims = MergeThreeOption("OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaims", pulledDisclosures.FiveYearOrgLiabilityClaims, existingDisclosures.FiveYearOrgLiabilityClaims),
+                FiveYearOrgLiabilityClaimsExplanation = MergeString("OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaimsExplanation", pulledDisclosures.FiveYearOrgLiabilityClaimsExplanation, existingDisclosures.FiveYearOrgLiabilityClaimsExplanation),
+                OrgAccreditationRevokedOrLimited = MergeThreeOption("OrganizationDisclosuresAndAttestation.OrgAccreditationRevokedOrLimited", pulledDisclosures.OrgAccreditationRevokedOrLimited, existingDisclosures.OrgAccreditationRevokedOrLimited),
+                OrgAccreditationRevokedOrLimitedExplanation = MergeString("OrganizationDisclosuresAndAttestation.OrgAccreditationRevokedOrLimitedExplanation", pulledDisclosures.OrgAccreditationRevokedOrLimitedExplanation, existingDisclosures.OrgAccreditationRevokedOrLimitedExplanation),
+                ActionPendingCurrentAccreditation = MergeThreeOption("OrganizationDisclosuresAndAttestation.ActionPendingCurrentAccreditation", pulledDisclosures.ActionPendingCurrentAccreditation, existingDisclosures.ActionPendingCurrentAccreditation),
+                ActionPendingCurrentAccreditationExplanation = MergeString("OrganizationDisclosuresAndAttestation.ActionPendingCurrentAccreditationExplanation", pulledDisclosures.ActionPendingCurrentAccreditationExplanation, existingDisclosures.ActionPendingCurrentAccreditationExplanation),
+                ActionPendingOrgLicense = MergeYesNo("OrganizationDisclosuresAndAttestation.ActionPendingOrgLicense", pulledDisclosures.ActionPendingOrgLicense, existingDisclosures.ActionPendingOrgLicense),
+                ActionPendingOrgLicenseExplanation = MergeString("OrganizationDisclosuresAndAttestation.ActionPendingOrgLicenseExplanation", pulledDisclosures.ActionPendingOrgLicenseExplanation, existingDisclosures.ActionPendingOrgLicenseExplanation),
+                OrgMedicaidSanctions = MergeYesNo("OrganizationDisclosuresAndAttestation.OrgMedicaidSanctions", pulledDisclosures.OrgMedicaidSanctions, existingDisclosures.OrgMedicaidSanctions),
+                OrgMedicaidSanctionsExplanation = MergeString("OrganizationDisclosuresAndAttestation.OrgMedicaidSanctionsExplanation", pulledDisclosures.OrgMedicaidSanctionsExplanation, existingDisclosures.OrgMedicaidSanctionsExplanation),
+                OrgMedicareSanctions = MergeYesNo("OrganizationDisclosuresAndAttestation.OrgMedicareSanctions", pulledDisclosures.OrgMedicareSanctions, existingDisclosures.OrgMedicareSanctions),
+                OrgMedicareSanctionsExplanation = MergeString("OrganizationDisclosuresAndAttestation.OrgMedicareSanctionsExplanation", pulledDisclosures.OrgMedicareSanctionsExplanation, existingDisclosures.OrgMedicareSanctionsExplanation),
+                OrgInsuranceInitiallyRefused = MergeYesNo("OrganizationDisclosuresAndAttestation.OrgInsuranceInitiallyRefused", pulledDisclosures.OrgInsuranceInitiallyRefused, existingDisclosures.OrgInsuranceInitiallyRefused),
+                OrgInsuranceInitiallyRefusedExplanation = MergeString("OrganizationDisclosuresAndAttestation.OrgInsuranceInitiallyRefusedExplanation", pulledDisclosures.OrgInsuranceInitiallyRefusedExplanation, existingDisclosures.OrgInsuranceInitiallyRefusedExplanation),
+                OrgDefendantSudPayment50k = MergeYesNo("OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50k", pulledDisclosures.OrgDefendantSudPayment50k, existingDisclosures.OrgDefendantSudPayment50k),
+                OrgDefendantSudPayment50kExplanation = MergeString("OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50kExplanation", pulledDisclosures.OrgDefendantSudPayment50kExplanation, existingDisclosures.OrgDefendantSudPayment50kExplanation),
+                OrgMalpracticeClaimsSud = MergeYesNo("OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSud", pulledDisclosures.OrgMalpracticeClaimsSud, existingDisclosures.OrgMalpracticeClaimsSud),
+                OrgMalpracticeClaimsSudExplanation = MergeString("OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSudExplanation", pulledDisclosures.OrgMalpracticeClaimsSudExplanation, existingDisclosures.OrgMalpracticeClaimsSudExplanation),
+                AttestationSignature = MergeString("OrganizationDisclosuresAndAttestation.AttestationSignature", pulledDisclosures.AttestationSignature, existingDisclosures.AttestationSignature),
+                AttestationSignedAtUtc = existingDisclosures.AttestationSignedAtUtc ?? pulledDisclosures.AttestationSignedAtUtc,
+            },
+            OrganizationPsvDetails = new OrganizationPsvSection
+            {
+                PsvId = MergeString("OrganizationPsvDetails.PsvId", pulledPsv.PsvId, existingPsv.PsvId),
+                PsvType = MergeString("OrganizationPsvDetails.PsvType", pulledPsv.PsvType, existingPsv.PsvType),
+                PsvExpirationDate = MergeDate("OrganizationPsvDetails.PsvExpirationDate", pulledPsv.PsvExpirationDate, existingPsv.PsvExpirationDate),
+                OneHundredEightyDaysPassed = MergeBool("OrganizationPsvDetails.OneHundredEightyDaysPassed", pulledPsv.OneHundredEightyDaysPassed, existingPsv.OneHundredEightyDaysPassed),
+                PsvSubscriptionDeadline = MergeDate("OrganizationPsvDetails.PsvSubscriptionDeadline", pulledPsv.PsvSubscriptionDeadline, existingPsv.PsvSubscriptionDeadline),
+                DaysUntilSubscriptionDeadline = HasField("OrganizationPsvDetails.DaysUntilSubscriptionDeadline") && pulledPsv.DaysUntilSubscriptionDeadline.HasValue
+                    ? pulledPsv.DaysUntilSubscriptionDeadline
+                    : existingPsv.DaysUntilSubscriptionDeadline,
+                PsvRecordStatus = HasField("OrganizationPsvDetails.PsvRecordStatus") && pulledPsv.PsvRecordStatus != OrganizationPsvStatus.NotStarted
+                    ? pulledPsv.PsvRecordStatus
+                    : existingPsv.PsvRecordStatus,
+                PsvCreationDate = MergeDate("OrganizationPsvDetails.PsvCreationDate", pulledPsv.PsvCreationDate, existingPsv.PsvCreationDate),
+                PsvCompletionDate = MergeDate("OrganizationPsvDetails.PsvCompletionDate", pulledPsv.PsvCompletionDate, existingPsv.PsvCompletionDate),
+                PrimarySourceVerifier = MergeString("OrganizationPsvDetails.PrimarySourceVerifier", pulledPsv.PrimarySourceVerifier, existingPsv.PrimarySourceVerifier),
+                PsvOwner = MergeString("OrganizationPsvDetails.PsvOwner", pulledPsv.PsvOwner, existingPsv.PsvOwner),
+                VerifierAccreditingOrganization = MergeString("OrganizationPsvDetails.VerifierAccreditingOrganization", pulledPsv.VerifierAccreditingOrganization, existingPsv.VerifierAccreditingOrganization),
+                OtherAccreditingOrganization = MergeString("OrganizationPsvDetails.OtherAccreditingOrganization", pulledPsv.OtherAccreditingOrganization, existingPsv.OtherAccreditingOrganization),
+                MdhhsSanctionedProviderCheck = MergeBool("OrganizationPsvDetails.MdhhsSanctionedProviderCheck", pulledPsv.MdhhsSanctionedProviderCheck, existingPsv.MdhhsSanctionedProviderCheck),
+                MdhhsSanctionedDocumentRef = existingPsv.MdhhsSanctionedDocumentRef,
+                OfficeOfInspectorGeneralCheck = MergeBool("OrganizationPsvDetails.OfficeOfInspectorGeneralCheck", pulledPsv.OfficeOfInspectorGeneralCheck, existingPsv.OfficeOfInspectorGeneralCheck),
+                OigDocumentRef = existingPsv.OigDocumentRef,
+                SamGovCheck = MergeBool("OrganizationPsvDetails.SamGovCheck", pulledPsv.SamGovCheck, existingPsv.SamGovCheck),
+                SamGovDocumentRef = existingPsv.SamGovDocumentRef,
+                LaraUploaded = MergeBool("OrganizationPsvDetails.LaraUploaded", pulledPsv.LaraUploaded, existingPsv.LaraUploaded),
+                LaraLicenseType = MergeString("OrganizationPsvDetails.LaraLicenseType", pulledPsv.LaraLicenseType, existingPsv.LaraLicenseType),
+                LaraDocumentRef = existingPsv.LaraDocumentRef,
+                ProofOfAccreditationVerified = MergeBool("OrganizationPsvDetails.ProofOfAccreditationVerified", pulledPsv.ProofOfAccreditationVerified, existingPsv.ProofOfAccreditationVerified),
+                DisciplinaryStatusChecked = MergeBool("OrganizationPsvDetails.DisciplinaryStatusChecked", pulledPsv.DisciplinaryStatusChecked, existingPsv.DisciplinaryStatusChecked),
+                OrgLiabilityClaimsVerified = MergeBool("OrganizationPsvDetails.OrgLiabilityClaimsVerified", pulledPsv.OrgLiabilityClaimsVerified, existingPsv.OrgLiabilityClaimsVerified),
+                OnSiteQualityAssessmentCompleted = MergeBool("OrganizationPsvDetails.OnSiteQualityAssessmentCompleted", pulledPsv.OnSiteQualityAssessmentCompleted, existingPsv.OnSiteQualityAssessmentCompleted),
+            },
+        };
     }
 
     private static bool HasConcurrencyConflict(byte[] entityRowVersion, string? ifMatchHeader)

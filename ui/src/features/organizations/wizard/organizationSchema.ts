@@ -99,6 +99,7 @@ export const organizationDraftSchema = z.object({
   // Step 1: Organization Identity & Contacts
   legalOrganizationName: z.string(),
   salesforceProfileId: z.string(),
+  salesforceRecordTypeId: z.string(),
   taxId: z.string(),
   savedMaskedTaxId: z.string(),
   orgNpi: z.string(),
@@ -854,6 +855,7 @@ export function createDefaultOrganizationValues(
       syncStatus: existingSummary.syncStatus,
       legalOrganizationName: existingSummary.organizationName,
       salesforceProfileId: existingSummary.salesforceProfileId ?? '',
+      salesforceRecordTypeId: '',
       taxId: existingSummary.einClear.replace(/\D/g, ''),
       savedMaskedTaxId: '',
       orgNpi: existingSummary.orgNpi,
@@ -1075,6 +1077,7 @@ export function createDefaultOrganizationValues(
     syncStatus: SYNC_STATUS.NOT_SYNCED,
     legalOrganizationName: '',
     salesforceProfileId: '',
+    salesforceRecordTypeId: '',
     taxId: '',
     savedMaskedTaxId: '',
     orgNpi: '',

@@ -347,7 +347,14 @@ public sealed class SyncQueueWorkflowService(
                 .AsNoTracking()
                 .Where(job => pageEntityIds.Contains(job.EntityId))
                 .OrderByDescending(job => job.CreatedAtUtc)
-                .Select(job => new LatestJobInfo(job.EntityId, job.Id, job.Status, job.ErrorMessage))
+                .Select(job => new LatestJobInfo(
+                    job.EntityId,
+                    job.Id,
+                    job.Status,
+                    job.ErrorCode,
+                    job.ErrorMessage,
+                    job.SalesforceResponse != null ? job.SalesforceResponse.FailedSubrequestReferenceId : null,
+                    job.SalesforceResponse != null ? job.SalesforceResponse.RawResponseExcerpt : null))
                 .ToListAsync(cancellationToken))
                 .GroupBy(job => job.EntityId)
                 .ToDictionary(group => group.Key, group => group.First());
@@ -420,7 +427,10 @@ public sealed class SyncQueueWorkflowService(
                 latestJob?.JobId,
                 latestJob?.Status.ToString(),
                 preflightError ?? latestJob?.ErrorMessage,
-                candidate.LastActivityUtc));
+                candidate.LastActivityUtc,
+                preflightError is null ? latestJob?.ErrorCode : null,
+                preflightError is null ? latestJob?.FailedSubrequestReferenceId : null,
+                preflightError is null ? latestJob?.RawResponseExcerpt : null));
         }
 
         return Result.Success(FilterSortAndPage(items, readinessStatus, payloadTier, sortBy, sortDir, page, pageSize));
@@ -488,7 +498,10 @@ public sealed class SyncQueueWorkflowService(
                     job.Id,
                     job.Status.ToString(),
                     job.ErrorMessage,
-                    job.CompletedAtUtc ?? job.UpdatedAtUtc ?? job.CreatedAtUtc);
+                    job.CompletedAtUtc ?? job.UpdatedAtUtc ?? job.CreatedAtUtc,
+                    job.ErrorCode,
+                    job.SalesforceResponse?.FailedSubrequestReferenceId,
+                    job.SalesforceResponse?.RawResponseExcerpt);
             })
             .ToArray();
 
@@ -589,5 +602,8 @@ public sealed class SyncQueueWorkflowService(
         Guid EntityId,
         Guid JobId,
         SubmissionJobStatus Status,
-        string? ErrorMessage);
+        string? ErrorCode,
+        string? ErrorMessage,
+        string? FailedSubrequestReferenceId,
+        string? RawResponseExcerpt);
 }

@@ -133,6 +133,9 @@ export interface SyncQueueItemDto {
   jobStatus: string | null;
   errorMessage: string | null;
   lastActivityUtc: string | null;
+  errorCode?: string | null;
+  failedSubrequestReferenceId?: string | null;
+  rawResponseExcerpt?: string | null;
 }
 
 export interface BatchSyncResponseDto {
@@ -140,7 +143,7 @@ export interface BatchSyncResponseDto {
   totalRequested: number;
   succeededCount: number;
   failedCount: number;
-  results: Array<{ succeeded: boolean; displayName: string; errorMessage: string | null }>;
+  results: Array<{ succeeded: boolean; displayName: string; errorCode?: string | null; errorMessage: string | null }>;
 }
 
 export interface AuditSummaryDto {

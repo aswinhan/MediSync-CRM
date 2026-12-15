@@ -22,5 +22,6 @@
     <ProjectReference Include="..\..\src\Modules\Documents\Modules.Documents.Infrastructure\Modules.Documents.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Practitioner\Modules.Practitioner.Infrastructure\Modules.Practitioner.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\Modules.Organization.Infrastructure\Modules.Organization.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\SalesforceIntegration\Modules.SalesforceIntegration.Infrastructure\Modules.SalesforceIntegration.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

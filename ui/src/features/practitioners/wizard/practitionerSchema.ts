@@ -147,6 +147,7 @@ export const practitionerDraftSchema = z.object({
   // Step 1: Identity & Addresses
   submissionDate: z.string(),
   salesforceProfileId: z.string(),
+  salesforceRecordTypeId: z.string(),
   firstName: z.string(),
   middleInitial: z.string(),
   lastName: z.string(),
@@ -883,6 +884,7 @@ export function createDefaultPractitionerValues(
       syncStatus: existingSummary.syncStatus,
       submissionDate: '2026-12-07',
       salesforceProfileId: existingSummary.salesforceProfileId ?? '',
+      salesforceRecordTypeId: '',
       firstName,
       middleInitial: 'M',
       lastName,
@@ -1101,6 +1103,7 @@ export function createDefaultPractitionerValues(
     syncStatus: SYNC_STATUS.NOT_SYNCED,
     submissionDate: todayIso,
     salesforceProfileId: '',
+    salesforceRecordTypeId: '',
     firstName: '',
     middleInitial: '',
     lastName: '',

@@ -48,7 +48,8 @@ public sealed record PractitionerDocumentReferenceDto(
 public sealed record SubmissionDetailsDto(
     DateOnly? SubmissionDate,
     string? SubmittedByEmail,
-    string? SalesforceProfileId);
+    string? SalesforceProfileId,
+    string? SalesforceRecordTypeId = null);
 
 public sealed record PractitionerIdentityDto(
     string FirstName,
@@ -256,7 +257,9 @@ public sealed record ApplySalesforceSyncResultRequest(
 
 public sealed record ApplySalesforcePullRequest(
     string SalesforceProfileId,
-    PractitionerDocumentDto PulledDocument);
+    PractitionerDocumentDto PulledDocument,
+    Guid? TargetProfileId = null,
+    IReadOnlyCollection<string>? PopulatedFields = null);
 
 public sealed record PractitionerSnapshotForSyncDto(
     Guid Id,

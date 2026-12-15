@@ -636,19 +636,40 @@ public sealed class PractitionerWorkflowAndApiService(
         CancellationToken cancellationToken)
     {
         var trimmedSfId = request.SalesforceProfileId.Trim();
-        var existingEntity = await dbContext.PractitionerProfiles
+        PractitionerProfileEntity? existingEntity = null;
+
+        if (request.TargetProfileId.HasValue)
+        {
+            existingEntity = await dbContext.PractitionerProfiles
+                .SingleOrDefaultAsync(
+                    profile => profile.Id == request.TargetProfileId.Value,
+                    cancellationToken);
+        }
+
+        existingEntity ??= await dbContext.PractitionerProfiles
             .SingleOrDefaultAsync(
                 profile => profile.SalesforceProfileId == trimmedSfId,
                 cancellationToken);
 
-        var domainDoc = request.PulledDocument.ToDomainDocument();
-        domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
+        var populated = request.PopulatedFields is null
+            ? null
+            : new HashSet<string>(request.PopulatedFields, StringComparer.OrdinalIgnoreCase);
 
-        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
-            request.PulledDocument.PractitionerIdentity.TaxIdRaw);
+        var rawTaxId = request.PulledDocument.PractitionerIdentity.TaxIdRaw;
+        var hasValidPulledTaxId = !string.IsNullOrWhiteSpace(rawTaxId) &&
+            !rawTaxId.Contains('*', StringComparison.Ordinal) &&
+            TaxIdProtector.ExtractDigits(rawTaxId).Length > 0 &&
+            (populated is null || populated.Contains("PractitionerIdentity.TaxIdRaw"));
+
+        var (encryptedTaxId, last4, taxIdHash) = hasValidPulledTaxId
+            ? taxIdProtector.Protect(rawTaxId)
+            : (string.Empty, string.Empty, string.Empty);
 
         if (existingEntity is null)
         {
+            var domainDoc = request.PulledDocument.ToDomainDocument();
+            domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
+
             var createdEntity = PractitionerProfileEntity.CreateDraft(
                 Guid.NewGuid(),
                 domainDoc,
@@ -662,8 +683,24 @@ public sealed class PractitionerWorkflowAndApiService(
             return Result.Success(createdEntity.ToDetailDto());
         }
 
-        existingEntity.ApplyDraftPatch(domainDoc, encryptedTaxId, last4, taxIdHash);
-        existingEntity.ApplySyncOutcome(PractitionerSyncStatus.Synced, trimmedSfId, domainDoc);
+        var mergedDoc = MergePulledPractitionerDocument(
+            existingEntity.ProfileDocument,
+            request.PulledDocument.ToDomainDocument(),
+            trimmedSfId,
+            populated);
+
+        var wasPublished = existingEntity.ProfileStatus == PractitionerProfileStatus.Published;
+        existingEntity.ApplyDraftPatch(
+            mergedDoc,
+            hasValidPulledTaxId ? encryptedTaxId : null,
+            hasValidPulledTaxId ? last4 : null,
+            hasValidPulledTaxId ? taxIdHash : null);
+
+        if (wasPublished)
+        {
+            existingEntity.ApplySyncOutcome(PractitionerSyncStatus.Synced, trimmedSfId, mergedDoc);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success(existingEntity.ToDetailDto());
@@ -755,6 +792,191 @@ public sealed class PractitionerWorkflowAndApiService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    private static PractitionerProfileDocument MergePulledPractitionerDocument(
+        PractitionerProfileDocument existing,
+        PractitionerProfileDocument pulled,
+        string salesforceProfileId,
+        HashSet<string>? populated)
+    {
+        bool HasField(string key) => populated is null || populated.Contains(key);
+
+        string? MergeString(string key, string? pulledValue, string? existingValue)
+        {
+            if (!string.IsNullOrWhiteSpace(pulledValue) && (HasField(key) || string.IsNullOrWhiteSpace(existingValue)))
+            {
+                return pulledValue.Trim();
+            }
+
+            return existingValue;
+        }
+
+        string MergeRequiredString(string key, string? pulledValue, string existingValue)
+        {
+            if (!string.IsNullOrWhiteSpace(pulledValue) && (HasField(key) || string.IsNullOrWhiteSpace(existingValue)))
+            {
+                return pulledValue.Trim();
+            }
+
+            return existingValue;
+        }
+
+        DateOnly? MergeDate(string key, DateOnly? pulledValue, DateOnly? existingValue) =>
+            pulledValue.HasValue && (HasField(key) || !existingValue.HasValue)
+                ? pulledValue.Value
+                : existingValue;
+
+        bool MergeBool(string key, bool pulledValue, bool existingValue) =>
+            populated is not null
+                ? (populated.Contains(key) ? pulledValue : existingValue)
+                : (pulledValue || existingValue);
+
+        List<string> MergeList(string key, List<string> pulledValues, List<string> existingValues) =>
+            pulledValues.Count > 0 && (HasField(key) || existingValues.Count == 0)
+                ? pulledValues.ToList()
+                : existingValues.ToList();
+
+        var existingAttestationSignature = existing.DisclosuresAndAttestations.AttestationSignature;
+        var mergedAttestationSignature = MergeString(
+            "DisclosuresAndAttestations.AttestationSignature",
+            pulled.DisclosuresAndAttestations.AttestationSignature,
+            existingAttestationSignature);
+
+        return new PractitionerProfileDocument
+        {
+            SubmissionDetails = new SubmissionDetailsSection
+            {
+                SubmissionDate = MergeDate("SubmissionDetails.SubmissionDate", pulled.SubmissionDetails.SubmissionDate, existing.SubmissionDetails.SubmissionDate),
+                SubmittedByEmail = MergeString("SubmissionDetails.SubmittedByEmail", pulled.SubmissionDetails.SubmittedByEmail, existing.SubmissionDetails.SubmittedByEmail),
+                SalesforceProfileId = salesforceProfileId,
+                SalesforceRecordTypeId = MergeString("SubmissionDetails.SalesforceRecordTypeId", pulled.SubmissionDetails.SalesforceRecordTypeId, existing.SubmissionDetails.SalesforceRecordTypeId),
+            },
+            PractitionerIdentity = new PractitionerIdentitySection
+            {
+                FirstName = MergeRequiredString("PractitionerIdentity.FirstName", pulled.PractitionerIdentity.FirstName, existing.PractitionerIdentity.FirstName),
+                MiddleName = MergeString("PractitionerIdentity.MiddleName", pulled.PractitionerIdentity.MiddleName, existing.PractitionerIdentity.MiddleName),
+                LastName = MergeRequiredString("PractitionerIdentity.LastName", pulled.PractitionerIdentity.LastName, existing.PractitionerIdentity.LastName),
+                FormerLastName = MergeString("PractitionerIdentity.FormerLastName", pulled.PractitionerIdentity.FormerLastName, existing.PractitionerIdentity.FormerLastName),
+                DateOfBirth = MergeDate("PractitionerIdentity.DateOfBirth", pulled.PractitionerIdentity.DateOfBirth, existing.PractitionerIdentity.DateOfBirth),
+                TaxIdLast4 = existing.PractitionerIdentity.TaxIdLast4,
+                IndividualNpi = MergeString("PractitionerIdentity.IndividualNpi", pulled.PractitionerIdentity.IndividualNpi, existing.PractitionerIdentity.IndividualNpi),
+                IsMedicareProvider = MergeBool("PractitionerIdentity.IsMedicareProvider", pulled.PractitionerIdentity.IsMedicareProvider, existing.PractitionerIdentity.IsMedicareProvider),
+                MedicareNumber = MergeString("PractitionerIdentity.MedicareNumber", pulled.PractitionerIdentity.MedicareNumber, existing.PractitionerIdentity.MedicareNumber),
+            },
+            OfficeAddress = new AddressDetailsSection
+            {
+                Street1 = MergeString("OfficeAddress.Street1", pulled.OfficeAddress.Street1, existing.OfficeAddress.Street1),
+                Street2 = MergeString("OfficeAddress.Street2", pulled.OfficeAddress.Street2, existing.OfficeAddress.Street2),
+                City = MergeString("OfficeAddress.City", pulled.OfficeAddress.City, existing.OfficeAddress.City),
+                State = UsStateNormalizer.Normalize(MergeString("OfficeAddress.State", pulled.OfficeAddress.State, existing.OfficeAddress.State)),
+                ZipCode = MergeString("OfficeAddress.ZipCode", pulled.OfficeAddress.ZipCode, existing.OfficeAddress.ZipCode),
+                County = MergeString("OfficeAddress.County", pulled.OfficeAddress.County, existing.OfficeAddress.County),
+            },
+            HomeAddress = new AddressDetailsSection
+            {
+                Street1 = MergeString("HomeAddress.Street1", pulled.HomeAddress.Street1, existing.HomeAddress.Street1),
+                Street2 = MergeString("HomeAddress.Street2", pulled.HomeAddress.Street2, existing.HomeAddress.Street2),
+                City = MergeString("HomeAddress.City", pulled.HomeAddress.City, existing.HomeAddress.City),
+                State = UsStateNormalizer.Normalize(MergeString("HomeAddress.State", pulled.HomeAddress.State, existing.HomeAddress.State)),
+                ZipCode = MergeString("HomeAddress.ZipCode", pulled.HomeAddress.ZipCode, existing.HomeAddress.ZipCode),
+                County = MergeString("HomeAddress.County", pulled.HomeAddress.County, existing.HomeAddress.County),
+            },
+            SameAsOfficeAddress = populated is not null
+                ? (populated.Contains("SameAsOfficeAddress") ? pulled.SameAsOfficeAddress : existing.SameAsOfficeAddress)
+                : existing.SameAsOfficeAddress,
+            EducationRecords = pulled.EducationRecords.Count > 0 ? pulled.EducationRecords.ToList() : existing.EducationRecords.ToList(),
+            PostGraduateMedicalTrainingRecords = pulled.PostGraduateMedicalTrainingRecords.Count > 0 ? pulled.PostGraduateMedicalTrainingRecords.ToList() : existing.PostGraduateMedicalTrainingRecords.ToList(),
+            HospitalAffiliations = pulled.HospitalAffiliations.Count > 0 ? pulled.HospitalAffiliations.ToList() : existing.HospitalAffiliations.ToList(),
+            LicensesAndCertifications = pulled.LicensesAndCertifications.Count > 0 ? pulled.LicensesAndCertifications.ToList() : existing.LicensesAndCertifications.ToList(),
+            ProfessionalBackground = new ProfessionalBackgroundSection
+            {
+                Specialties = MergeList("ProfessionalBackground.Specialties", pulled.ProfessionalBackground.Specialties, existing.ProfessionalBackground.Specialties),
+                OtherSpecialty = MergeString("ProfessionalBackground.OtherSpecialty", pulled.ProfessionalBackground.OtherSpecialty, existing.ProfessionalBackground.OtherSpecialty),
+                LanguagesSpoken = MergeList("ProfessionalBackground.LanguagesSpoken", pulled.ProfessionalBackground.LanguagesSpoken, existing.ProfessionalBackground.LanguagesSpoken),
+                CulturalCompetencyTrained = MergeString("ProfessionalBackground.CulturalCompetencyTrained", pulled.ProfessionalBackground.CulturalCompetencyTrained, existing.ProfessionalBackground.CulturalCompetencyTrained),
+                CulturalCompetencyDetails = MergeString("ProfessionalBackground.CulturalCompetencyDetails", pulled.ProfessionalBackground.CulturalCompetencyDetails, existing.ProfessionalBackground.CulturalCompetencyDetails),
+                CertificateOfLiability = MergeBool("ProfessionalBackground.CertificateOfLiability", pulled.ProfessionalBackground.CertificateOfLiability, existing.ProfessionalBackground.CertificateOfLiability),
+                CertificateOfLiabilityExpirationDate = MergeDate("ProfessionalBackground.CertificateOfLiabilityExpirationDate", pulled.ProfessionalBackground.CertificateOfLiabilityExpirationDate, existing.ProfessionalBackground.CertificateOfLiabilityExpirationDate),
+                CertificateOfLiabilityDocumentRef = existing.ProfessionalBackground.CertificateOfLiabilityDocumentRef,
+                CurrentMalpracticeInsuranceCoverage = MergeString("ProfessionalBackground.CurrentMalpracticeInsuranceCoverage", pulled.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage, existing.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage),
+                MalpracticeExpirationDate = MergeDate("ProfessionalBackground.MalpracticeExpirationDate", pulled.ProfessionalBackground.MalpracticeExpirationDate, existing.ProfessionalBackground.MalpracticeExpirationDate),
+                MalpracticeDocumentRef = existing.ProfessionalBackground.MalpracticeDocumentRef,
+                MalpracticeExplanation = MergeString("ProfessionalBackground.MalpracticeExplanation", pulled.ProfessionalBackground.MalpracticeExplanation, existing.ProfessionalBackground.MalpracticeExplanation),
+            },
+            WorkHistory = new WorkHistorySection
+            {
+                FiveYearWorkHistory = MergeBool("WorkHistory.FiveYearWorkHistory", pulled.WorkHistory.FiveYearWorkHistory, existing.WorkHistory.FiveYearWorkHistory),
+                FiveYearWorkHistoryDocumentRef = existing.WorkHistory.FiveYearWorkHistoryDocumentRef,
+                SixMonthEmploymentGap = MergeString("WorkHistory.SixMonthEmploymentGap", pulled.WorkHistory.SixMonthEmploymentGap, existing.WorkHistory.SixMonthEmploymentGap),
+                GapStartDate = MergeDate("WorkHistory.GapStartDate", pulled.WorkHistory.GapStartDate, existing.WorkHistory.GapStartDate),
+                GapEndDate = MergeDate("WorkHistory.GapEndDate", pulled.WorkHistory.GapEndDate, existing.WorkHistory.GapEndDate),
+                GapActivity = MergeString("WorkHistory.GapActivity", pulled.WorkHistory.GapActivity, existing.WorkHistory.GapActivity),
+                GapReason = MergeString("WorkHistory.GapReason", pulled.WorkHistory.GapReason, existing.WorkHistory.GapReason),
+            },
+            DisclosuresAndAttestations = new DisclosuresAndAttestationsSection
+            {
+                CanPerformEssentialDuties = MergeString("DisclosuresAndAttestations.CanPerformEssentialDuties", pulled.DisclosuresAndAttestations.CanPerformEssentialDuties, existing.DisclosuresAndAttestations.CanPerformEssentialDuties),
+                CanPerformEssentialDutiesReason = MergeString("DisclosuresAndAttestations.CanPerformEssentialDutiesReason", pulled.DisclosuresAndAttestations.CanPerformEssentialDutiesReason, existing.DisclosuresAndAttestations.CanPerformEssentialDutiesReason),
+                LackOfPresentIllegalDrugUse = MergeString("DisclosuresAndAttestations.LackOfPresentIllegalDrugUse", pulled.DisclosuresAndAttestations.LackOfPresentIllegalDrugUse, existing.DisclosuresAndAttestations.LackOfPresentIllegalDrugUse),
+                LackOfPresentIllegalDrugUseExplanation = MergeString("DisclosuresAndAttestations.LackOfPresentIllegalDrugUseExplanation", pulled.DisclosuresAndAttestations.LackOfPresentIllegalDrugUseExplanation, existing.DisclosuresAndAttestations.LackOfPresentIllegalDrugUseExplanation),
+                HistoryOfLossOfLicense = MergeString("DisclosuresAndAttestations.HistoryOfLossOfLicense", pulled.DisclosuresAndAttestations.HistoryOfLossOfLicense, existing.DisclosuresAndAttestations.HistoryOfLossOfLicense),
+                HistoryOfLossOfLicenseExplanation = MergeString("DisclosuresAndAttestations.HistoryOfLossOfLicenseExplanation", pulled.DisclosuresAndAttestations.HistoryOfLossOfLicenseExplanation, existing.DisclosuresAndAttestations.HistoryOfLossOfLicenseExplanation),
+                HistoryOfFelonyConvictions = MergeString("DisclosuresAndAttestations.HistoryOfFelonyConvictions", pulled.DisclosuresAndAttestations.HistoryOfFelonyConvictions, existing.DisclosuresAndAttestations.HistoryOfFelonyConvictions),
+                HistoryOfFelonyConvictionsExplanation = MergeString("DisclosuresAndAttestations.HistoryOfFelonyConvictionsExplanation", pulled.DisclosuresAndAttestations.HistoryOfFelonyConvictionsExplanation, existing.DisclosuresAndAttestations.HistoryOfFelonyConvictionsExplanation),
+                HistoryOfLossOrLimitationsOfPrivileges = MergeString("DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges", pulled.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges, existing.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges),
+                HistoryOfLossOrLimitationsOfPrivilegesExplanation = MergeString("DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivilegesExplanation", pulled.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivilegesExplanation, existing.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivilegesExplanation),
+                AppealNoticeAcknowledged = MergeBool("DisclosuresAndAttestations.AppealNoticeAcknowledged", pulled.DisclosuresAndAttestations.AppealNoticeAcknowledged, existing.DisclosuresAndAttestations.AppealNoticeAcknowledged),
+                AttestationSignature = mergedAttestationSignature,
+                AttestationSignedAtUtc = existing.DisclosuresAndAttestations.AttestationSignedAtUtc ?? pulled.DisclosuresAndAttestations.AttestationSignedAtUtc,
+            },
+            PsvDetails = new PsvDetailsSection
+            {
+                PsvId = MergeString("PsvDetails.PsvId", pulled.PsvDetails.PsvId, existing.PsvDetails.PsvId),
+                PsvType = MergeString("PsvDetails.PsvType", pulled.PsvDetails.PsvType, existing.PsvDetails.PsvType),
+                PsvRecordStatus = HasField("PsvDetails.PsvRecordStatus") && pulled.PsvDetails.PsvRecordStatus != PractitionerPsvStatus.NotStarted
+                    ? pulled.PsvDetails.PsvRecordStatus
+                    : existing.PsvDetails.PsvRecordStatus,
+                PsvCreationDate = MergeDate("PsvDetails.PsvCreationDate", pulled.PsvDetails.PsvCreationDate, existing.PsvDetails.PsvCreationDate),
+                PsvCompletionDate = MergeDate("PsvDetails.PsvCompletionDate", pulled.PsvDetails.PsvCompletionDate, existing.PsvDetails.PsvCompletionDate),
+                PsvExpirationDate = MergeDate("PsvDetails.PsvExpirationDate", pulled.PsvDetails.PsvExpirationDate, existing.PsvDetails.PsvExpirationDate),
+                PrimarySourceVerifier = MergeString("PsvDetails.PrimarySourceVerifier", pulled.PsvDetails.PrimarySourceVerifier, existing.PsvDetails.PrimarySourceVerifier),
+                PsvOwner = MergeString("PsvDetails.PsvOwner", pulled.PsvDetails.PsvOwner, existing.PsvDetails.PsvOwner),
+                VerifierAccreditingOrganization = MergeString("PsvDetails.VerifierAccreditingOrganization", pulled.PsvDetails.VerifierAccreditingOrganization, existing.PsvDetails.VerifierAccreditingOrganization),
+                OtherAccreditingOrganization = MergeString("PsvDetails.OtherAccreditingOrganization", pulled.PsvDetails.OtherAccreditingOrganization, existing.PsvDetails.OtherAccreditingOrganization),
+                IchatBackgroundCheck = MergeBool("PsvDetails.IchatBackgroundCheck", pulled.PsvDetails.IchatBackgroundCheck, existing.PsvDetails.IchatBackgroundCheck),
+                IchatDocumentRef = existing.PsvDetails.IchatDocumentRef,
+                WorkforceBackgroundCheck = MergeBool("PsvDetails.WorkforceBackgroundCheck", pulled.PsvDetails.WorkforceBackgroundCheck, existing.PsvDetails.WorkforceBackgroundCheck),
+                WorkforceDocumentRef = existing.PsvDetails.WorkforceDocumentRef,
+                MedicareBaseEnrollment = MergeBool("PsvDetails.MedicareBaseEnrollment", pulled.PsvDetails.MedicareBaseEnrollment, existing.PsvDetails.MedicareBaseEnrollment),
+                MedicareOptOut = MergeBool("PsvDetails.MedicareOptOut", pulled.PsvDetails.MedicareOptOut, existing.PsvDetails.MedicareOptOut),
+                LaraUploaded = MergeBool("PsvDetails.LaraUploaded", pulled.PsvDetails.LaraUploaded, existing.PsvDetails.LaraUploaded),
+                LaraLicenseType = MergeString("PsvDetails.LaraLicenseType", pulled.PsvDetails.LaraLicenseType, existing.PsvDetails.LaraLicenseType),
+                LaraDocumentRef = existing.PsvDetails.LaraDocumentRef,
+                OfficialTranscript = MergeBool("PsvDetails.OfficialTranscript", pulled.PsvDetails.OfficialTranscript, existing.PsvDetails.OfficialTranscript),
+                OfficialTranscriptDocumentRef = existing.PsvDetails.OfficialTranscriptDocumentRef,
+                DegreeVerification = MergeBool("PsvDetails.DegreeVerification", pulled.PsvDetails.DegreeVerification, existing.PsvDetails.DegreeVerification),
+                DegreeVerificationDocumentRef = existing.PsvDetails.DegreeVerificationDocumentRef,
+                Ecfmg = MergeBool("PsvDetails.Ecfmg", pulled.PsvDetails.Ecfmg, existing.PsvDetails.Ecfmg),
+                EcfmgDocumentRef = existing.PsvDetails.EcfmgDocumentRef,
+                AmaVerification = MergeBool("PsvDetails.AmaVerification", pulled.PsvDetails.AmaVerification, existing.PsvDetails.AmaVerification),
+                AmaDocumentRef = existing.PsvDetails.AmaDocumentRef,
+                AoaVerification = MergeBool("PsvDetails.AoaVerification", pulled.PsvDetails.AoaVerification, existing.PsvDetails.AoaVerification),
+                AoaDocumentRef = existing.PsvDetails.AoaDocumentRef,
+                McbapVerification = MergeBool("PsvDetails.McbapVerification", pulled.PsvDetails.McbapVerification, existing.PsvDetails.McbapVerification),
+                McbapDocumentRef = existing.PsvDetails.McbapDocumentRef,
+                MdhhsSanctionedProviderCheck = MergeBool("PsvDetails.MdhhsSanctionedProviderCheck", pulled.PsvDetails.MdhhsSanctionedProviderCheck, existing.PsvDetails.MdhhsSanctionedProviderCheck),
+                MdhhsSanctionedDocumentRef = existing.PsvDetails.MdhhsSanctionedDocumentRef,
+                OfficeOfInspectorGeneralCheck = MergeBool("PsvDetails.OfficeOfInspectorGeneralCheck", pulled.PsvDetails.OfficeOfInspectorGeneralCheck, existing.PsvDetails.OfficeOfInspectorGeneralCheck),
+                OigDocumentRef = existing.PsvDetails.OigDocumentRef,
+                SamGovCheck = MergeBool("PsvDetails.SamGovCheck", pulled.PsvDetails.SamGovCheck, existing.PsvDetails.SamGovCheck),
+                SamGovDocumentRef = existing.PsvDetails.SamGovDocumentRef,
+                MiPublicSexOffenderRegistryCheck = MergeBool("PsvDetails.MiPublicSexOffenderRegistryCheck", pulled.PsvDetails.MiPublicSexOffenderRegistryCheck, existing.PsvDetails.MiPublicSexOffenderRegistryCheck),
+                MiPsorDocumentRef = existing.PsvDetails.MiPsorDocumentRef,
+                NationalSexOffenderRegistryCheck = MergeBool("PsvDetails.NationalSexOffenderRegistryCheck", pulled.PsvDetails.NationalSexOffenderRegistryCheck, existing.PsvDetails.NationalSexOffenderRegistryCheck),
+                NationalPsorDocumentRef = existing.PsvDetails.NationalPsorDocumentRef,
+            },
+        };
     }
 
     private static bool HasConcurrencyConflict(byte[] entityRowVersion, string? ifMatchHeader)

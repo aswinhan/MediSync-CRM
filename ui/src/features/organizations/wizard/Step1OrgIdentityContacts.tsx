@@ -15,7 +15,10 @@ import {
   StatusBadge,
   TagCombobox,
 } from '../../../components/ui';
-import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import {
+  normalizeUsStateCode,
+  PICKLIST_CATEGORIES,
+} from '../../../constants/credentialingConstants';
 import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BADGE_VARIANT,
@@ -414,12 +417,22 @@ export function Step1OrgIdentityContacts({
             {...register('officeAddress.city')}
           />
 
-          <FormSelect
-            label="State"
-            required
-            options={stateOptions}
-            errorMessage={errors.officeAddress?.state?.message}
-            {...register('officeAddress.state')}
+          <Controller
+            control={control}
+            name="officeAddress.state"
+            render={({ field }) => (
+              <FormSelect
+                label="State"
+                required
+                options={stateOptions}
+                placeholder="Select state..."
+                errorMessage={errors.officeAddress?.state?.message}
+                name={field.name}
+                value={normalizeUsStateCode(field.value)}
+                onChange={(event) => field.onChange(event.target.value)}
+                onBlur={field.onBlur}
+              />
+            )}
           />
 
           <FormInput

@@ -26,6 +26,8 @@ public sealed class OrganizationSubmissionDetails
     public string? SubmittedByEmail { get; set; }
 
     public string? SalesforceProfileId { get; set; }
+
+    public string? SalesforceRecordTypeId { get; set; }
 }
 
 public sealed class OrganizationDetailsSection

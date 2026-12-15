@@ -57,6 +57,7 @@ public static class OrganizationMappingExtensions
             {
                 SubmittedByEmail = dto.SubmissionDetails.SubmittedByEmail?.Trim(),
                 SalesforceProfileId = dto.SubmissionDetails.SalesforceProfileId?.Trim(),
+                SalesforceRecordTypeId = dto.SubmissionDetails.SalesforceRecordTypeId?.Trim(),
             },
             OrganizationDetails = new OrganizationDetailsSection
             {
@@ -91,7 +92,7 @@ public static class OrganizationMappingExtensions
                 Street1 = dto.OfficeAddress.Street1?.Trim(),
                 Street2 = dto.OfficeAddress.Street2?.Trim(),
                 City = dto.OfficeAddress.City?.Trim(),
-                State = dto.OfficeAddress.State?.Trim(),
+                State = UsStateNormalizer.Normalize(dto.OfficeAddress.State),
                 ZipCode = dto.OfficeAddress.ZipCode?.Trim(),
                 County = dto.OfficeAddress.County?.Trim(),
             },
@@ -218,7 +219,8 @@ public static class OrganizationMappingExtensions
         new(
             new OrganizationSubmissionDetailsDto(
                 doc.SubmissionDetails.SubmittedByEmail,
-                doc.SubmissionDetails.SalesforceProfileId),
+                doc.SubmissionDetails.SalesforceProfileId,
+                doc.SubmissionDetails.SalesforceRecordTypeId),
             new OrganizationDetailsSectionDto(
                 doc.OrganizationDetails.LegalOrganizationName,
                 taxIdDisplayValue,
@@ -242,7 +244,7 @@ public static class OrganizationMappingExtensions
                 doc.OfficeAddress.Street1,
                 doc.OfficeAddress.Street2,
                 doc.OfficeAddress.City,
-                doc.OfficeAddress.State,
+                UsStateNormalizer.Normalize(doc.OfficeAddress.State),
                 doc.OfficeAddress.ZipCode,
                 doc.OfficeAddress.County),
             doc.CredentialingContacts.Select(contact => new CredentialingContactDto(

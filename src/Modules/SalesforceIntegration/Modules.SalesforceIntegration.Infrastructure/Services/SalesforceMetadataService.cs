@@ -503,7 +503,7 @@ public sealed class SalesforceMetadataService(
         }
 
         const string soql =
-            "SELECT Id, DeveloperName, SobjectType FROM RecordType WHERE SobjectType IN ('Practitioner_Licenses_Certifications__c', 'Credentialing_Profile__c')";
+            "SELECT Id, DeveloperName, SobjectType FROM RecordType WHERE IsActive = true AND SobjectType IN ('Practitioner_Licenses_Certifications__c', 'Credentialing_Profile__c')";
         var path = $"/services/data/v59.0/query/?q={Uri.EscapeDataString(soql)}";
 
         var httpResult = await apiClient.GetAsync(environment, path, cancellationToken);
@@ -554,7 +554,8 @@ public sealed class SalesforceMetadataService(
         string actorRoleSnapshot,
         string clientIp,
         string correlationId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? localProfileIdOverride = null)
     {
         if (string.IsNullOrWhiteSpace(salesforceProfileId))
         {
@@ -565,9 +566,20 @@ public sealed class SalesforceMetadataService(
 
         var trimmedSfId = salesforceProfileId.Trim();
         var environment = await ResolveActiveEnvironmentAsync(environmentOverride, cancellationToken);
+        var escapedSfId = trimmedSfId.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
+        var psvSoql =
+            "SELECT Id, Name, PSV_Status__c, Creation_Date__c, Completion_Date__c, Primary_Source_Verifier__c, " +
+            "Verifier_s_Credentialing_Organization__c, Other_Accred__c, LARA_License__c, MDHHS_Sanctioned_Provider_Check__c, " +
+            "Office_of_Inspector_General_Check__c, SAM_gov_Check__c, Ichat_Background_Check__c, Workforce_Background_Check__c, " +
+            "LARA_Uploaded__c, Medicare_Base_Enrollment__c, Medicare_Opt_Out__c, Official_Transcript_from_Accredited_Scho__c, " +
+            "Degree_Verification__c, ECFMG__c, AMA_Verification__c, AOA_Verification__c, MCBAP_Verification__c, " +
+            "MI_Public_Sex_Offender_Registry_Check__c, National_Sex_Offender_Registry_Check__c, Proof_of_Accreditation__c, " +
+            "Disciplinary_status_with_regulatory_boar__c, At_least_five_year_history_of_organizati__c, " +
+            $"On_Site_Quality_Assessment_Recredential__c FROM Primary_Source_Verification__c WHERE Credentialing_Profile__c = '{escapedSfId}' ORDER BY CreatedDate DESC LIMIT 1";
+
         var compositePayload = new
         {
-            allOrNone = true,
+            allOrNone = false,
             compositeRequest = new[]
             {
                 new
@@ -575,6 +587,12 @@ public sealed class SalesforceMetadataService(
                     method = "GET",
                     url = $"/services/data/{SalesforceConstants.ApiVersion59}/sobjects/{SalesforceConstants.CredentialingProfile}/{Uri.EscapeDataString(trimmedSfId)}",
                     referenceId = "thisCredentialingProfile",
+                },
+                new
+                {
+                    method = "GET",
+                    url = $"/services/data/{SalesforceConstants.ApiVersion59}/query/?q={Uri.EscapeDataString(psvSoql)}",
+                    referenceId = "thisPsvRecords",
                 },
             },
         };
@@ -626,6 +644,21 @@ public sealed class SalesforceMetadataService(
                 "Unable to deserialize Credentialing_Profile__c payload from Salesforce.");
         }
 
+        SalesforcePrimarySourceVerificationPullDto? remotePsv = null;
+        if (subresponses.GetArrayLength() > 1)
+        {
+            var psvResponse = subresponses[1];
+            if (psvResponse.TryGetProperty("httpStatusCode", out var psvStatusEl) &&
+                psvStatusEl.TryGetInt32(out var psvStatus) &&
+                psvStatus >= 200 && psvStatus < 300 &&
+                psvResponse.TryGetProperty("body", out var psvBody) &&
+                psvBody.ValueKind == JsonValueKind.Object)
+            {
+                var psvQuery = psvBody.Deserialize<SalesforceQueryResponse<SalesforcePrimarySourceVerificationPullDto>>();
+                remotePsv = psvQuery?.Records.FirstOrDefault();
+            }
+        }
+
         var applicationStatus = remoteProfile.ApplicationStatus?.Trim() ?? string.Empty;
         var isEditLocked = string.Equals(applicationStatus, "Pending Provider Edits", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(applicationStatus, "Edits Pending Approval", StringComparison.OrdinalIgnoreCase);
@@ -634,9 +667,9 @@ public sealed class SalesforceMetadataService(
 
         if (entityType == SalesforceSyncEntityType.Practitioner)
         {
-            var pulledDocument = MapPulledPractitionerDocument(trimmedSfId, remoteProfile);
+            var (pulledDocument, populatedFields) = MapPulledPractitionerDocument(trimmedSfId, remoteProfile, remotePsv);
             var pullApplyResult = await practitionerModuleApi.ApplySalesforcePullAsync(
-                new ApplySalesforcePullRequest(trimmedSfId, pulledDocument),
+                new ApplySalesforcePullRequest(trimmedSfId, pulledDocument, localProfileIdOverride, populatedFields),
                 cancellationToken);
 
             if (pullApplyResult.IsFailure)
@@ -659,9 +692,9 @@ public sealed class SalesforceMetadataService(
         }
         else
         {
-            var pulledDocument = MapPulledOrganizationDocument(trimmedSfId, remoteProfile);
+            var (pulledDocument, populatedFields) = MapPulledOrganizationDocument(trimmedSfId, remoteProfile, remotePsv);
             var pullApplyResult = await organizationModuleApi.ApplySalesforcePullAsync(
-                new ApplyOrganizationPullRequest(trimmedSfId, pulledDocument),
+                new ApplyOrganizationPullRequest(trimmedSfId, pulledDocument, localProfileIdOverride, populatedFields),
                 cancellationToken);
 
             if (pullApplyResult.IsFailure)
@@ -706,7 +739,8 @@ public sealed class SalesforceMetadataService(
             applicationStatus,
             isEditLocked,
             remoteProfile.ProviderName,
-            remoteProfile.ResponsibleCredentialingCoordinator));
+            remoteProfile.ResponsibleCredentialingCoordinator,
+            TrimOrNull(remoteProfile.RecordTypeId)));
     }
 
     private static IReadOnlyList<SalesforceAccountSiteItemDto> ParseAccountSitesResponse(string json)
@@ -779,125 +813,625 @@ public sealed class SalesforceMetadataService(
         return null;
     }
 
-    private static PractitionerDocumentDto MapPulledPractitionerDocument(
+    private static (PractitionerDocumentDto Document, IReadOnlyCollection<string> PopulatedFields) MapPulledPractitionerDocument(
         string salesforceProfileId,
-        SalesforceCredentialingProfilePullDto remoteProfile)
+        SalesforceCredentialingProfilePullDto remoteProfile,
+        SalesforcePrimarySourceVerificationPullDto? remotePsv)
     {
-        var fullName = remoteProfile.ProviderName?.Trim() ?? "Imported Provider";
-        var parts = fullName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var firstName = !string.IsNullOrWhiteSpace(remoteProfile.FirstName)
-            ? remoteProfile.FirstName.Trim()
-            : parts.Length > 0 ? parts[0] : "Imported";
-        var lastName = !string.IsNullOrWhiteSpace(remoteProfile.LastName)
-            ? remoteProfile.LastName.Trim()
-            : parts.Length > 1 ? parts[1] : "Provider";
+        var populated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        return new PractitionerDocumentDto(
+        string? TrackString(string key, string? raw)
+        {
+            var trimmed = TrimOrNull(raw);
+            if (trimmed is not null)
+            {
+                populated.Add(key);
+            }
+
+            return trimmed;
+        }
+
+        DateOnly? TrackDate(string key, string? raw)
+        {
+            var parsed = ParseDateOnly(raw);
+            if (parsed.HasValue)
+            {
+                populated.Add(key);
+            }
+
+            return parsed;
+        }
+
+        bool TrackBool(string key, JsonElement? raw, bool defaultValue = false)
+        {
+            var parsed = ReadBool(raw);
+            if (parsed.HasValue)
+            {
+                populated.Add(key);
+                return parsed.Value;
+            }
+
+            return defaultValue;
+        }
+
+        string? TrackYesNo(string key, JsonElement? raw)
+        {
+            var parsed = ReadYesNo(raw);
+            if (parsed is not null)
+            {
+                populated.Add(key);
+            }
+
+            return parsed;
+        }
+
+        IReadOnlyList<string> TrackPicklist(string key, string? raw)
+        {
+            var values = SplitMultiPicklist(raw);
+            if (values.Length > 0)
+            {
+                populated.Add(key);
+            }
+
+            return values;
+        }
+
+        var recordTypeId = TrackString("SubmissionDetails.SalesforceRecordTypeId", remoteProfile.RecordTypeId);
+        var submissionDate = TrackDate("SubmissionDetails.SubmissionDate", remoteProfile.SubmissionDate);
+        var submittedByEmail = TrackString("SubmissionDetails.SubmittedByEmail", remoteProfile.ResponsibleCredentialingCoordinator);
+
+        var explicitFirstName = TrackString("PractitionerIdentity.FirstName", remoteProfile.FirstName);
+        var explicitLastName = TrackString("PractitionerIdentity.LastName", remoteProfile.LastName);
+        var fullNameParts = (remoteProfile.ProviderName?.Trim() ?? string.Empty)
+            .Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var firstName = explicitFirstName ?? (fullNameParts.Length > 0 ? fullNameParts[0] : string.Empty);
+        var lastName = explicitLastName ?? (fullNameParts.Length > 1 ? fullNameParts[1] : string.Empty);
+        var middleName = TrackString("PractitionerIdentity.MiddleName", remoteProfile.MiddleInitial);
+        var formerLastName = TrackString("PractitionerIdentity.FormerLastName", remoteProfile.FormerLastName);
+        var dateOfBirth = TrackDate("PractitionerIdentity.DateOfBirth", remoteProfile.DateOfBirth);
+        var taxIdRaw = TrackString("PractitionerIdentity.TaxIdRaw", remoteProfile.ReadTaxIdString());
+        var individualNpi = TrackString("PractitionerIdentity.IndividualNpi", remoteProfile.ReadPractitionerNpiString());
+        var medicareNumber = TrackString("PractitionerIdentity.MedicareNumber", remoteProfile.ReadMedicareNumberString());
+        var isMedicareProvider = TrackBool("PractitionerIdentity.IsMedicareProvider", remoteProfile.MedicareProviderRaw, !string.IsNullOrWhiteSpace(medicareNumber));
+        if (medicareNumber is not null)
+        {
+            populated.Add("PractitionerIdentity.IsMedicareProvider");
+        }
+
+        var officeStreet1 = TrackString("OfficeAddress.Street1", remoteProfile.OfficeStreet1);
+        var officeStreet2 = TrackString("OfficeAddress.Street2", remoteProfile.OfficeStreet2);
+        var officeCity = TrackString("OfficeAddress.City", remoteProfile.OfficeCity);
+        var officeState = TrackString("OfficeAddress.State", UsStateNormalizer.Normalize(remoteProfile.OfficeState));
+        var officeZip = TrackString("OfficeAddress.ZipCode", remoteProfile.ReadOfficeZipString());
+        var officeCounty = TrackString("OfficeAddress.County", remoteProfile.OfficeCounty);
+
+        var homeStreet1 = TrackString("HomeAddress.Street1", remoteProfile.HomeStreet1);
+        var homeStreet2 = TrackString("HomeAddress.Street2", remoteProfile.HomeStreet2);
+        var homeCity = TrackString("HomeAddress.City", remoteProfile.HomeCity);
+        var homeState = TrackString("HomeAddress.State", UsStateNormalizer.Normalize(remoteProfile.HomeState));
+        var homeZip = TrackString("HomeAddress.ZipCode", remoteProfile.ReadHomeZipString());
+        var homeCounty = TrackString("HomeAddress.County", remoteProfile.HomeCounty);
+
+        var hasAnyHomeAddress = homeStreet1 is not null || homeStreet2 is not null ||
+            homeCity is not null || homeState is not null || homeZip is not null || homeCounty is not null;
+        if (hasAnyHomeAddress)
+        {
+            populated.Add("SameAsOfficeAddress");
+        }
+
+        var specialties = TrackPicklist("ProfessionalBackground.Specialties", remoteProfile.Specialties ?? remoteProfile.Specialty);
+        var otherSpecialty = TrackString("ProfessionalBackground.OtherSpecialty", remoteProfile.OtherSpecialty ?? remoteProfile.SpecialtyOther);
+        var languages = TrackPicklist("ProfessionalBackground.LanguagesSpoken", remoteProfile.LanguagesSpoken);
+        var culturalPicklist = TrackYesNo("ProfessionalBackground.CulturalCompetencyTrained", remoteProfile.CulturalCompetenciesPicklistRaw);
+        var culturalDetails = TrackString("ProfessionalBackground.CulturalCompetencyDetails", remoteProfile.CulturalCompetences);
+        var certLiability = TrackBool("ProfessionalBackground.CertificateOfLiability", remoteProfile.CertificateOfLiabilityRaw);
+        var certLiabilityExp = TrackDate("ProfessionalBackground.CertificateOfLiabilityExpirationDate", remoteProfile.CertificateOfLiabilityExpirationDate);
+        var currentMalpractice = TrackYesNo("ProfessionalBackground.CurrentMalpracticeInsuranceCoverage", remoteProfile.CurrentMalpracticeInsuranceCoverageRaw);
+        var malpracticeExp = TrackDate("ProfessionalBackground.MalpracticeExpirationDate", remoteProfile.MalpracticeInsuranceCoverageExpiration);
+        var malpracticeExpText = TrackString("ProfessionalBackground.MalpracticeExplanation", remoteProfile.ExplanationCurrentMalpractice);
+
+        var fiveYearWorkHistory = TrackBool("WorkHistory.FiveYearWorkHistory", remoteProfile.FiveYearWorkHistoryRaw);
+        var sixMonthGap = TrackYesNo("WorkHistory.SixMonthEmploymentGap", remoteProfile.SixMonthEmploymentGapRaw);
+        var gapStartDate = TrackDate("WorkHistory.GapStartDate", remoteProfile.GapStartDate);
+        var gapEndDate = TrackDate("WorkHistory.GapEndDate", remoteProfile.GapEndDate);
+        var gapActivity = TrackString("WorkHistory.GapActivity", remoteProfile.GapActivity);
+        var gapReason = TrackString("WorkHistory.GapReason", remoteProfile.GapReason);
+
+        var canPerformDuties = TrackYesNo("DisclosuresAndAttestations.CanPerformEssentialDuties", remoteProfile.CanPerformEssentialDutiesRaw);
+        var canPerformDutiesReason = TrackString("DisclosuresAndAttestations.CanPerformEssentialDutiesReason", remoteProfile.CanPerformEssentialDutiesReason);
+        var lackIllegalDrug = TrackYesNo("DisclosuresAndAttestations.LackOfPresentIllegalDrugUse", remoteProfile.LackOfPresentIllegalDrugUseRaw);
+        var lackIllegalDrugExp = TrackString("DisclosuresAndAttestations.LackOfPresentIllegalDrugUseExplanation", remoteProfile.ExplanationLackOfPresentIllegalDrug);
+        var lossOfLicense = TrackYesNo("DisclosuresAndAttestations.HistoryOfLossOfLicense", remoteProfile.HistoryOfLossOfLicenseRaw);
+        var lossOfLicenseExp = TrackString("DisclosuresAndAttestations.HistoryOfLossOfLicenseExplanation", remoteProfile.ExplanationHistoryOfLossOfLicense);
+        var felonyConvictions = TrackYesNo("DisclosuresAndAttestations.HistoryOfFelonyConvictions", remoteProfile.HistoryOfFelonyConvictionsRaw);
+        var felonyConvictionsExp = TrackString("DisclosuresAndAttestations.HistoryOfFelonyConvictionsExplanation", remoteProfile.ExplanationHistoryOfFelonyConvictions);
+        var lossOfPrivileges = TrackYesNo("DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges", remoteProfile.HistoryOfLossOrLimitationsOfPrivilegesRaw);
+        var lossOfPrivilegesExp = TrackString("DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivilegesExplanation", remoteProfile.ExplanationHistoryOfLoss);
+        var appealNotice = TrackBool("DisclosuresAndAttestations.AppealNoticeAcknowledged", remoteProfile.AppealNoticeAcknowledgedRaw);
+        var attestationSignature = TrackString("DisclosuresAndAttestations.AttestationSignature", remoteProfile.AttestationSignature);
+
+        var psvStatus = PractitionerPsvStatusCode.NotStarted;
+        if (remotePsv is not null && !string.IsNullOrWhiteSpace(remotePsv.PsvStatus))
+        {
+            psvStatus = ParsePractitionerPsvStatus(remotePsv.PsvStatus);
+            populated.Add("PsvDetails.PsvRecordStatus");
+        }
+
+        var psvDetails = new PsvDetailsDto(
+            remotePsv is not null ? TrackString("PsvDetails.PsvId", remotePsv.Name ?? remotePsv.Id) : null,
+            null,
+            psvStatus,
+            remotePsv is not null ? TrackDate("PsvDetails.PsvCreationDate", remotePsv.CreationDate) : null,
+            remotePsv is not null ? TrackDate("PsvDetails.PsvCompletionDate", remotePsv.CompletionDate) : null,
+            null,
+            (remotePsv is not null ? TrackString("PsvDetails.PrimarySourceVerifier", remotePsv.PrimarySourceVerifier) : null)
+                ?? submittedByEmail,
+            null,
+            remotePsv is not null ? TrackString("PsvDetails.VerifierAccreditingOrganization", remotePsv.VerifiersCredentialingOrganization) : null,
+            remotePsv is not null ? TrackString("PsvDetails.OtherAccreditingOrganization", remotePsv.OtherAccreditingOrganization) : null,
+            remotePsv is not null && TrackBool("PsvDetails.IchatBackgroundCheck", remotePsv.IChatBackgroundCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.WorkforceBackgroundCheck", remotePsv.WorkforceBackgroundCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.MedicareOptOut", remotePsv.MedicareOptOutRaw),
+            remotePsv is not null && TrackBool("PsvDetails.LaraUploaded", remotePsv.LaraUploadedRaw),
+            remotePsv is not null ? TrackString("PsvDetails.LaraLicenseType", remotePsv.LaraLicenseType) : null, null,
+            remotePsv is not null && TrackBool("PsvDetails.OfficialTranscript", remotePsv.OfficialTranscriptRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.DegreeVerification", remotePsv.DegreeVerificationRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.Ecfmg", remotePsv.EcfmgRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.AmaVerification", remotePsv.AmaVerificationRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.AoaVerification", remotePsv.AoaVerificationRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.MdhhsSanctionedProviderCheck", remotePsv.MdhhsSanctionedProviderCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.OfficeOfInspectorGeneralCheck", remotePsv.OigCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.SamGovCheck", remotePsv.SamGovCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.MiPublicSexOffenderRegistryCheck", remotePsv.MiPublicSexOffenderRegistryCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.NationalSexOffenderRegistryCheck", remotePsv.NationalSexOffenderRegistryCheckRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.McbapVerification", remotePsv.McbapVerificationRaw), null,
+            remotePsv is not null && TrackBool("PsvDetails.MedicareBaseEnrollment", remotePsv.MedicareBaseEnrollmentRaw));
+
+        var document = new PractitionerDocumentDto(
             new SubmissionDetailsDto(
-                DateOnly.FromDateTime(DateTime.UtcNow),
-                remoteProfile.ResponsibleCredentialingCoordinator,
-                salesforceProfileId),
+                submissionDate,
+                submittedByEmail,
+                salesforceProfileId,
+                recordTypeId),
             new PractitionerIdentityDto(
                 firstName,
-                remoteProfile.MiddleInitial,
+                middleName,
                 lastName,
-                remoteProfile.FormerLastName,
-                null,
-                remoteProfile.ReadTaxIdString() ?? "000000000",
-                remoteProfile.PractitionerNpi,
-                false,
-                null),
+                formerLastName,
+                dateOfBirth,
+                taxIdRaw,
+                individualNpi,
+                isMedicareProvider,
+                medicareNumber),
             new AddressDetailsDto(
-                remoteProfile.OfficeStreet1,
-                remoteProfile.OfficeStreet2,
-                remoteProfile.OfficeCity,
-                remoteProfile.OfficeState,
-                remoteProfile.OfficeZip,
-                remoteProfile.OfficeCounty),
-            new AddressDetailsDto(null, null, null, null, null, null),
-            true,
+                officeStreet1,
+                officeStreet2,
+                officeCity,
+                officeState,
+                officeZip,
+                officeCounty),
+            new AddressDetailsDto(
+                homeStreet1,
+                homeStreet2,
+                homeCity,
+                homeState,
+                homeZip,
+                homeCounty),
+            !hasAnyHomeAddress,
             [],
             [],
             [],
             [],
-            new ProfessionalBackgroundDto([], null, [], null, false, null, null, null, null, null, null),
-            new WorkHistoryDto(false, null, null, null, null, null, null),
-            new DisclosuresAndAttestationsDto(null, null, null, null, null, null, null, null, null, null, false, null, null),
-            new PsvDetailsDto(
-                null, null,
-                PractitionerPsvStatusCode.NotStarted,
-                null, null, null,
-                remoteProfile.ResponsibleCredentialingCoordinator,
-                null, null, null,
-                false, null, false, null, false, false, null, null,
-                false, null, false, null, false, null, false, null, false, null,
-                false, null, false, null, false, null, false, null, false, null));
+            new ProfessionalBackgroundDto(
+                specialties,
+                otherSpecialty,
+                languages,
+                culturalPicklist,
+                certLiability,
+                certLiabilityExp,
+                null,
+                currentMalpractice,
+                malpracticeExp,
+                null,
+                malpracticeExpText,
+                culturalDetails),
+            new WorkHistoryDto(
+                fiveYearWorkHistory,
+                null,
+                sixMonthGap,
+                gapStartDate,
+                gapEndDate,
+                gapActivity,
+                gapReason),
+            new DisclosuresAndAttestationsDto(
+                canPerformDuties,
+                canPerformDutiesReason,
+                lackIllegalDrug,
+                lackIllegalDrugExp,
+                lossOfLicense,
+                lossOfLicenseExp,
+                felonyConvictions,
+                felonyConvictionsExp,
+                lossOfPrivileges,
+                lossOfPrivilegesExp,
+                appealNotice,
+                attestationSignature,
+                null),
+            psvDetails);
+
+        return (document, populated);
     }
 
-    private static OrganizationDocumentDto MapPulledOrganizationDocument(
+    private static (OrganizationDocumentDto Document, IReadOnlyCollection<string> PopulatedFields) MapPulledOrganizationDocument(
         string salesforceProfileId,
-        SalesforceCredentialingProfilePullDto remoteProfile)
+        SalesforceCredentialingProfilePullDto remoteProfile,
+        SalesforcePrimarySourceVerificationPullDto? remotePsv)
     {
-        return new OrganizationDocumentDto(
+        var populated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string? TrackString(string key, string? raw)
+        {
+            var trimmed = TrimOrNull(raw);
+            if (trimmed is not null)
+            {
+                populated.Add(key);
+            }
+
+            return trimmed;
+        }
+
+        DateOnly? TrackDate(string key, string? raw)
+        {
+            var parsed = ParseDateOnly(raw);
+            if (parsed.HasValue)
+            {
+                populated.Add(key);
+            }
+
+            return parsed;
+        }
+
+        bool TrackBool(string key, JsonElement? raw, bool defaultValue = false)
+        {
+            var parsed = ReadBool(raw);
+            if (parsed.HasValue)
+            {
+                populated.Add(key);
+                return parsed.Value;
+            }
+
+            return defaultValue;
+        }
+
+        IReadOnlyList<string> TrackPicklist(string key, string? raw)
+        {
+            var values = SplitMultiPicklist(raw);
+            if (values.Length > 0)
+            {
+                populated.Add(key);
+            }
+
+            return values;
+        }
+
+        ThreeOptionDisclosureChoice TrackThreeOption(string key, JsonElement? raw)
+        {
+            var str = ReadYesNo(raw);
+            if (str is null)
+            {
+                return ThreeOptionDisclosureChoice.No;
+            }
+
+            populated.Add(key);
+            return ParseThreeOption(str);
+        }
+
+        YesNoDisclosureChoice TrackYesNoChoice(string key, JsonElement? raw)
+        {
+            var str = ReadYesNo(raw);
+            if (str is null)
+            {
+                return YesNoDisclosureChoice.No;
+            }
+
+            populated.Add(key);
+            return string.Equals(str, "Yes", StringComparison.OrdinalIgnoreCase)
+                ? YesNoDisclosureChoice.Yes
+                : YesNoDisclosureChoice.No;
+        }
+
+        var recordTypeId = TrackString("SubmissionDetails.SalesforceRecordTypeId", remoteProfile.RecordTypeId);
+        var submittedByEmail = TrackString("SubmissionDetails.SubmittedByEmail", remoteProfile.ResponsibleCredentialingCoordinator);
+        var legalOrgName = TrackString("OrganizationDetails.LegalOrganizationName", remoteProfile.ProviderName);
+        var taxIdRaw = TrackString("OrganizationDetails.TaxIdRaw", remoteProfile.ReadTaxIdString());
+        var orgNpi = TrackString("OrganizationDetails.OrganizationNpi", remoteProfile.ReadOrganizationNpiString());
+        var groupAffiliation = TrackString("OrganizationDetails.GroupAffiliation", remoteProfile.GroupAffiliation);
+        var website = TrackString("OrganizationDetails.Website", remoteProfile.Website);
+        var primaryEmail = TrackString("OrganizationDetails.PrimaryEmail", remoteProfile.Email);
+        var culturalTrained = TrackBool("OrganizationDetails.CulturalCompetencyTrained", remoteProfile.CulturalCompetenciesPicklistRaw);
+        if (!populated.Contains("OrganizationDetails.CulturalCompetencyTrained") &&
+            ReadBool(remoteProfile.CulturalCompetencesRaw) is { } ccBool)
+        {
+            populated.Add("OrganizationDetails.CulturalCompetencyTrained");
+            culturalTrained = ccBool;
+        }
+
+        var languages = TrackPicklist("OrganizationDetails.LanguagesSpoken", remoteProfile.LanguagesSpoken);
+        var medicaidEnrolled = TrackBool("OrganizationDetails.MedicaidEnrolled", remoteProfile.EnrollmentInMedicaidRaw);
+        var medicareEnrolled = TrackBool("OrganizationDetails.MedicareEnrolled", remoteProfile.EnrollmentInMedicareRaw);
+        var interpretationOffered = TrackBool("OrganizationDetails.InterpretationServicesOffered", remoteProfile.InterpretationServicesRaw);
+        var isAccredited = TrackBool("OrganizationDetails.IsOrganizationAccredited", remoteProfile.IsOrganizationAccreditedRaw);
+        if (populated.Contains("OrganizationDetails.IsOrganizationAccredited"))
+        {
+            populated.Add("AccreditationInfo.IsOrganizationAccredited");
+        }
+
+        var hasSpecialty = TrackBool("OrganizationDetails.HasSpecialtyKnownFor", remoteProfile.HasSpecialtyKnownForRaw);
+        var specialties = TrackPicklist("OrganizationDetails.Specialties", remoteProfile.Specialty ?? remoteProfile.Specialties);
+        var specialtyOther = TrackString("OrganizationDetails.SpecialtyOther", remoteProfile.SpecialtyOther ?? remoteProfile.OtherSpecialty);
+        var officePhone = TrackString("OrganizationDetails.OfficePhone", remoteProfile.OfficePhoneNumber);
+        var officeSecondaryPhone = TrackString("OrganizationDetails.OfficeSecondaryPhone", remoteProfile.OfficeSecondaryPhoneNumber);
+        var officeFax = TrackString("OrganizationDetails.OfficeFax", remoteProfile.OfficeFaxNumber);
+
+        var officeStreet1 = TrackString("OfficeAddress.Street1", remoteProfile.OfficeStreet1);
+        var officeStreet2 = TrackString("OfficeAddress.Street2", remoteProfile.OfficeStreet2);
+        var officeCity = TrackString("OfficeAddress.City", remoteProfile.OfficeCity);
+        var officeState = TrackString("OfficeAddress.State", UsStateNormalizer.Normalize(remoteProfile.OfficeState));
+        var officeZip = TrackString("OfficeAddress.ZipCode", remoteProfile.ReadOfficeZipString());
+        var officeCounty = TrackString("OfficeAddress.County", remoteProfile.OfficeCounty);
+
+        var accreditingBody = TrackString("AccreditationInfo.AccreditingBody", remoteProfile.AccreditingBody);
+        var accreditingBodyOther = TrackString("AccreditationInfo.AccreditingBodyOther", remoteProfile.AccreditingBodyOther);
+        var lastSurveyDate = TrackDate("AccreditationInfo.LastAccreditationSurveyDate", remoteProfile.LastAccreditationSurveyDate);
+        var accreditationStartDate = TrackDate("AccreditationInfo.AccreditationStartDate", remoteProfile.AccreditationStartDate);
+        var accreditationEndDate = TrackDate("AccreditationInfo.AccreditationEndDate", remoteProfile.AccreditationEndDate);
+        var proofOfAccreditation = TrackBool("AccreditationInfo.ProofOfAccreditation", remoteProfile.ProofOfAccreditationRaw);
+        var proofOfAccreditationExpiration = TrackDate("AccreditationInfo.ProofOfAccreditationExpiration", remoteProfile.ProofOfAccreditationExpiration);
+        var proofOfAccreditationStatus = TrackString("AccreditationInfo.ProofOfAccreditationStatus", remoteProfile.ProofOfAccreditationStatus);
+
+        var w9Exp = TrackDate("OrganizationDocuments.W9.ExpirationDate", remoteProfile.W9Expiration);
+        var w9Status = TrackString("OrganizationDocuments.W9.Status", remoteProfile.W9Status);
+        var disclosureExp = TrackDate("OrganizationDocuments.DisclosureForm.ExpirationDate", remoteProfile.DisclosureFormExpiration);
+        var disclosureStatus = TrackString("OrganizationDocuments.DisclosureForm.Status", remoteProfile.DisclosureFormStatus);
+        var profLiabExp = TrackDate("OrganizationDocuments.ProfessionalLiability.ExpirationDate", remoteProfile.ProfessionalLiabilityExpiration);
+        var profLiabStatus = TrackString("OrganizationDocuments.ProfessionalLiability.Status", remoteProfile.ProfessionalLiabilityStatus);
+        var commLiabExp = TrackDate("OrganizationDocuments.CommercialLiability.ExpirationDate", remoteProfile.CommercialLiabilityExpiration);
+        var commLiabStatus = TrackString("OrganizationDocuments.CommercialLiability.Status", remoteProfile.CommercialLiabilityStatus);
+        var workersCompExp = TrackDate("OrganizationDocuments.WorkersCompensation.ExpirationDate", remoteProfile.WorkersCompensationExpiration);
+        var workersCompStatus = TrackString("OrganizationDocuments.WorkersCompensation.Status", remoteProfile.WorkersCompensationStatus);
+        var cyberApplicable = TrackBool("OrganizationDocuments.CyberLiabilityApplicable", remoteProfile.CyberLiabilityApplicableRaw);
+        var cyberExp = TrackDate("OrganizationDocuments.CyberLiability.ExpirationDate", remoteProfile.CyberLiabilityExpiration);
+        var cyberStatus = TrackString("OrganizationDocuments.CyberLiability.Status", remoteProfile.CyberLiabilityStatus);
+
+        var psvStatus = OrganizationPsvStatusCode.NotStarted;
+        if (remotePsv is not null && !string.IsNullOrWhiteSpace(remotePsv.PsvStatus))
+        {
+            psvStatus = ParseOrganizationPsvStatus(remotePsv.PsvStatus);
+            populated.Add("OrganizationPsvDetails.PsvRecordStatus");
+        }
+
+        var document = new OrganizationDocumentDto(
             new OrganizationSubmissionDetailsDto(
-                remoteProfile.ResponsibleCredentialingCoordinator,
-                salesforceProfileId),
+                submittedByEmail,
+                salesforceProfileId,
+                recordTypeId),
             new OrganizationDetailsSectionDto(
-                remoteProfile.ProviderName ?? "Imported Organization",
-                remoteProfile.ReadTaxIdString() ?? "000000000",
-                remoteProfile.ReadOrganizationNpiString(),
-                null,
-                remoteProfile.Website,
-                remoteProfile.Email,
-                false,
-                [],
-                false,
-                false,
-                false,
-                false,
-                false,
-                [],
-                null,
-                null,
-                remoteProfile.OfficePhoneNumber,
-                null),
+                legalOrgName,
+                taxIdRaw,
+                orgNpi,
+                groupAffiliation,
+                website,
+                primaryEmail,
+                culturalTrained,
+                languages,
+                medicaidEnrolled,
+                medicareEnrolled,
+                interpretationOffered,
+                isAccredited,
+                hasSpecialty,
+                specialties,
+                specialtyOther,
+                officeSecondaryPhone,
+                officePhone,
+                officeFax),
             new OrganizationAddressDetailsDto(
-                remoteProfile.OfficeStreet1,
-                remoteProfile.OfficeStreet2,
-                remoteProfile.OfficeCity,
-                remoteProfile.OfficeState,
-                remoteProfile.OfficeZip,
-                remoteProfile.OfficeCounty),
+                officeStreet1,
+                officeStreet2,
+                officeCity,
+                officeState,
+                officeZip,
+                officeCounty),
             [],
             [],
-            new OrganizationAccreditationSectionDto(false, null, null, null, null, null, false, null, null, null),
+            new OrganizationAccreditationSectionDto(
+                isAccredited,
+                accreditingBody,
+                accreditingBodyOther,
+                lastSurveyDate,
+                accreditationStartDate,
+                accreditationEndDate,
+                proofOfAccreditation,
+                proofOfAccreditationExpiration,
+                proofOfAccreditationStatus,
+                null),
             new OrganizationDocumentsSectionDto(
-                new OrganizationDocumentSlotDto(null, null, null),
-                new OrganizationDocumentSlotDto(null, null, null),
-                new OrganizationDocumentSlotDto(null, null, null),
-                new OrganizationDocumentSlotDto(null, null, null),
-                new OrganizationDocumentSlotDto(null, null, null),
-                false,
-                new OrganizationDocumentSlotDto(null, null, null)),
+                new OrganizationDocumentSlotDto(null, w9Exp, w9Status),
+                new OrganizationDocumentSlotDto(null, disclosureExp, disclosureStatus),
+                new OrganizationDocumentSlotDto(null, profLiabExp, profLiabStatus),
+                new OrganizationDocumentSlotDto(null, commLiabExp, commLiabStatus),
+                new OrganizationDocumentSlotDto(null, workersCompExp, workersCompStatus),
+                cyberApplicable,
+                new OrganizationDocumentSlotDto(null, cyberExp, cyberStatus)),
             new OrganizationDisclosuresSectionDto(
-                false,
-                ThreeOptionDisclosureChoice.No, null,
-                ThreeOptionDisclosureChoice.No, null,
-                ThreeOptionDisclosureChoice.No, null,
-                YesNoDisclosureChoice.No, null,
-                YesNoDisclosureChoice.No, null,
-                YesNoDisclosureChoice.No, null,
-                YesNoDisclosureChoice.No, null,
-                YesNoDisclosureChoice.No, null,
-                YesNoDisclosureChoice.No, null,
+                TrackBool("OrganizationDisclosuresAndAttestation.AppealNoticeAcknowledged", remoteProfile.AppealNoticeAcknowledgedRaw),
+                TrackThreeOption("OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaims", remoteProfile.FiveYearOrgLiabilityRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaimsExplanation", remoteProfile.ExplanationFiveYearHistory),
+                TrackThreeOption("OrganizationDisclosuresAndAttestation.OrgAccreditationRevokedOrLimited", remoteProfile.OrgAccreditationLimitedRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.OrgAccreditationRevokedOrLimitedExplanation", remoteProfile.ExplanationOrgAccreditationLimited),
+                TrackThreeOption("OrganizationDisclosuresAndAttestation.ActionPendingCurrentAccreditation", remoteProfile.ActionPendingCurrentAccreditationRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.ActionPendingCurrentAccreditationExplanation", remoteProfile.ExplanationCurrentAccreditation),
+                TrackYesNoChoice("OrganizationDisclosuresAndAttestation.ActionPendingOrgLicense", remoteProfile.ActionPendingOrgLicenseRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.ActionPendingOrgLicenseExplanation", remoteProfile.ExplanationOrgLicense),
+                TrackYesNoChoice("OrganizationDisclosuresAndAttestation.OrgMedicaidSanctions", remoteProfile.OrgMedicaidSanctionsRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.OrgMedicaidSanctionsExplanation", remoteProfile.ExplanationOrgMedicaidSanctions),
+                TrackYesNoChoice("OrganizationDisclosuresAndAttestation.OrgMedicareSanctions", remoteProfile.OrgMedicareSanctionsRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.OrgMedicareSanctionsExplanation", remoteProfile.ExplanationOrgMedicareSanctions),
+                TrackYesNoChoice("OrganizationDisclosuresAndAttestation.OrgInsuranceInitiallyRefused", remoteProfile.OrgInsuranceInitiallyRefusedRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.OrgInsuranceInitiallyRefusedExplanation", remoteProfile.ExplanationOrgInsuranceInitiallyRefused),
+                TrackYesNoChoice("OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50k", remoteProfile.OrgDefendantSudPaymentRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50kExplanation", remoteProfile.ExplanationOrgDefendantSudPayment),
+                TrackYesNoChoice("OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSud", remoteProfile.OrgMalpracticeClaimsSudRaw),
+                TrackString("OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSudExplanation", remoteProfile.ExplanationOrgMalpracticeClaimsSud),
+                TrackString("OrganizationDisclosuresAndAttestation.AttestationSignature", remoteProfile.AttestationSignature),
                 null),
             new OrganizationPsvSectionDto(
-                null, null, null, false, null, null,
-                OrganizationPsvStatusCode.NotStarted,
-                null, null, remoteProfile.ResponsibleCredentialingCoordinator,
-                null, null, null, false, null, false, null, false, null,
-                false, null, null, false, false, false, false));
+                remotePsv is not null ? TrackString("OrganizationPsvDetails.PsvId", remotePsv.Name ?? remotePsv.Id) : null,
+                null, null, false, null, null,
+                psvStatus,
+                remotePsv is not null ? TrackDate("OrganizationPsvDetails.PsvCreationDate", remotePsv.CreationDate) : null,
+                remotePsv is not null ? TrackDate("OrganizationPsvDetails.PsvCompletionDate", remotePsv.CompletionDate) : null,
+                (remotePsv is not null ? TrackString("OrganizationPsvDetails.PrimarySourceVerifier", remotePsv.PrimarySourceVerifier) : null)
+                    ?? submittedByEmail,
+                null,
+                remotePsv is not null ? TrackString("OrganizationPsvDetails.VerifierAccreditingOrganization", remotePsv.VerifiersCredentialingOrganization) : null,
+                remotePsv is not null ? TrackString("OrganizationPsvDetails.OtherAccreditingOrganization", remotePsv.OtherAccreditingOrganization) : null,
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.MdhhsSanctionedProviderCheck", remotePsv.MdhhsSanctionedProviderCheckRaw), null,
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.OfficeOfInspectorGeneralCheck", remotePsv.OigCheckRaw), null,
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.SamGovCheck", remotePsv.SamGovCheckRaw), null,
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.LaraUploaded", remotePsv.LaraUploadedRaw),
+                remotePsv is not null ? TrackString("OrganizationPsvDetails.LaraLicenseType", remotePsv.LaraLicenseType) : null, null,
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.ProofOfAccreditationVerified", remotePsv.ProofOfAccreditationRaw),
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.DisciplinaryStatusChecked", remotePsv.DisciplinaryStatusWithRegulatoryBoardRaw),
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.OrgLiabilityClaimsVerified", remotePsv.AtLeastFiveYearHistoryOfOrganizationalLiabilityRaw),
+                remotePsv is not null && TrackBool("OrganizationPsvDetails.OnSiteQualityAssessmentCompleted", remotePsv.OnSiteQualityAssessmentRecredentialingRaw)));
+
+        return (document, populated);
     }
+
+    private static string? TrimOrNull(string? raw) =>
+        string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+
+    private static DateOnly? ParseDateOnly(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        if (trimmed.Length >= 10 && DateOnly.TryParseExact(trimmed[..10], "yyyy-MM-dd", out var isoDate))
+        {
+            return isoDate;
+        }
+
+        return DateOnly.TryParse(trimmed, out var parsed) ? parsed : null;
+    }
+
+    private static string[] SplitMultiPicklist(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        return raw.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static bool? ReadBool(JsonElement? element)
+    {
+        if (!element.HasValue)
+        {
+            return null;
+        }
+
+        return element.Value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.String => ParseBoolString(element.Value.GetString()),
+            _ => null,
+        };
+    }
+
+    private static bool? ParseBoolString(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        if (string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "yes", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(trimmed, "false", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "no", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return null;
+    }
+
+    private static string? ReadYesNo(JsonElement? element)
+    {
+        if (!element.HasValue)
+        {
+            return null;
+        }
+
+        return element.Value.ValueKind switch
+        {
+            JsonValueKind.True => "Yes",
+            JsonValueKind.False => "No",
+            JsonValueKind.String => TrimOrNull(element.Value.GetString()),
+            _ => null,
+        };
+    }
+
+    private static ThreeOptionDisclosureChoice ParseThreeOption(string value)
+    {
+        var trimmed = value.Trim();
+        if (string.Equals(trimmed, "Yes", StringComparison.OrdinalIgnoreCase))
+        {
+            return ThreeOptionDisclosureChoice.Yes;
+        }
+
+        if (string.Equals(trimmed, "N/A", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "NA", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "NotApplicable", StringComparison.OrdinalIgnoreCase))
+        {
+            return ThreeOptionDisclosureChoice.NotApplicable;
+        }
+
+        return ThreeOptionDisclosureChoice.No;
+    }
+
+    private static PractitionerPsvStatusCode ParsePractitionerPsvStatus(string raw) =>
+        raw.Trim().ToLowerInvariant() switch
+        {
+            "complete" => PractitionerPsvStatusCode.Complete,
+            "expired licensure/certification" or "expiredlicensure" => PractitionerPsvStatusCode.ExpiredLicensure,
+            "expired" => PractitionerPsvStatusCode.Expired,
+            "in-progress" or "inprogress" => PractitionerPsvStatusCode.InProgress,
+            _ => PractitionerPsvStatusCode.InProgress,
+        };
+
+    private static OrganizationPsvStatusCode ParseOrganizationPsvStatus(string raw) =>
+        raw.Trim().ToLowerInvariant() switch
+        {
+            "complete" => OrganizationPsvStatusCode.Complete,
+            "expired licensure/certification" or "expiredlicensure" => OrganizationPsvStatusCode.ExpiredLicensure,
+            "expired" => OrganizationPsvStatusCode.Expired,
+            "in-progress" or "inprogress" => OrganizationPsvStatusCode.InProgress,
+            _ => OrganizationPsvStatusCode.InProgress,
+        };
 
     private sealed class SalesforceQueryResponse<TRecord>
     {
@@ -937,8 +1471,14 @@ public sealed class SalesforceMetadataService(
         [JsonPropertyName("Id")]
         public string? Id { get; set; }
 
+        [JsonPropertyName("RecordTypeId")]
+        public string? RecordTypeId { get; set; }
+
         [JsonPropertyName("Application_Status__c")]
         public string? ApplicationStatus { get; set; }
+
+        [JsonPropertyName("Submission_Date__c")]
+        public string? SubmissionDate { get; set; }
 
         [JsonPropertyName("Provider_Name__c")]
         public string? ProviderName { get; set; }
@@ -955,6 +1495,15 @@ public sealed class SalesforceMetadataService(
         [JsonPropertyName("Former_Last_Name__c")]
         public string? FormerLastName { get; set; }
 
+        [JsonPropertyName("Date_of_Birth__c")]
+        public string? DateOfBirth { get; set; }
+
+        [JsonPropertyName("Medicare_Provider__c")]
+        public JsonElement? MedicareProviderRaw { get; set; }
+
+        [JsonPropertyName("Medicare_Number__c")]
+        public JsonElement? MedicareNumberRaw { get; set; }
+
         [JsonPropertyName("Responsible_Credentialing_Coordinator__c")]
         public string? ResponsibleCredentialingCoordinator { get; set; }
 
@@ -962,7 +1511,7 @@ public sealed class SalesforceMetadataService(
         public JsonElement? TaxIdRaw { get; set; }
 
         [JsonPropertyName("Practitioner_NPI__c")]
-        public string? PractitionerNpi { get; set; }
+        public JsonElement? PractitionerNpiRaw { get; set; }
 
         [JsonPropertyName("NPI__c")]
         public JsonElement? OrganizationNpiRaw { get; set; }
@@ -970,8 +1519,17 @@ public sealed class SalesforceMetadataService(
         [JsonPropertyName("Email__c")]
         public string? Email { get; set; }
 
+        [JsonPropertyName("Group_Affiliation__c")]
+        public string? GroupAffiliation { get; set; }
+
         [JsonPropertyName("Office_Phone_Number__c")]
         public string? OfficePhoneNumber { get; set; }
+
+        [JsonPropertyName("Office_Secondary_Phone_Number__c")]
+        public string? OfficeSecondaryPhoneNumber { get; set; }
+
+        [JsonPropertyName("Office_Fax_Number__c")]
+        public string? OfficeFaxNumber { get; set; }
 
         [JsonPropertyName("Website__c")]
         public string? Website { get; set; }
@@ -989,14 +1547,265 @@ public sealed class SalesforceMetadataService(
         public string? OfficeState { get; set; }
 
         [JsonPropertyName("Office_Address_Zipcode__c")]
-        public string? OfficeZip { get; set; }
+        public JsonElement? OfficeZipRaw { get; set; }
 
         [JsonPropertyName("Office_Address_County__c")]
         public string? OfficeCounty { get; set; }
 
+        [JsonPropertyName("Home_Address_Street_1__c")]
+        public string? HomeStreet1 { get; set; }
+
+        [JsonPropertyName("Home_Address_Street_2__c")]
+        public string? HomeStreet2 { get; set; }
+
+        [JsonPropertyName("Home_Address_City__c")]
+        public string? HomeCity { get; set; }
+
+        [JsonPropertyName("Home_Address_State__c")]
+        public string? HomeState { get; set; }
+
+        [JsonPropertyName("Home_Address_Zipcode__c")]
+        public JsonElement? HomeZipRaw { get; set; }
+
+        [JsonPropertyName("Home_Address_County__c")]
+        public string? HomeCounty { get; set; }
+
+        [JsonPropertyName("Specialties__c")]
+        public string? Specialties { get; set; }
+
+        [JsonPropertyName("Other_Specialty__c")]
+        public string? OtherSpecialty { get; set; }
+
+        [JsonPropertyName("Please_indicate_if_you_have_a_speciality__c")]
+        public JsonElement? HasSpecialtyKnownForRaw { get; set; }
+
+        [JsonPropertyName("Specialty__c")]
+        public string? Specialty { get; set; }
+
+        [JsonPropertyName("Specialty_Other__c")]
+        public string? SpecialtyOther { get; set; }
+
+        [JsonPropertyName("Languages_Spoken__c")]
+        public string? LanguagesSpoken { get; set; }
+
+        [JsonPropertyName("Cultural_Competences__c")]
+        public JsonElement? CulturalCompetencesRaw { get; set; }
+
+        [JsonIgnore]
+        public string? CulturalCompetences => ReadYesNo(CulturalCompetencesRaw);
+
+        [JsonPropertyName("Cultural_Competencies_Picklist__c")]
+        public JsonElement? CulturalCompetenciesPicklistRaw { get; set; }
+
+        [JsonPropertyName("Enrollment_in_Medicaid__c")]
+        public JsonElement? EnrollmentInMedicaidRaw { get; set; }
+
+        [JsonPropertyName("Enrollment_in_Medicare__c")]
+        public JsonElement? EnrollmentInMedicareRaw { get; set; }
+
+        [JsonPropertyName("Please_indicate_whether_interpretation_s__c")]
+        public JsonElement? InterpretationServicesRaw { get; set; }
+
+        [JsonPropertyName("Certificate_of_Liability__c")]
+        public JsonElement? CertificateOfLiabilityRaw { get; set; }
+
+        [JsonPropertyName("Certificate_of_Liability_Expiration_Date__c")]
+        public string? CertificateOfLiabilityExpirationDate { get; set; }
+
+        [JsonPropertyName("Current_Malpractice_Insurance_Coverage__c")]
+        public JsonElement? CurrentMalpracticeInsuranceCoverageRaw { get; set; }
+
+        [JsonPropertyName("MalpracticeInsurance_Coverage_Expiration__c")]
+        public string? MalpracticeInsuranceCoverageExpiration { get; set; }
+
+        [JsonPropertyName("Explanation_Current_Malpractice__c")]
+        public string? ExplanationCurrentMalpractice { get; set; }
+
+        [JsonPropertyName("Five_year_work_history__c")]
+        public JsonElement? FiveYearWorkHistoryRaw { get; set; }
+
+        [JsonPropertyName("X6_month_gap_in_employment_since_profess__c")]
+        public JsonElement? SixMonthEmploymentGapRaw { get; set; }
+
+        [JsonPropertyName("X6_Month_Gap_Start_Date__c")]
+        public string? GapStartDate { get; set; }
+
+        [JsonPropertyName("X6_Month_Gap_End_Date__c")]
+        public string? GapEndDate { get; set; }
+
+        [JsonPropertyName("X6_Month_Gap_Activity__c")]
+        public string? GapActivity { get; set; }
+
+        [JsonPropertyName("X6_Month_Gap_Reason__c")]
+        public string? GapReason { get; set; }
+
+        [JsonPropertyName("Please_acknowledge_If_denied_credential__c")]
+        public JsonElement? AppealNoticeAcknowledgedRaw { get; set; }
+
+        [JsonPropertyName("Can_you_perform_the_essential_duties_of__c")]
+        public JsonElement? CanPerformEssentialDutiesRaw { get; set; }
+
+        [JsonPropertyName("Reason_for_inability_to_perform_essentia__c")]
+        public string? CanPerformEssentialDutiesReason { get; set; }
+
+        [JsonPropertyName("Lack_of_present_illegal_drug_use__c")]
+        public JsonElement? LackOfPresentIllegalDrugUseRaw { get; set; }
+
+        [JsonPropertyName("Explanation_Lackofpresentillegaldrug__c")]
+        public string? ExplanationLackOfPresentIllegalDrug { get; set; }
+
+        [JsonPropertyName("History_of_loss_of_license__c")]
+        public JsonElement? HistoryOfLossOfLicenseRaw { get; set; }
+
+        [JsonPropertyName("ExplanationHistoryoflossoflicense__c")]
+        public string? ExplanationHistoryOfLossOfLicense { get; set; }
+
+        [JsonPropertyName("History_of_felony_convictions__c")]
+        public JsonElement? HistoryOfFelonyConvictionsRaw { get; set; }
+
+        [JsonPropertyName("ExplanationHistory_of_felony_convictions__c")]
+        public string? ExplanationHistoryOfFelonyConvictions { get; set; }
+
+        [JsonPropertyName("History_of_loss_or_limitations_of_privil__c")]
+        public JsonElement? HistoryOfLossOrLimitationsOfPrivilegesRaw { get; set; }
+
+        [JsonPropertyName("ExplanationHistory_of_loss__c")]
+        public string? ExplanationHistoryOfLoss { get; set; }
+
+        [JsonPropertyName("Is_the_organization_accredited__c")]
+        public JsonElement? IsOrganizationAccreditedRaw { get; set; }
+
+        [JsonPropertyName("Accrediting_Body__c")]
+        public string? AccreditingBody { get; set; }
+
+        [JsonPropertyName("Accrediting_Body_Other__c")]
+        public string? AccreditingBodyOther { get; set; }
+
+        [JsonPropertyName("Accreditation_Start__c")]
+        public string? AccreditationStartDate { get; set; }
+
+        [JsonPropertyName("Accreditation_End__c")]
+        public string? AccreditationEndDate { get; set; }
+
+        [JsonPropertyName("When_was_the_last_accreditation_survey__c")]
+        public string? LastAccreditationSurveyDate { get; set; }
+
+        [JsonPropertyName("Proof_of_Accreditation__c")]
+        public JsonElement? ProofOfAccreditationRaw { get; set; }
+
+        [JsonPropertyName("Proof_of_Accreditation_Expiration__c")]
+        public string? ProofOfAccreditationExpiration { get; set; }
+
+        [JsonPropertyName("Proof_of_Accreditation_Status__c")]
+        public string? ProofOfAccreditationStatus { get; set; }
+
+        [JsonPropertyName("W9_Expiration__c")]
+        public string? W9Expiration { get; set; }
+
+        [JsonPropertyName("W9_Status__c")]
+        public string? W9Status { get; set; }
+
+        [JsonPropertyName("Disclosure_Form_Expiration__c")]
+        public string? DisclosureFormExpiration { get; set; }
+
+        [JsonPropertyName("Disclosure_Form_Status__c")]
+        public string? DisclosureFormStatus { get; set; }
+
+        [JsonPropertyName("Professional_Liability_Expiration__c")]
+        public string? ProfessionalLiabilityExpiration { get; set; }
+
+        [JsonPropertyName("Professional_Liability_Status__c")]
+        public string? ProfessionalLiabilityStatus { get; set; }
+
+        [JsonPropertyName("Commercial_Liability_Expiration__c")]
+        public string? CommercialLiabilityExpiration { get; set; }
+
+        [JsonPropertyName("Commercial_Liability_Status__c")]
+        public string? CommercialLiabilityStatus { get; set; }
+
+        [JsonPropertyName("Workers_Compensation_Expiration__c")]
+        public string? WorkersCompensationExpiration { get; set; }
+
+        [JsonPropertyName("Workers_Compensation_Status__c")]
+        public string? WorkersCompensationStatus { get; set; }
+
+        [JsonPropertyName("Cyber_Liability_if_applicable__c")]
+        public JsonElement? CyberLiabilityApplicableRaw { get; set; }
+
+        [JsonPropertyName("Cyber_Liability_Expiration_if_applicabl__c")]
+        public string? CyberLiabilityExpiration { get; set; }
+
+        [JsonPropertyName("Cyber_Liability_Status_if_applicable__c")]
+        public string? CyberLiabilityStatus { get; set; }
+
+        [JsonPropertyName("Five_year_history_org_liability__c")]
+        public JsonElement? FiveYearOrgLiabilityRaw { get; set; }
+
+        [JsonPropertyName("Explanation_five_year_history__c")]
+        public string? ExplanationFiveYearHistory { get; set; }
+
+        [JsonPropertyName("Action_pending_org_license__c")]
+        public JsonElement? ActionPendingOrgLicenseRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_license__c")]
+        public string? ExplanationOrgLicense { get; set; }
+
+        [JsonPropertyName("Org_accreditation_limited__c")]
+        public JsonElement? OrgAccreditationLimitedRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_accreditation_limited__c")]
+        public string? ExplanationOrgAccreditationLimited { get; set; }
+
+        [JsonPropertyName("Action_pending_current_accreditation__c")]
+        public JsonElement? ActionPendingCurrentAccreditationRaw { get; set; }
+
+        [JsonPropertyName("Explanation_current_accreditation__c")]
+        public string? ExplanationCurrentAccreditation { get; set; }
+
+        [JsonPropertyName("Org_medicaid_sanctions__c")]
+        public JsonElement? OrgMedicaidSanctionsRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_medicaid_sanctions__c")]
+        public string? ExplanationOrgMedicaidSanctions { get; set; }
+
+        [JsonPropertyName("Org_medicare_sanctions__c")]
+        public JsonElement? OrgMedicareSanctionsRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_medicare_sanctions__c")]
+        public string? ExplanationOrgMedicareSanctions { get; set; }
+
+        [JsonPropertyName("Org_insurance_initially_refused__c")]
+        public JsonElement? OrgInsuranceInitiallyRefusedRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_insurance_initially_refu__c")]
+        public string? ExplanationOrgInsuranceInitiallyRefused { get; set; }
+
+        [JsonPropertyName("Org_defendant_SUD_payment__c")]
+        public JsonElement? OrgDefendantSudPaymentRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_defendant_SUD_payment__c")]
+        public string? ExplanationOrgDefendantSudPayment { get; set; }
+
+        [JsonPropertyName("Org_malpractice_claims_SUD__c")]
+        public JsonElement? OrgMalpracticeClaimsSudRaw { get; set; }
+
+        [JsonPropertyName("Explanation_org_malpractice_claims_SUD__c")]
+        public string? ExplanationOrgMalpracticeClaimsSud { get; set; }
+
+        [JsonPropertyName("Attestation_by_the_applicant_of_the_corr__c")]
+        public string? AttestationSignature { get; set; }
+
         public string? ReadTaxIdString() => ReadScalar(TaxIdRaw);
 
+        public string? ReadPractitionerNpiString() => ReadScalar(PractitionerNpiRaw);
+
         public string? ReadOrganizationNpiString() => ReadScalar(OrganizationNpiRaw);
+
+        public string? ReadMedicareNumberString() => ReadScalar(MedicareNumberRaw);
+
+        public string? ReadOfficeZipString() => ReadScalar(OfficeZipRaw);
+
+        public string? ReadHomeZipString() => ReadScalar(HomeZipRaw);
 
         private static string? ReadScalar(JsonElement? element)
         {
@@ -1012,5 +1821,95 @@ public sealed class SalesforceMetadataService(
                 _ => null,
             };
         }
+    }
+
+    private sealed class SalesforcePrimarySourceVerificationPullDto
+    {
+        [JsonPropertyName("Id")]
+        public string? Id { get; set; }
+
+        [JsonPropertyName("Name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("PSV_Status__c")]
+        public string? PsvStatus { get; set; }
+
+        [JsonPropertyName("Creation_Date__c")]
+        public string? CreationDate { get; set; }
+
+        [JsonPropertyName("Completion_Date__c")]
+        public string? CompletionDate { get; set; }
+
+        [JsonPropertyName("Primary_Source_Verifier__c")]
+        public string? PrimarySourceVerifier { get; set; }
+
+        [JsonPropertyName("Verifier_s_Credentialing_Organization__c")]
+        public string? VerifiersCredentialingOrganization { get; set; }
+
+        [JsonPropertyName("Other_Accred__c")]
+        public string? OtherAccreditingOrganization { get; set; }
+
+        [JsonPropertyName("LARA_License__c")]
+        public string? LaraLicenseType { get; set; }
+
+        [JsonPropertyName("MDHHS_Sanctioned_Provider_Check__c")]
+        public JsonElement? MdhhsSanctionedProviderCheckRaw { get; set; }
+
+        [JsonPropertyName("Office_of_Inspector_General_Check__c")]
+        public JsonElement? OigCheckRaw { get; set; }
+
+        [JsonPropertyName("SAM_gov_Check__c")]
+        public JsonElement? SamGovCheckRaw { get; set; }
+
+        [JsonPropertyName("Ichat_Background_Check__c")]
+        public JsonElement? IChatBackgroundCheckRaw { get; set; }
+
+        [JsonPropertyName("Workforce_Background_Check__c")]
+        public JsonElement? WorkforceBackgroundCheckRaw { get; set; }
+
+        [JsonPropertyName("LARA_Uploaded__c")]
+        public JsonElement? LaraUploadedRaw { get; set; }
+
+        [JsonPropertyName("Medicare_Base_Enrollment__c")]
+        public JsonElement? MedicareBaseEnrollmentRaw { get; set; }
+
+        [JsonPropertyName("Medicare_Opt_Out__c")]
+        public JsonElement? MedicareOptOutRaw { get; set; }
+
+        [JsonPropertyName("Official_Transcript_from_Accredited_Scho__c")]
+        public JsonElement? OfficialTranscriptRaw { get; set; }
+
+        [JsonPropertyName("Degree_Verification__c")]
+        public JsonElement? DegreeVerificationRaw { get; set; }
+
+        [JsonPropertyName("ECFMG__c")]
+        public JsonElement? EcfmgRaw { get; set; }
+
+        [JsonPropertyName("AMA_Verification__c")]
+        public JsonElement? AmaVerificationRaw { get; set; }
+
+        [JsonPropertyName("AOA_Verification__c")]
+        public JsonElement? AoaVerificationRaw { get; set; }
+
+        [JsonPropertyName("MCBAP_Verification__c")]
+        public JsonElement? McbapVerificationRaw { get; set; }
+
+        [JsonPropertyName("MI_Public_Sex_Offender_Registry_Check__c")]
+        public JsonElement? MiPublicSexOffenderRegistryCheckRaw { get; set; }
+
+        [JsonPropertyName("National_Sex_Offender_Registry_Check__c")]
+        public JsonElement? NationalSexOffenderRegistryCheckRaw { get; set; }
+
+        [JsonPropertyName("Proof_of_Accreditation__c")]
+        public JsonElement? ProofOfAccreditationRaw { get; set; }
+
+        [JsonPropertyName("Disciplinary_status_with_regulatory_boar__c")]
+        public JsonElement? DisciplinaryStatusWithRegulatoryBoardRaw { get; set; }
+
+        [JsonPropertyName("At_least_five_year_history_of_organizati__c")]
+        public JsonElement? AtLeastFiveYearHistoryOfOrganizationalLiabilityRaw { get; set; }
+
+        [JsonPropertyName("On_Site_Quality_Assessment_Recredential__c")]
+        public JsonElement? OnSiteQualityAssessmentRecredentialingRaw { get; set; }
     }
 }

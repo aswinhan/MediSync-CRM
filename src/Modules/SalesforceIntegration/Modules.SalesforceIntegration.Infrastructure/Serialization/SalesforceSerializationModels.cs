@@ -10,6 +10,7 @@ public sealed class SalesforceCompositeRequestEnvelope
     public bool AllOrNone { get; set; } = true;
 
     [JsonPropertyName("collateSubrequests")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CollateSubrequests { get; set; }
 
     [JsonPropertyName("compositeRequest")]
@@ -148,8 +149,7 @@ public sealed class SalesforceCredentialingProfileSObject : SalesforceSObjectPay
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CyberLiabilityExpirationIfApplicable { get; set; }
 
-    [JsonPropertyName("Complete_ChangeLog__c")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore]
     public string? CompleteChangeLog { get; set; }
 
     [JsonPropertyName("Office_Address_Street_1__c")]
@@ -544,6 +544,8 @@ public sealed class SalesforcePrimarySourceVerificationSObject : SalesforceSObje
 
 public sealed class SalesforceContentVersionSObject : SalesforceSObjectPayload
 {
+    // Intentionally omitted on ContentVersion insert so FirstPublishLocationId is always
+    // populated for ContentVersionTriggerHandler.replaceCV (onBeforeInsert).
     [JsonPropertyName("ContentDocumentId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContentDocumentId { get; set; }

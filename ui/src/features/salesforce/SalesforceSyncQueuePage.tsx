@@ -96,7 +96,10 @@ interface SyncQueueTableRow {
   preFlightErrors: number;
   lastAttemptLabel: string;
   changeLogSummary: string;
+  errorCode?: string;
+  failedSubrequestReferenceId?: string;
   errorMessage?: string;
+  rawResponseExcerpt?: string;
   siteCount?: number;
   directServiceCount?: number;
 }
@@ -203,7 +206,10 @@ function mapQueueItem(item: SyncQueueItemDto, history: boolean): SyncQueueTableR
     preFlightErrors: item.validationErrorCount,
     lastAttemptLabel: item.lastActivityUtc ? formatUsDateTime(item.lastActivityUtc) : 'Awaiting Dispatch',
     changeLogSummary: item.changeLogSummary ?? item.errorMessage ?? 'No change summary provided.',
+    errorCode: item.errorCode ?? undefined,
+    failedSubrequestReferenceId: item.failedSubrequestReferenceId ?? undefined,
     errorMessage: item.errorMessage ?? undefined,
+    rawResponseExcerpt: item.rawResponseExcerpt ?? undefined,
   };
 }
 
@@ -520,6 +526,18 @@ export function SalesforceSyncQueuePage() {
       const result = await moduleApi.batchPush(selectedReadyItems.map((item) => ({ entityType: item.entityType, entityId: item.entityId })));
       setRowSelection({});
       const hasFailures = result.data.failedCount > 0;
+      if (hasFailures) {
+        const failureDetails = result.data.results
+          .filter((item) => !item.succeeded)
+          .map((item) => {
+            const codePrefix = item.errorCode ? `[${item.errorCode}] ` : '';
+            return `${item.displayName}: ${codePrefix}${item.errorMessage ?? 'Salesforce sync failed.'}`;
+          })
+          .join(' | ');
+        if (failureDetails) {
+          setQueueError(failureDetails);
+        }
+      }
       showToast(
         `Batch sync completed: ${result.data.succeededCount} succeeded, ${result.data.failedCount} failed.`,
         hasFailures ? TOAST_VARIANT.WARNING : TOAST_VARIANT.SUCCESS,
@@ -639,7 +657,16 @@ export function SalesforceSyncQueuePage() {
                 : item.readinessStatus === 'amendment'
                   ? BADGE_VARIANT.DRAFT
                   : BADGE_VARIANT.ERROR;
-            return <StatusBadge variant={badgeVariant} label={item.readinessLabel} />;
+            return (
+              <div className="flex flex-col gap-0.5">
+                <StatusBadge variant={badgeVariant} label={item.readinessLabel} />
+                {item.readinessStatus === 'failed' && (item.failedSubrequestReferenceId || item.errorCode) && (
+                  <span className="mono-id text-micro text-on-error-subtle truncate max-w-52" title={item.errorMessage}>
+                    {[item.failedSubrequestReferenceId, item.errorCode].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </div>
+            );
           },
         }),
         columnHelper.accessor('dispatchTierLabel', {
@@ -1233,7 +1260,37 @@ export function SalesforceSyncQueuePage() {
             {preflightError && (
               <div role="alert" className="rounded-lg border border-error/40 bg-error-subtle p-md text-body-sm text-on-error-subtle">
                 <p className="font-medium">Pre-Flight / Dispatch Error</p>
-                <p className="mt-xs">{preflightError}</p>
+                <p className="mt-xs whitespace-pre-wrap break-words font-mono text-body-xs">{preflightError}</p>
+              </div>
+            )}
+            {inspectedRow.readinessStatus === 'failed' && inspectedRow.errorMessage && (
+              <div role="alert" className="rounded-lg border border-error/40 bg-error-subtle p-md text-body-sm text-on-error-subtle space-y-xs">
+                <div className="flex flex-wrap items-center justify-between gap-xs">
+                  <p className="font-medium">Last Salesforce Subrequest Failure</p>
+                  <div className="flex flex-wrap items-center gap-xs">
+                    {inspectedRow.failedSubrequestReferenceId && (
+                      <span className="mono-id rounded bg-surface px-1.5 py-0.5 text-micro font-semibold text-on-error-subtle">
+                        {inspectedRow.failedSubrequestReferenceId}
+                      </span>
+                    )}
+                    {inspectedRow.errorCode && (
+                      <span className="mono-id rounded bg-surface px-1.5 py-0.5 text-micro font-semibold text-on-error-subtle">
+                        {inspectedRow.errorCode}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <p className="whitespace-pre-wrap break-words font-mono text-body-xs">{inspectedRow.errorMessage}</p>
+                {inspectedRow.rawResponseExcerpt && (
+                  <details className="pt-xs">
+                    <summary className="cursor-pointer font-label text-label-sm underline">
+                      Raw Salesforce Response Excerpt
+                    </summary>
+                    <pre className="mt-xs max-h-40 overflow-auto rounded bg-surface p-xs text-micro mono-id whitespace-pre-wrap break-words">
+                      {inspectedRow.rawResponseExcerpt}
+                    </pre>
+                  </details>
+                )}
               </div>
             )}
             {preflight && !inspectedRow.isHistory && (

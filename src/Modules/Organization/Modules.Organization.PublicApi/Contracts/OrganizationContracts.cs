@@ -98,7 +98,8 @@ public sealed record OrganizationDocumentDto(
 
 public sealed record OrganizationSubmissionDetailsDto(
     string? SubmittedByEmail,
-    string? SalesforceProfileId);
+    string? SalesforceProfileId,
+    string? SalesforceRecordTypeId = null);
 
 public sealed record OrganizationDetailsSectionDto(
     string? LegalOrganizationName,
@@ -276,7 +277,9 @@ public sealed record ApplyOrganizationSyncResultRequest(
 
 public sealed record ApplyOrganizationPullRequest(
     string SalesforceProfileId,
-    OrganizationDocumentDto PulledDocument);
+    OrganizationDocumentDto PulledDocument,
+    Guid? TargetProfileId = null,
+    IReadOnlyCollection<string>? PopulatedFields = null);
 
 public sealed record OrganizationSyncQueueCandidateDto(
     Guid Id,

@@ -255,9 +255,13 @@ export function PractitionerWizardPage() {
     if (!cleanId) return;
     setIsActionSubmitting(true);
     try {
+      if (isHydrated && activeProfileId) {
+        await persistDraftNow();
+      }
       const pullResult = await credentialingApi.pullFromSalesforce(
         'Practitioner',
         cleanId,
+        activeProfileId ?? undefined,
       );
       if (pullResult.localProfileId) {
         const refreshed = await credentialingApi.getPractitioner(

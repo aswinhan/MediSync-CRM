@@ -153,7 +153,7 @@ export function PreFlightSyncDrawer({
         {pushErrorMessage && (
           <div role="alert" className="rounded-md border border-error/40 bg-error-subtle p-3 text-body-sm text-error">
             <p className="font-medium">Salesforce Sync Error</p>
-            <p className="mt-1">{pushErrorMessage}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words font-mono text-body-xs">{pushErrorMessage}</p>
           </div>
         )}
         {preflightError && <p role="alert" className="rounded-md bg-error-subtle p-3 text-body-sm text-error">{preflightError}</p>}

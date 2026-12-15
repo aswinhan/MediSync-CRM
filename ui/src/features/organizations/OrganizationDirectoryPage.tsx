@@ -51,6 +51,8 @@ import { extractApiErrorMessage } from '../../services/apiClient';
 import {
   credentialingApi,
   formatRelativeTimeFromUtc,
+  formatSalesforcePushError,
+  isSalesforcePushFailure,
   normalizeProfileStatusLabel,
   normalizePsvStatusLabel,
   normalizeSyncStatusLabel,
@@ -371,9 +373,10 @@ export function OrganizationDirectoryPage() {
           'Organization',
           record.id,
         );
-        if (result.errorMessage) {
+        if (isSalesforcePushFailure(result)) {
+          const formattedError = formatSalesforcePushError(result);
           showToast(
-            `Salesforce sync failed: ${result.errorMessage}`,
+            `Salesforce sync failed: ${formattedError}`,
             TOAST_VARIANT.ERROR,
           );
         } else {

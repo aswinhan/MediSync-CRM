@@ -36,7 +36,8 @@ public sealed record SalesforceDispatchOutcome(
     IReadOnlyList<SalesforceCreatedRecordDto> CreatedRecords,
     IReadOnlyDictionary<Guid, string>? DocumentToContentVersionIdMap = null,
     IReadOnlyList<string>? FailedFields = null,
-    string? RejectedValue = null);
+    string? RejectedValue = null,
+    string? AssociatedProviderId = null);
 
 public sealed class SalesforceCompositeEngine(
     SalesforceApiClient apiClient,
@@ -45,12 +46,14 @@ public sealed class SalesforceCompositeEngine(
     IOrganizationModuleApi organizationModuleApi,
     IDocumentsModuleApi documentsModuleApi,
     IAuditModuleApi auditModuleApi,
-    IOptionsMonitor<SalesforceOptions>? optionsMonitor = null)
+    IOptionsMonitor<SalesforceOptions>? optionsMonitor = null,
+    ILogger<SalesforceCompositeEngine>? logger = null)
 {
     public const long MaxInlinePayloadBytes = 25L * 1024L * 1024L;
     private const int StandardCompositeMaxSubrequests = 25;
     private const int MaxCompleteChangeLogLength = 32_000;
-    private const string PractitionerLicenseRecordTypeId = "0128z0000004TU4AAM";
+    private const int MaxContentVersionTitleLength = 255;
+    private const int MaxRawResponseExcerptLength = 4_000;
     private const string ApiPrefix = "/services/data/v59.0";
 
     public async Task<Result<SalesforceExecutionPlan>> BuildExecutionPlanAsync(
@@ -225,8 +228,9 @@ public sealed class SalesforceCompositeEngine(
             updatedDocumentTypes,
             isAmendment);
 
-        var profileRecordTypeId = ResolveRecordTypeId(recordTypes, "Credentialing_Profile__c", "Practitioner");
-        var licenseRecordTypeId = PractitionerLicenseRecordTypeId;
+        var salesforceOptions = optionsMonitor?.CurrentValue;
+        var profileRecordTypeId = ResolveConfiguredProfileRecordTypeId(salesforceOptions, isPractitioner: true);
+        var licenseRecordTypeId = ResolvePractitionerLicenseRecordTypeId(salesforceOptions, recordTypes);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var malpracticeStatus = string.Equals(doc.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage, "Yes", StringComparison.OrdinalIgnoreCase) &&
@@ -294,6 +298,7 @@ public sealed class SalesforceCompositeEngine(
         AddProfileField(profileSObject, "History_of_felony_convictions__c", doc.DisclosuresAndAttestations.HistoryOfFelonyConvictions);
         AddProfileField(profileSObject, "History_of_loss_or_limitations_of_privil__c", doc.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges);
         AddProfileField(profileSObject, "Attestation_by_the_applicant_of_the_corr__c", doc.DisclosuresAndAttestations.AttestationSignature);
+        AddProfileField(profileSObject, "Complete_ChangeLog__c", changeLog);
 
         var childOperations = new List<(string ReferenceId, string ObjectApiName, SalesforceSObjectPayload Payload)>();
 
@@ -416,18 +421,8 @@ public sealed class SalesforceCompositeEngine(
         }
 
         var existingPsvId = existingPsvResult.ValueOrDefault;
-        var existingDocsResult = await ResolveExistingContentDocumentMapsAsync(
-            environment,
-            sfProfileId,
-            existingPsvId,
-            attachments,
-            cancellationToken);
-        if (existingDocsResult.IsFailure)
-        {
-            return existingDocsResult.Error;
-        }
-
-        var (existingProfileDocs, existingPsvDocs) = existingDocsResult.Value;
+        IReadOnlyDictionary<string, string> existingProfileDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<string, string> existingPsvDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var totalSubrequests = (string.IsNullOrWhiteSpace(existingPsvId) ? 4 : 3) +
             childOperations.Count +
             attachments.Count;
@@ -525,7 +520,8 @@ public sealed class SalesforceCompositeEngine(
             updatedDocumentTypes,
             isAmendment);
 
-        var profileRecordTypeId = ResolveRecordTypeId(recordTypes, "Credentialing_Profile__c", "Organization");
+        var salesforceOptions = optionsMonitor?.CurrentValue;
+        var profileRecordTypeId = ResolveConfiguredProfileRecordTypeId(salesforceOptions, isPractitioner: false);
 
         var docs = doc.OrganizationDocuments;
         var profileSObject = new SalesforceCredentialingProfileSObject
@@ -612,6 +608,7 @@ public sealed class SalesforceCompositeEngine(
         AddProfileField(profileSObject, "Org_malpractice_claims_SUD__c", disclosures.OrgMalpracticeClaimsSud.ToString());
         AddProfileField(profileSObject, "Explanation_org_malpractice_claims_SUD__c", disclosures.OrgMalpracticeClaimsSudExplanation);
         AddProfileField(profileSObject, "Attestation_by_the_applicant_of_the_corr__c", disclosures.AttestationSignature);
+        AddProfileField(profileSObject, "Complete_ChangeLog__c", changeLog);
 
         var childOperations = new List<(string ReferenceId, string ObjectApiName, SalesforceSObjectPayload Payload)>();
 
@@ -756,18 +753,8 @@ public sealed class SalesforceCompositeEngine(
         }
 
         var existingPsvId = existingPsvResult.ValueOrDefault;
-        var existingDocsResult = await ResolveExistingContentDocumentMapsAsync(
-            environment,
-            sfProfileId,
-            existingPsvId,
-            attachments,
-            cancellationToken);
-        if (existingDocsResult.IsFailure)
-        {
-            return existingDocsResult.Error;
-        }
-
-        var (existingProfileDocs, existingPsvDocs) = existingDocsResult.Value;
+        IReadOnlyDictionary<string, string> existingProfileDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<string, string> existingPsvDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var totalSubrequests = (string.IsNullOrWhiteSpace(existingPsvId) ? 4 : 3) +
             childOperations.Count +
             doc.ServiceLocations.Count +
@@ -823,6 +810,13 @@ public sealed class SalesforceCompositeEngine(
 
         if (httpResult.IsFailure)
         {
+            logger?.LogError(
+                "Salesforce Standard Composite HTTP dispatch failed for {EntityType} {EntityId} ({Environment}): {ErrorCode} - {ErrorMessage}",
+                plan.EntityType,
+                plan.EntityId,
+                plan.Environment,
+                httpResult.Error.Code,
+                httpResult.Error.Description);
             return httpResult.Error;
         }
 
@@ -833,6 +827,10 @@ public sealed class SalesforceCompositeEngine(
             {
                 DocumentToContentVersionIdMap = BuildInlineDocumentMap(plan, outcome.CreatedRecords),
             };
+        }
+        else
+        {
+            LogDispatchFailure(plan, outcome);
         }
 
         return Result.Success(outcome);
@@ -865,12 +863,20 @@ public sealed class SalesforceCompositeEngine(
 
         if (graphHttpResult.IsFailure)
         {
+            logger?.LogError(
+                "Salesforce Composite Graph HTTP dispatch failed for {EntityType} {EntityId} ({Environment}): {ErrorCode} - {ErrorMessage}",
+                plan.EntityType,
+                plan.EntityId,
+                plan.Environment,
+                graphHttpResult.Error.Code,
+                graphHttpResult.Error.Description);
             return graphHttpResult.Error;
         }
 
         var outcome = ParseCompositeGraphResponse(graphHttpResult.Value, plan.ExistingSalesforceProfileId, graphSubrequests);
         if (!outcome.OverallSuccess)
         {
+            LogDispatchFailure(plan, outcome);
             return Result.Success(outcome);
         }
 
@@ -905,41 +911,40 @@ public sealed class SalesforceCompositeEngine(
             .Select((attachment, index) => (
                 Attachment: attachment,
                 ReferenceId: $"credFile{index + 1}",
-                TargetId: resolvedProfileId,
-                ExistingDocMap: plan.ExistingProfileContentDocumentIdsByType))
+                TargetId: resolvedProfileId))
             .Concat(psvAttachments.Select((attachment, index) => (
                 Attachment: attachment,
                 ReferenceId: $"psvFile{index + 1}",
-                TargetId: resolvedPsvId ?? string.Empty,
-                ExistingDocMap: plan.ExistingPsvContentDocumentIdsByType)))
+                TargetId: resolvedPsvId ?? string.Empty)))
             .ToArray();
 
-        foreach (var (attachment, referenceId, targetId, existingDocMap) in multipartAttachments)
+        foreach (var (attachment, referenceId, targetId) in multipartAttachments)
         {
             if (string.IsNullOrWhiteSpace(targetId))
             {
-                return Result.Success(outcome with
+                var missingTargetOutcome = outcome with
                 {
                     OverallSuccess = false,
+                    FailedSubrequestReferenceId = referenceId,
                     ErrorCode = "Salesforce.MissingAttachmentTarget",
-                    ErrorMessage = $"Salesforce did not return the target record ID for {referenceId}.",
-                });
+                    ErrorMessage = FormatSubrequestErrorMessage(
+                        referenceId,
+                        "Salesforce.MissingAttachmentTarget",
+                        [],
+                        null,
+                        $"Salesforce did not return the target record ID for {referenceId}."),
+                };
+                LogDispatchFailure(plan, missingTargetOutcome);
+                return Result.Success(missingTargetOutcome);
             }
 
             var resolvedUcDocType = ResolvePlanDocumentType(plan, attachment);
-            string? existingContentDocId = null;
-            if (!existingDocMap.TryGetValue(resolvedUcDocType, out existingContentDocId))
-            {
-                existingDocMap.TryGetValue(attachment.UcDocumentTypeApiName, out existingContentDocId);
-            }
-
             var metadataOnly = CreateContentVersionSObject(
                 attachment,
                 resolvedUcDocType,
                 targetId,
-                plan.EntityDisplayName,
-                includeBase64Data: false,
-                existingContentDocId);
+                outcome.AssociatedProviderId,
+                includeBase64Data: false);
             var metadataJson = JsonSerializer.Serialize(metadataOnly);
             var rawBytes = Convert.FromBase64String(attachment.Base64VersionData);
 
@@ -952,36 +957,47 @@ public sealed class SalesforceCompositeEngine(
 
             if (uploadResult.IsFailure)
             {
-                return Result.Success(outcome with
+                var failedUploadOutcome = outcome with
                 {
                     OverallSuccess = false,
                     FailedSubrequestReferenceId = referenceId,
                     ErrorCode = uploadResult.Error.Code,
-                    ErrorMessage = uploadResult.Error.Description,
-                });
+                    ErrorMessage = FormatSubrequestErrorMessage(
+                        referenceId,
+                        uploadResult.Error.Code,
+                        [],
+                        null,
+                        uploadResult.Error.Description),
+                };
+                LogDispatchFailure(plan, failedUploadOutcome);
+                return Result.Success(failedUploadOutcome);
             }
 
             if (uploadResult.Value.StatusCode < 200 || uploadResult.Value.StatusCode >= 300)
             {
                 var (parsedCode, parsedMessage, parsedFields) = ParseErrorFromRawJson(uploadResult.Value.ResponseBody);
+                var effectiveErrorCode = parsedCode ?? "Salesforce.MultipartUploadFailed";
                 var rejectedValue = ResolveRejectedFieldValue(metadataOnly, parsedFields, parsedMessage);
                 var formattedMessage = FormatSubrequestErrorMessage(
                     referenceId,
+                    effectiveErrorCode,
                     parsedFields,
                     rejectedValue,
                     parsedMessage ?? $"Multipart ContentVersion upload failed ({uploadResult.Value.StatusCode}): {uploadResult.Value.ResponseBody}");
 
-                return Result.Success(outcome with
+                var uploadErrorOutcome = outcome with
                 {
                     OverallSuccess = false,
                     HttpStatusCode = uploadResult.Value.StatusCode,
                     FailedSubrequestReferenceId = referenceId,
-                    ErrorCode = parsedCode ?? "Salesforce.MultipartUploadFailed",
+                    ErrorCode = effectiveErrorCode,
                     ErrorMessage = formattedMessage,
-                    RawResponseExcerpt = Truncate(uploadResult.Value.ResponseBody, 1000),
+                    RawResponseExcerpt = Truncate(uploadResult.Value.ResponseBody, MaxRawResponseExcerptLength),
                     FailedFields = parsedFields,
                     RejectedValue = rejectedValue,
-                });
+                };
+                LogDispatchFailure(plan, uploadErrorOutcome);
+                return Result.Success(uploadErrorOutcome);
             }
 
             var contentVersionId = ExtractSingleCreateId(uploadResult.Value.ResponseBody);
@@ -1010,17 +1026,30 @@ public sealed class SalesforceCompositeEngine(
 
             if (finalizeResult.IsFailure || finalizeResult.Value.StatusCode >= 300)
             {
-                var errMsg = finalizeResult.IsFailure
-                    ? finalizeResult.Error.Description
-                    : $"PATCH Primary_Source_Verification__c finalize failed ({finalizeResult.Value.StatusCode})";
+                var (parsedCode, parsedMessage, parsedFields) = finalizeResult.IsFailure
+                    ? (finalizeResult.Error.Code, finalizeResult.Error.Description, (IReadOnlyList<string>)[])
+                    : ParseErrorFromRawJson(finalizeResult.Value.ResponseBody);
 
-                return Result.Success(outcome with
+                var effectiveCode = parsedCode ?? "Salesforce.PsvFinalizeFailed";
+                var rawErrMsg = parsedMessage ?? (finalizeResult.IsFailure
+                    ? finalizeResult.Error.Description
+                    : $"PATCH Primary_Source_Verification__c finalize failed ({finalizeResult.Value.StatusCode}): {finalizeResult.Value.ResponseBody}");
+
+                var finalizeOutcome = outcome with
                 {
                     OverallSuccess = false,
-                    ErrorCode = "Salesforce.PsvFinalizeFailed",
-                    ErrorMessage = errMsg,
+                    HttpStatusCode = finalizeResult.IsFailure ? outcome.HttpStatusCode : finalizeResult.Value.StatusCode,
+                    FailedSubrequestReferenceId = "updatePSVRecord",
+                    ErrorCode = effectiveCode,
+                    ErrorMessage = FormatSubrequestErrorMessage("updatePSVRecord", effectiveCode, parsedFields, null, rawErrMsg),
+                    RawResponseExcerpt = finalizeResult.IsFailure
+                        ? outcome.RawResponseExcerpt
+                        : Truncate(finalizeResult.Value.ResponseBody, MaxRawResponseExcerptLength),
+                    FailedFields = parsedFields.Count > 0 ? parsedFields : null,
                     CreatedRecords = createdList,
-                });
+                };
+                LogDispatchFailure(plan, finalizeOutcome);
+                return Result.Success(finalizeOutcome);
             }
         }
 
@@ -1089,8 +1118,7 @@ public sealed class SalesforceCompositeEngine(
                 "credFile",
                 "@{thisCredentialingProfile.Id}",
                 "@{thisCredentialingProfile.Provider_Name__c}",
-                includeBase64Data,
-                plan.ExistingProfileContentDocumentIdsByType);
+                includeBase64Data);
         }
 
         var psvUpdate = CreatePsvUpdatePayload(plan.PsvPayload);
@@ -1130,7 +1158,8 @@ public sealed class SalesforceCompositeEngine(
         }
         else
         {
-            var escapedPsvId = Uri.EscapeDataString(plan.ExistingPsvId);
+            var trimmedPsvId = plan.ExistingPsvId.Trim();
+            var escapedPsvId = Uri.EscapeDataString(trimmedPsvId);
             list.Add(new SalesforceCompositeSubrequest
             {
                 Method = "PATCH",
@@ -1146,10 +1175,9 @@ public sealed class SalesforceCompositeEngine(
                     plan,
                     psvAttachments,
                     "psvFile",
-                    plan.ExistingPsvId,
+                    trimmedPsvId,
                     "@{thisCredentialingProfile.Provider_Name__c}",
-                    includeBase64Data,
-                    plan.ExistingPsvContentDocumentIdsByType);
+                    includeBase64Data);
             }
         }
 
@@ -1226,19 +1254,12 @@ public sealed class SalesforceCompositeEngine(
         string referencePrefix,
         string linkedEntityId,
         string? associatedProvider,
-        bool includeBase64Data,
-        IReadOnlyDictionary<string, string>? existingContentDocumentIdsByType = null)
+        bool includeBase64Data)
     {
         for (var index = 0; index < attachments.Count; index++)
         {
             var attachment = attachments[index];
             var resolvedUcDocType = ResolvePlanDocumentType(plan, attachment);
-            string? existingContentDocumentId = null;
-            if (existingContentDocumentIdsByType is not null &&
-                !existingContentDocumentIdsByType.TryGetValue(resolvedUcDocType, out existingContentDocumentId))
-            {
-                existingContentDocumentIdsByType.TryGetValue(attachment.UcDocumentTypeApiName, out existingContentDocumentId);
-            }
 
             requests.Add(new SalesforceCompositeSubrequest
             {
@@ -1250,8 +1271,7 @@ public sealed class SalesforceCompositeEngine(
                     resolvedUcDocType,
                     linkedEntityId,
                     associatedProvider,
-                    includeBase64Data,
-                    existingContentDocumentId),
+                    includeBase64Data),
             });
         }
     }
@@ -1297,19 +1317,45 @@ public sealed class SalesforceCompositeEngine(
         string resolvedUcDocumentType,
         string linkedEntityId,
         string? associatedProvider,
-        bool includeBase64Data,
-        string? existingContentDocumentId = null)
+        bool includeBase64Data)
     {
-        var hasExistingContentDoc = !string.IsNullOrWhiteSpace(existingContentDocumentId);
+        if (string.IsNullOrWhiteSpace(linkedEntityId))
+        {
+            throw new InvalidOperationException(
+                $"ContentVersion attachment '{attachment.Title}' requires a non-empty FirstPublishLocationId / LinkedEntityId__c.");
+        }
+
+        if (string.IsNullOrWhiteSpace(resolvedUcDocumentType))
+        {
+            throw new InvalidOperationException(
+                $"ContentVersion attachment '{attachment.Title}' requires a non-empty UC_Document_Type__c.");
+        }
+
+        var normalizedLinkedEntityId = linkedEntityId.Trim();
+        var normalizedTitle = !string.IsNullOrWhiteSpace(attachment.Title)
+            ? attachment.Title.Trim()
+            : attachment.PathOnClient.Trim();
+        if (normalizedTitle.Length > MaxContentVersionTitleLength)
+        {
+            normalizedTitle = normalizedTitle[..MaxContentVersionTitleLength];
+        }
+
+        var normalizedPath = !string.IsNullOrWhiteSpace(attachment.PathOnClient)
+            ? attachment.PathOnClient.Trim()
+            : normalizedTitle;
+
+        // Never populate ContentDocumentId on insert: ContentVersionTriggerHandler.replaceCV
+        // runs onBeforeInsert and queries ContentDocumentLink using FirstPublishLocationId,
+        // throwing System.QueryException if FirstPublishLocationId is null/omitted.
         return new()
         {
-            ContentDocumentId = hasExistingContentDoc ? existingContentDocumentId : null,
-            FirstPublishLocationId = hasExistingContentDoc ? null : linkedEntityId,
-            LinkedEntityId = linkedEntityId,
-            AssociatedProvider = associatedProvider,
-            UcDocumentType = resolvedUcDocumentType,
-            Title = attachment.Title,
-            PathOnClient = attachment.PathOnClient,
+            ContentDocumentId = null,
+            FirstPublishLocationId = normalizedLinkedEntityId,
+            LinkedEntityId = normalizedLinkedEntityId,
+            AssociatedProvider = string.IsNullOrWhiteSpace(associatedProvider) ? null : associatedProvider.Trim(),
+            UcDocumentType = resolvedUcDocumentType.Trim(),
+            Title = normalizedTitle,
+            PathOnClient = normalizedPath,
             VersionData = includeBase64Data
                 ? attachment.Base64VersionData
                 : attachment.IsBlobMissing
@@ -1366,112 +1412,6 @@ public sealed class SalesforceCompositeEngine(
         }
 
         return Result.Success<string?>(null);
-    }
-
-    private async Task<Result<(IReadOnlyDictionary<string, string> ProfileDocs, IReadOnlyDictionary<string, string> PsvDocs)>> ResolveExistingContentDocumentMapsAsync(
-        SalesforceEnvironmentCode environment,
-        string salesforceProfileId,
-        string? existingPsvId,
-        IReadOnlyList<HydratedBase64DocumentDto> attachments,
-        CancellationToken cancellationToken)
-    {
-        IReadOnlyDictionary<string, string> profileDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        IReadOnlyDictionary<string, string> psvDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        if (attachments.Any(item => item.DocumentCategory == DocumentCategoryCode.CvoApplication))
-        {
-            var profileDocsResult = await QueryExistingContentDocumentIdsByTypeAsync(
-                environment,
-                salesforceProfileId,
-                cancellationToken);
-            if (profileDocsResult.IsFailure)
-            {
-                return profileDocsResult.Error;
-            }
-
-            profileDocs = profileDocsResult.Value;
-        }
-
-        if (!string.IsNullOrWhiteSpace(existingPsvId) &&
-            attachments.Any(item => item.DocumentCategory == DocumentCategoryCode.PsvVerification))
-        {
-            var psvDocsResult = await QueryExistingContentDocumentIdsByTypeAsync(
-                environment,
-                existingPsvId,
-                cancellationToken);
-            if (psvDocsResult.IsFailure)
-            {
-                return psvDocsResult.Error;
-            }
-
-            psvDocs = psvDocsResult.Value;
-        }
-
-        return Result.Success((profileDocs, psvDocs));
-    }
-
-    private async Task<Result<IReadOnlyDictionary<string, string>>> QueryExistingContentDocumentIdsByTypeAsync(
-        SalesforceEnvironmentCode environment,
-        string linkedEntityId,
-        CancellationToken cancellationToken)
-    {
-        var escapedEntityId = EscapeSoqlLiteral(linkedEntityId);
-        var soql = $"SELECT ContentDocumentId, ContentDocument.LatestPublishedVersion.UC_Document_Type__c FROM ContentDocumentLink WHERE LinkedEntityId = '{escapedEntityId}'";
-        var path = $"{ApiPrefix}/query/?q={Uri.EscapeDataString(soql)}";
-
-        var httpResult = await apiClient.GetAsync(environment, path, cancellationToken);
-        if (httpResult.IsFailure)
-        {
-            return httpResult.Error;
-        }
-
-        if (httpResult.Value.StatusCode < 200 || httpResult.Value.StatusCode >= 300)
-        {
-            return Error.Failure(
-                "Salesforce.ContentDocumentQueryFailed",
-                $"Salesforce SOQL query for ContentDocumentLink failed ({httpResult.Value.StatusCode}): {httpResult.Value.ResponseBody}");
-        }
-
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrWhiteSpace(httpResult.Value.ResponseBody))
-        {
-            return Result.Success<IReadOnlyDictionary<string, string>>(map);
-        }
-
-        using var document = JsonDocument.Parse(httpResult.Value.ResponseBody);
-        if (!document.RootElement.TryGetProperty("records", out var recordsEl) ||
-            recordsEl.ValueKind != JsonValueKind.Array)
-        {
-            return Result.Success<IReadOnlyDictionary<string, string>>(map);
-        }
-
-        foreach (var record in recordsEl.EnumerateArray())
-        {
-            var contentDocumentId = GetString(record, "ContentDocumentId");
-            if (string.IsNullOrWhiteSpace(contentDocumentId))
-            {
-                continue;
-            }
-
-            string? ucDocumentType = null;
-            if (record.TryGetProperty("ContentDocument", out var contentDocEl) &&
-                contentDocEl.ValueKind == JsonValueKind.Object &&
-                contentDocEl.TryGetProperty("LatestPublishedVersion", out var latestVerEl) &&
-                latestVerEl.ValueKind == JsonValueKind.Object)
-            {
-                ucDocumentType = GetString(latestVerEl, "UC_Document_Type__c");
-            }
-
-            ucDocumentType ??= GetString(record, "UC_Document_Type__c");
-
-            if (!string.IsNullOrWhiteSpace(ucDocumentType) &&
-                !map.ContainsKey(ucDocumentType.Trim()))
-            {
-                map[ucDocumentType.Trim()] = contentDocumentId.Trim();
-            }
-        }
-
-        return Result.Success<IReadOnlyDictionary<string, string>>(map);
     }
 
     private static string EscapeSoqlLiteral(string rawValue) =>
@@ -1583,6 +1523,27 @@ public sealed class SalesforceCompositeEngine(
             OrganizationPsvStatusCode.Expired => "Expired",
             _ => "In-Progress",
         };
+
+    private static string? ResolveConfiguredProfileRecordTypeId(
+        SalesforceOptions? options,
+        bool isPractitioner)
+    {
+        var specific = isPractitioner
+            ? options?.PractitionerProfileRecordTypeId
+            : options?.OrganizationProfileRecordTypeId;
+
+        return NormalizeOptionalId(specific) ?? NormalizeOptionalId(options?.CredentialingProfileRecordTypeId);
+    }
+
+    private static string ResolvePractitionerLicenseRecordTypeId(
+        SalesforceOptions? options,
+        IReadOnlyList<SalesforceRecordTypeItemDto> recordTypes) =>
+        NormalizeOptionalId(options?.PractitionerLicenseRecordTypeId)
+        ?? ResolveRecordTypeId(recordTypes, SalesforceConstants.PractitionerLicensesCertifications, "License")
+        ?? SalesforceConstants.LicenseCertificationRecordTypeId;
+
+    private static string? NormalizeOptionalId(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string? ResolveRecordTypeId(
         IReadOnlyList<SalesforceRecordTypeItemDto> recordTypes,
@@ -1753,7 +1714,7 @@ public sealed class SalesforceCompositeEngine(
             : summary[..MaxCompleteChangeLogLength];
     }
 
-    private static SalesforceDispatchOutcome ParseCompositeResponse(
+    internal static SalesforceDispatchOutcome ParseCompositeResponse(
         SalesforceRawHttpResult rawHttpResult,
         string? fallbackProfileId,
         IReadOnlyList<SalesforceCompositeSubrequest>? sentSubrequests = null)
@@ -1784,20 +1745,32 @@ public sealed class SalesforceCompositeEngine(
                 sentSubrequests);
         }
 
-        var excerpt = Truncate(rawHttpResult.ResponseBody, 1000);
+        var (parsedCode, parsedMessage, parsedFields) = ExtractErrorFromObjectOrArray(document.RootElement);
+        var excerpt = Truncate(rawHttpResult.ResponseBody, MaxRawResponseExcerptLength);
+        var effectiveCode = rawHttpResult.IsRateLimitExceeded
+            ? "REQUEST_LIMIT_EXCEEDED"
+            : parsedCode ?? "Salesforce.HttpError";
+        var formattedError = FormatSubrequestErrorMessage(
+            null,
+            effectiveCode,
+            parsedFields,
+            null,
+            parsedMessage ?? $"Salesforce composite request failed ({rawHttpResult.StatusCode}): {excerpt}");
+
         return new SalesforceDispatchOutcome(
             false,
             false,
             rawHttpResult.StatusCode,
             fallbackProfileId,
             null,
-            rawHttpResult.IsRateLimitExceeded ? "REQUEST_LIMIT_EXCEEDED" : "Salesforce.HttpError",
-            $"Salesforce composite request failed ({rawHttpResult.StatusCode}): {excerpt}",
+            effectiveCode,
+            formattedError,
             excerpt,
-            []);
+            [],
+            FailedFields: parsedFields.Count > 0 ? parsedFields : null);
     }
 
-    private static SalesforceDispatchOutcome ParseCompositeGraphResponse(
+    internal static SalesforceDispatchOutcome ParseCompositeGraphResponse(
         SalesforceRawHttpResult rawHttpResult,
         string? fallbackProfileId,
         IReadOnlyList<SalesforceCompositeSubrequest>? sentSubrequests = null)
@@ -1836,17 +1809,29 @@ public sealed class SalesforceCompositeEngine(
             }
         }
 
-        var excerpt = Truncate(rawHttpResult.ResponseBody, 1000);
+        var (parsedCode, parsedMessage, parsedFields) = ExtractErrorFromObjectOrArray(document.RootElement);
+        var excerpt = Truncate(rawHttpResult.ResponseBody, MaxRawResponseExcerptLength);
+        var effectiveCode = rawHttpResult.IsRateLimitExceeded
+            ? "REQUEST_LIMIT_EXCEEDED"
+            : parsedCode ?? "Salesforce.GraphError";
+        var formattedError = FormatSubrequestErrorMessage(
+            null,
+            effectiveCode,
+            parsedFields,
+            null,
+            parsedMessage ?? $"Salesforce composite graph failed ({rawHttpResult.StatusCode}): {excerpt}");
+
         return new SalesforceDispatchOutcome(
             false,
             false,
             rawHttpResult.StatusCode,
             fallbackProfileId,
             null,
-            rawHttpResult.IsRateLimitExceeded ? "REQUEST_LIMIT_EXCEEDED" : "Salesforce.GraphError",
-            $"Salesforce composite graph failed ({rawHttpResult.StatusCode}): {excerpt}",
+            effectiveCode,
+            formattedError,
             excerpt,
-            []);
+            [],
+            FailedFields: parsedFields.Count > 0 ? parsedFields : null);
     }
 
     private static SalesforceDispatchOutcome ParseCompositeItems(
@@ -1858,6 +1843,7 @@ public sealed class SalesforceCompositeEngine(
     {
         var createdRecords = new List<SalesforceCreatedRecordDto>();
         string? profileId = fallbackProfileId;
+        string? associatedProviderId = null;
         string? rootFailureRefId = null;
         string? rootErrorCode = null;
         string? rootErrorMessage = null;
@@ -1895,7 +1881,7 @@ public sealed class SalesforceCompositeEngine(
                             {
                                 hasProcessingHalted = true;
                             }
-                            else if (rootErrorCode is null)
+                            else if (rootFailureRefId is null)
                             {
                                 rootFailureRefId = $"{referenceId}[{batchIndex - 1}]";
                                 rootErrorCode = errCode;
@@ -1918,10 +1904,21 @@ public sealed class SalesforceCompositeEngine(
                 }
 
                 var createdId = bodyElement.ValueKind == JsonValueKind.Object ? GetString(bodyElement, "id") : null;
-                if (string.Equals(referenceId, "thisCredentialingProfile", StringComparison.OrdinalIgnoreCase) &&
-                    !string.IsNullOrWhiteSpace(createdId))
+                if (string.Equals(referenceId, "thisCredentialingProfile", StringComparison.OrdinalIgnoreCase))
                 {
-                    profileId = createdId;
+                    if (!string.IsNullOrWhiteSpace(createdId))
+                    {
+                        profileId = createdId;
+                    }
+
+                    if (bodyElement.ValueKind == JsonValueKind.Object)
+                    {
+                        var providerNameId = GetString(bodyElement, "Provider_Name__c");
+                        if (!string.IsNullOrWhiteSpace(providerNameId))
+                        {
+                            associatedProviderId = providerNameId.Trim();
+                        }
+                    }
                 }
 
                 createdRecords.Add(new SalesforceCreatedRecordDto(
@@ -1939,7 +1936,7 @@ public sealed class SalesforceCompositeEngine(
                 {
                     hasProcessingHalted = true;
                 }
-                else if (rootErrorCode is null)
+                else if (rootFailureRefId is null)
                 {
                     rootFailureRefId = referenceId;
                     rootErrorCode = errorCode;
@@ -1952,11 +1949,13 @@ public sealed class SalesforceCompositeEngine(
         if (hasAnyFailure)
         {
             var rolledBack = hasProcessingHalted || createdRecords.Count > 0;
+            var effectiveErrorCode = rootErrorCode ?? "Salesforce.CompositeFailure";
             var failedPayload = sentSubrequests?.FirstOrDefault(req =>
                 string.Equals(req.ReferenceId, rootFailureRefId, StringComparison.OrdinalIgnoreCase))?.Body;
             var rejectedValue = ResolveRejectedFieldValue(failedPayload, rootFailedFields, rootErrorMessage);
             var formattedMessage = FormatSubrequestErrorMessage(
                 rootFailureRefId,
+                effectiveErrorCode,
                 rootFailedFields,
                 rejectedValue,
                 rootErrorMessage ?? "Salesforce transaction failed and rolled back.");
@@ -1967,12 +1966,13 @@ public sealed class SalesforceCompositeEngine(
                 HttpStatusCode: topLevelStatusCode,
                 SalesforceProfileId: rolledBack ? fallbackProfileId : profileId,
                 FailedSubrequestReferenceId: rootFailureRefId,
-                ErrorCode: rootErrorCode ?? "Salesforce.CompositeFailure",
+                ErrorCode: effectiveErrorCode,
                 ErrorMessage: formattedMessage,
-                RawResponseExcerpt: Truncate(rawBody, 1000),
+                RawResponseExcerpt: Truncate(rawBody, MaxRawResponseExcerptLength),
                 CreatedRecords: rolledBack ? [] : createdRecords,
                 FailedFields: rootFailedFields.Count > 0 ? rootFailedFields : null,
-                RejectedValue: rejectedValue);
+                RejectedValue: rejectedValue,
+                AssociatedProviderId: associatedProviderId);
         }
 
         return new SalesforceDispatchOutcome(
@@ -1983,8 +1983,9 @@ public sealed class SalesforceCompositeEngine(
             FailedSubrequestReferenceId: null,
             ErrorCode: null,
             ErrorMessage: null,
-            RawResponseExcerpt: Truncate(rawBody, 1000),
-            CreatedRecords: createdRecords);
+            RawResponseExcerpt: Truncate(rawBody, MaxRawResponseExcerptLength),
+            CreatedRecords: createdRecords,
+            AssociatedProviderId: associatedProviderId);
     }
 
     private static (string? ErrorCode, string? Message, IReadOnlyList<string> Fields) ParseErrorFromRawJson(string? responseBody)
@@ -2009,13 +2010,36 @@ public sealed class SalesforceCompositeEngine(
     {
         if (element.ValueKind == JsonValueKind.Array)
         {
+            string? primaryCode = null;
+            var messages = new List<string>();
+            var fields = new List<string>();
+
             foreach (var entry in element.EnumerateArray())
             {
-                var (code, message, fields) = ExtractErrorFromObjectOrArray(entry);
-                if (!string.IsNullOrWhiteSpace(code) || !string.IsNullOrWhiteSpace(message))
+                var (code, message, entryFields) = ExtractErrorFromObjectOrArray(entry);
+                if (primaryCode is null && !string.IsNullOrWhiteSpace(code))
                 {
-                    return (code, message, fields);
+                    primaryCode = code;
                 }
+
+                if (!string.IsNullOrWhiteSpace(message) &&
+                    !messages.Contains(message, StringComparer.Ordinal))
+                {
+                    messages.Add(message);
+                }
+
+                foreach (var field in entryFields)
+                {
+                    if (!fields.Contains(field, StringComparer.OrdinalIgnoreCase))
+                    {
+                        fields.Add(field);
+                    }
+                }
+            }
+
+            if (primaryCode is not null || messages.Count > 0)
+            {
+                return (primaryCode, messages.Count > 0 ? string.Join(" | ", messages) : null, fields);
             }
         }
         else if (element.ValueKind == JsonValueKind.Object)
@@ -2023,12 +2047,10 @@ public sealed class SalesforceCompositeEngine(
             if (element.TryGetProperty("errors", out var errorsArray) &&
                 errorsArray.ValueKind == JsonValueKind.Array)
             {
-                foreach (var nestedError in errorsArray.EnumerateArray())
+                var (nestedCode, nestedMsg, nestedFields) = ExtractErrorFromObjectOrArray(errorsArray);
+                if (nestedCode is not null || !string.IsNullOrWhiteSpace(nestedMsg))
                 {
-                    var code = GetString(nestedError, "statusCode") ?? GetString(nestedError, "errorCode");
-                    var msg = GetString(nestedError, "message");
-                    var nestedFields = ExtractFieldsArray(nestedError);
-                    return (code, msg, nestedFields);
+                    return (nestedCode, nestedMsg, nestedFields);
                 }
             }
 
@@ -2038,6 +2060,14 @@ public sealed class SalesforceCompositeEngine(
             if (!string.IsNullOrWhiteSpace(directCode) || !string.IsNullOrWhiteSpace(directMsg))
             {
                 return (directCode, directMsg, directFields);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.String)
+        {
+            var text = element.GetString();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                return (null, text, []);
             }
         }
 
@@ -2107,6 +2137,7 @@ public sealed class SalesforceCompositeEngine(
 
     private static string FormatSubrequestErrorMessage(
         string? referenceId,
+        string? errorCode,
         IReadOnlyList<string> failedFields,
         string? rejectedValue,
         string rawMessage)
@@ -2115,6 +2146,12 @@ public sealed class SalesforceCompositeEngine(
         if (!string.IsNullOrWhiteSpace(referenceId))
         {
             contextParts.Add($"Subrequest '{referenceId}'");
+        }
+
+        if (!string.IsNullOrWhiteSpace(errorCode) &&
+            !rawMessage.Contains(errorCode, StringComparison.OrdinalIgnoreCase))
+        {
+            contextParts.Add(errorCode);
         }
 
         if (failedFields.Count > 0)
@@ -2130,6 +2167,53 @@ public sealed class SalesforceCompositeEngine(
         return contextParts.Count > 0
             ? $"{string.Join(" · ", contextParts)}: {rawMessage}"
             : rawMessage;
+    }
+
+    private void LogDispatchFailure(SalesforceExecutionPlan plan, SalesforceDispatchOutcome outcome)
+    {
+        if (logger is null)
+        {
+            return;
+        }
+
+        var apexLocation = ExtractApexLocation(outcome.ErrorMessage ?? outcome.RawResponseExcerpt);
+        var failedFields = outcome.FailedFields is { Count: > 0 }
+            ? string.Join(", ", outcome.FailedFields)
+            : "(none)";
+
+        logger.LogError(
+            "Salesforce composite push failed for {EntityType} {EntityId} (ProfileId={SalesforceProfileId}, Env={Environment}, Tier={DispatchTier}, HttpStatus={HttpStatusCode}, RolledBack={AllOrNoneRolledBack}, ReferenceId={FailedSubrequestReferenceId}, ErrorCode={ErrorCode}, FailedFields={FailedFields}, ApexLocation={ApexLocation}): {ErrorMessage} | Excerpt={RawResponseExcerpt}",
+            plan.EntityType,
+            plan.EntityId,
+            plan.ExistingSalesforceProfileId ?? outcome.SalesforceProfileId,
+            plan.Environment,
+            plan.DispatchTier,
+            outcome.HttpStatusCode,
+            outcome.AllOrNoneRolledBack,
+            outcome.FailedSubrequestReferenceId ?? "(top-level)",
+            outcome.ErrorCode ?? "Salesforce.CompositeFailure",
+            failedFields,
+            apexLocation ?? "(none)",
+            outcome.ErrorMessage,
+            outcome.RawResponseExcerpt);
+    }
+
+    internal static string? ExtractApexLocation(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return null;
+        }
+
+        var lines = message
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line =>
+                line.StartsWith("Class.", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("Trigger.", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        return lines.Length > 0 ? string.Join(" <- ", lines) : null;
     }
 
     private static string? ExtractSingleCreateId(string responseBody)

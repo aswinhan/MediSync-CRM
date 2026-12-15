@@ -293,20 +293,23 @@ public sealed class SalesforceSyncOrchestratorService(
                 ? SubmissionJobStatusCode.RolledBack
                 : SubmissionJobStatusCode.Failed;
 
+        var persistedErrorCode = ClampLength(outcome.ErrorCode, 128);
+        var persistedErrorMessage = ClampLength(outcome.ErrorMessage, 2000);
+
         await submissionsModuleApi.RecordOutcomeAsync(
             job.Id,
             new RecordSubmissionOutcomeRequest(
                 finalJobStatus,
                 outcome.SalesforceProfileId,
-                outcome.ErrorCode,
-                outcome.ErrorMessage,
+                persistedErrorCode,
+                persistedErrorMessage,
                 new SubmissionSalesforceResponseDto(
                     outcome.HttpStatusCode,
                     outcome.OverallSuccess,
                     outcome.AllOrNoneRolledBack,
                     outcome.FailedSubrequestReferenceId,
-                    outcome.ErrorCode,
-                    outcome.ErrorMessage,
+                    persistedErrorCode,
+                    persistedErrorMessage,
                     outcome.RawResponseExcerpt,
                     outcome.CreatedRecords.Select(created => new SubmissionCreatedRecordDto(
                         created.ReferenceId,
@@ -330,6 +333,10 @@ public sealed class SalesforceSyncOrchestratorService(
                 cancellationToken);
         }
 
+        var auditReason = outcome.OverallSuccess
+            ? $"Synced to Salesforce '{targetEnvironment}' as {outcome.SalesforceProfileId}"
+            : ClampLength($"Salesforce sync failed ({outcome.ErrorCode}): {outcome.ErrorMessage}", 1000)!;
+
         await auditModuleApi.RecordEventAsync(
             new RecordAuditEventRequest(
                 actorContext.ActorUserId,
@@ -342,9 +349,7 @@ public sealed class SalesforceSyncOrchestratorService(
                 entityType.ToString(),
                 entityId,
                 plan.EntityDisplayName,
-                outcome.OverallSuccess
-                    ? $"Synced to Salesforce '{targetEnvironment}' as {outcome.SalesforceProfileId}"
-                    : $"Salesforce sync failed ({outcome.ErrorCode}): {outcome.ErrorMessage}"),
+                auditReason),
             cancellationToken);
 
         return Result.Success(new SalesforcePushResponse(
@@ -374,6 +379,29 @@ public sealed class SalesforceSyncOrchestratorService(
         string clientIp,
         string correlationId,
         CancellationToken cancellationToken) =>
+        PullCredentialingProfileAsync(
+            entityType,
+            salesforceProfileId,
+            environment,
+            actorUserId,
+            actorEmail,
+            actorRoleSnapshot,
+            clientIp,
+            correlationId,
+            cancellationToken,
+            localProfileId: null);
+
+    public Task<Result<SalesforcePullResponse>> PullCredentialingProfileAsync(
+        SalesforceSyncEntityType entityType,
+        string salesforceProfileId,
+        SalesforceEnvironmentCode? environment,
+        Guid actorUserId,
+        string actorEmail,
+        string actorRoleSnapshot,
+        string clientIp,
+        string correlationId,
+        CancellationToken cancellationToken,
+        Guid? localProfileId) =>
         metadataService.PullCredentialingProfileAsync(
             entityType,
             salesforceProfileId,
@@ -383,7 +411,8 @@ public sealed class SalesforceSyncOrchestratorService(
             actorRoleSnapshot,
             clientIp,
             correlationId,
-            cancellationToken);
+            cancellationToken,
+            localProfileId);
 
     private async Task UpdateLocalEntitySyncStatusAsync(
         SalesforceSyncEntityType entityType,
@@ -413,4 +442,9 @@ public sealed class SalesforceSyncOrchestratorService(
                 cancellationToken);
         }
     }
+
+    private static string? ClampLength(string? value, int maxLength) =>
+        string.IsNullOrEmpty(value) || value.Length <= maxLength
+            ? value
+            : value[..maxLength];
 }

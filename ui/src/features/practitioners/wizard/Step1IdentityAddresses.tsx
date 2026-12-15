@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { AlertTriangle, CloudDownload } from 'lucide-react';
 import {
   Button,
@@ -9,7 +9,10 @@ import {
   FormInput,
   FormSelect,
 } from '../../../components/ui';
-import { PICKLIST_CATEGORIES } from '../../../constants/credentialingConstants';
+import {
+  normalizeUsStateCode,
+  PICKLIST_CATEGORIES,
+} from '../../../constants/credentialingConstants';
 import { useMasterData } from '../../../hooks/useMasterData';
 import {
   BUTTON_SIZE,
@@ -46,6 +49,10 @@ export function Step1IdentityAddresses({
     control,
     name: 'officeAddress',
   });
+  const homeAddress = useWatch({
+    control,
+    name: 'homeAddress',
+  });
   const salesforceProfileId = useWatch({
     control,
     name: 'salesforceProfileId',
@@ -60,11 +67,21 @@ export function Step1IdentityAddresses({
   });
 
   useEffect(() => {
-    if (!isSameAsOffice) {
+    if (!isSameAsOffice || !officeAddress) {
+      return;
+    }
+    const alreadyMatches =
+      homeAddress?.street1 === officeAddress.street1 &&
+      homeAddress?.street2 === officeAddress.street2 &&
+      homeAddress?.city === officeAddress.city &&
+      normalizeUsStateCode(homeAddress?.state) === normalizeUsStateCode(officeAddress.state) &&
+      homeAddress?.zipcode === officeAddress.zipcode &&
+      homeAddress?.county === officeAddress.county;
+    if (alreadyMatches) {
       return;
     }
     setValue('homeAddress', { ...officeAddress }, { shouldDirty: true });
-  }, [isSameAsOffice, officeAddress, setValue]);
+  }, [isSameAsOffice, officeAddress, homeAddress, setValue]);
 
   return (
     <div className="space-y-4">
@@ -282,13 +299,22 @@ export function Step1IdentityAddresses({
             {...register('officeAddress.city')}
           />
 
-          <FormSelect
-            label="State"
-            required
-            options={stateOptions}
-            placeholder="Select state..."
-            errorMessage={errors.officeAddress?.state?.message}
-            {...register('officeAddress.state')}
+          <Controller
+            control={control}
+            name="officeAddress.state"
+            render={({ field }) => (
+              <FormSelect
+                label="State"
+                required
+                options={stateOptions}
+                placeholder="Select state..."
+                errorMessage={errors.officeAddress?.state?.message}
+                name={field.name}
+                value={normalizeUsStateCode(field.value)}
+                onChange={(event) => field.onChange(event.target.value)}
+                onBlur={field.onBlur}
+              />
+            )}
           />
 
           <FormInput
@@ -374,14 +400,23 @@ export function Step1IdentityAddresses({
             {...register('homeAddress.city')}
           />
 
-          <FormSelect
-            label="State"
-            required={!isSameAsOffice}
-            disabled={isSameAsOffice}
-            options={stateOptions}
-            placeholder="Select state..."
-            errorMessage={errors.homeAddress?.state?.message}
-            {...register('homeAddress.state')}
+          <Controller
+            control={control}
+            name="homeAddress.state"
+            render={({ field }) => (
+              <FormSelect
+                label="State"
+                required={!isSameAsOffice}
+                disabled={isSameAsOffice}
+                options={stateOptions}
+                placeholder="Select state..."
+                errorMessage={errors.homeAddress?.state?.message}
+                name={field.name}
+                value={normalizeUsStateCode(field.value)}
+                onChange={(event) => field.onChange(event.target.value)}
+                onBlur={field.onBlur}
+              />
+            )}
           />
 
           <FormInput
