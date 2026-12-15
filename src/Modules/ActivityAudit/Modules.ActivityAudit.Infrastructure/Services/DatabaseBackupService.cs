@@ -184,18 +184,27 @@ public sealed class DatabaseBackupService(
                 "Resolved backup file path must stay within an allowed backup directory.");
         }
 
-        Directory.CreateDirectory(targetDirectory);
+        var translationResult = ResolveSqlExecutionPath(fullFilePath, allowedRoots);
+        if (translationResult.IsFailure)
+        {
+            return Result.Failure<DatabaseBackupHistoryDto>(translationResult.Error);
+        }
 
+        var (sqlExecutionPath, isContainerMapped) = translationResult.Value;
         var historyId = Guid.NewGuid();
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         var connectionString = ResolveConnectionString();
+        var sqlExecutionStarted = false;
 
         try
         {
+            Directory.CreateDirectory(targetDirectory);
+
+            sqlExecutionStarted = true;
             await sqlExecutor.ExecuteBackupAsync(
                 connectionString,
                 quotedDbName,
-                fullFilePath,
+                sqlExecutionPath,
                 request.UseCompression,
                 cancellationToken);
 
@@ -207,6 +216,8 @@ public sealed class DatabaseBackupService(
                 Operation = "Backup",
                 FileName = fileName,
                 FilePath = fullFilePath,
+                SqlExecutionPath = sqlExecutionPath,
+                IsContainerMapped = isContainerMapped,
                 FileSizeBytes = fileSizeBytes,
                 Compression = request.UseCompression,
                 Status = "Succeeded",
@@ -241,13 +252,22 @@ public sealed class DatabaseBackupService(
         catch (Exception ex)
         {
             var timestampUtc = dateTimeProvider.UtcNow;
-            var errorMessage = Truncate(ex.Message, 2000);
+            var formattedError = FormatBackupOrRestoreFailureMessage(
+                ex,
+                "backup",
+                fullFilePath,
+                sqlExecutionPath,
+                isContainerMapped,
+                sqlExecutionStarted);
+            var errorMessage = Truncate(formattedError, 2000);
             var failureSnapshot = JsonSerializer.Serialize(new
             {
                 Database = dbName,
                 Operation = "Backup",
                 FileName = fileName,
                 FilePath = fullFilePath,
+                SqlExecutionPath = sqlExecutionPath,
+                IsContainerMapped = isContainerMapped,
                 Compression = request.UseCompression,
                 Status = "Failed",
                 Error = errorMessage,
@@ -278,7 +298,7 @@ public sealed class DatabaseBackupService(
             dbContext.DatabaseBackupHistory.Add(failedEntity);
             await dbContext.SaveChangesAsync(CancellationToken.None);
 
-            return Error.Failure("DatabaseBackup.CreateFailed", $"Database backup failed: {ex.Message}");
+            return Error.Failure("DatabaseBackup.CreateFailed", $"Database backup failed: {formattedError}");
         }
     }
 
@@ -314,6 +334,7 @@ public sealed class DatabaseBackupService(
             canonicalPath,
             Path.GetFileName(canonicalPath),
             reason.Trim(),
+            allowedRoots,
             actorContext,
             cancellationToken);
     }
@@ -345,8 +366,6 @@ public sealed class DatabaseBackupService(
 
         var allowedRoots = await GetAllowedBackupRootsAsync(cancellationToken);
         var stagingDirectory = Path.Combine(allowedRoots[0], "_staging");
-        Directory.CreateDirectory(stagingDirectory);
-
         var safeFileName = fileNameValidation.Value;
         var stagedFileName = $"{dateTimeProvider.UtcNow:yyyyMMdd_HHmmss}_{safeFileName}";
         var stagedFilePath = Path.GetFullPath(Path.Combine(stagingDirectory, stagedFileName));
@@ -358,21 +377,37 @@ public sealed class DatabaseBackupService(
                 "Staged restore file path is outside the allowed backup directory.");
         }
 
-        await using (var destinationStream = new FileStream(
-            stagedFilePath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 81920,
-            useAsync: true))
+        var translationPreview = ResolveSqlExecutionPath(stagedFilePath, allowedRoots);
+        if (translationPreview.IsFailure)
         {
+            return Result.Failure<DatabaseBackupHistoryDto>(translationPreview.Error);
+        }
+
+        try
+        {
+            Directory.CreateDirectory(stagingDirectory);
+
+            await using var destinationStream = new FileStream(
+                stagedFilePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true);
             await fileStream.CopyToAsync(destinationStream, cancellationToken);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            return Error.Failure(
+                "DatabaseBackup.RestoreFailed",
+                $"Database restore failed on host staging path '{stagedFilePath}': {ex.Message}");
         }
 
         return await ExecuteRestoreCoreAsync(
             stagedFilePath,
             safeFileName,
             reason.Trim(),
+            allowedRoots,
             actorContext,
             cancellationToken);
     }
@@ -424,9 +459,17 @@ public sealed class DatabaseBackupService(
         string canonicalBackupPath,
         string displayFileName,
         string trimmedReason,
+        IReadOnlyList<string> allowedRoots,
         DatabaseBackupActorContext actorContext,
         CancellationToken cancellationToken)
     {
+        var translationResult = ResolveSqlExecutionPath(canonicalBackupPath, allowedRoots);
+        if (translationResult.IsFailure)
+        {
+            return Result.Failure<DatabaseBackupHistoryDto>(translationResult.Error);
+        }
+
+        var (sqlExecutionPath, isContainerMapped) = translationResult.Value;
         var dbName = ResolveDatabaseName();
         var quotedDbName = DatabaseBackupPathValidator.QuoteSqlIdentifier(dbName);
         var masterConnectionString = BuildMasterConnectionString(ResolveConnectionString());
@@ -438,7 +481,7 @@ public sealed class DatabaseBackupService(
             await sqlExecutor.ExecuteRestoreAsync(
                 masterConnectionString,
                 quotedDbName,
-                canonicalBackupPath,
+                sqlExecutionPath,
                 cancellationToken);
 
             var timestampUtc = dateTimeProvider.UtcNow;
@@ -448,6 +491,8 @@ public sealed class DatabaseBackupService(
                 Operation = "Restore",
                 FileName = displayFileName,
                 FilePath = canonicalBackupPath,
+                SqlExecutionPath = sqlExecutionPath,
+                IsContainerMapped = isContainerMapped,
                 FileSizeBytes = fileSizeBytes,
                 Status = "Succeeded",
             });
@@ -482,13 +527,22 @@ public sealed class DatabaseBackupService(
         catch (Exception ex)
         {
             var timestampUtc = dateTimeProvider.UtcNow;
-            var errorMessage = Truncate(ex.Message, 2000);
+            var formattedError = FormatBackupOrRestoreFailureMessage(
+                ex,
+                "restore",
+                canonicalBackupPath,
+                sqlExecutionPath,
+                isContainerMapped,
+                sqlExecutionStarted: true);
+            var errorMessage = Truncate(formattedError, 2000);
             var failureSnapshot = JsonSerializer.Serialize(new
             {
                 Database = dbName,
                 Operation = "Restore",
                 FileName = displayFileName,
                 FilePath = canonicalBackupPath,
+                SqlExecutionPath = sqlExecutionPath,
+                IsContainerMapped = isContainerMapped,
                 Status = "Failed",
                 Error = errorMessage,
             });
@@ -520,7 +574,7 @@ public sealed class DatabaseBackupService(
 
             return Error.Failure(
                 "DatabaseBackup.RestoreFailed",
-                $"Database restore failed: {ex.Message}");
+                $"Database restore failed: {formattedError}");
         }
     }
 
@@ -611,7 +665,8 @@ public sealed class DatabaseBackupService(
             var instanceDefaultPath = await sqlExecutor.TryGetInstanceDefaultBackupPathAsync(
                 ResolveConnectionString(),
                 cancellationToken);
-            if (!string.IsNullOrWhiteSpace(instanceDefaultPath))
+            if (!string.IsNullOrWhiteSpace(instanceDefaultPath) &&
+                !(OperatingSystem.IsWindows() && instanceDefaultPath.TrimStart().StartsWith('/')))
             {
                 roots.Add(Path.GetFullPath(instanceDefaultPath));
             }
@@ -625,6 +680,82 @@ public sealed class DatabaseBackupService(
             .Where(root => !DatabaseBackupPathValidator.IsDriveOrFilesystemRoot(root))
             .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .ToArray();
+    }
+
+    private Result<(string SqlExecutionPath, bool IsContainerMapped)> ResolveSqlExecutionPath(
+        string hostFilePath,
+        IReadOnlyList<string> allowedRoots)
+    {
+        var containerBackupDirectory = configuration["DatabaseBackup:ContainerBackupDirectory"]
+            ?? configuration["DatabaseBackup:ContainerBackupPath"];
+
+        if (string.IsNullOrWhiteSpace(containerBackupDirectory))
+        {
+            return Result.Success((hostFilePath, false));
+        }
+
+        var configuredHostRoot = configuration["DatabaseBackup:HostBackupDirectory"]
+            ?? configuration["DatabaseBackup:BackupDirectory"]
+            ?? configuration["DatabaseBackup:DefaultDirectory"];
+
+        var mappedHostRoot = !string.IsNullOrWhiteSpace(configuredHostRoot)
+            ? Path.GetFullPath(configuredHostRoot.Trim())
+            : allowedRoots[0];
+
+        var translated = DatabaseBackupPathValidator.TranslateHostPathToContainerPath(
+            hostFilePath,
+            mappedHostRoot,
+            containerBackupDirectory);
+
+        return translated.IsFailure
+            ? Result.Failure<(string, bool)>(translated.Error)
+            : Result.Success((translated.Value, true));
+    }
+
+    private static string FormatBackupOrRestoreFailureMessage(
+        Exception exception,
+        string operationName,
+        string hostFilePath,
+        string sqlExecutionPath,
+        bool isContainerMapped,
+        bool sqlExecutionStarted)
+    {
+        if (!sqlExecutionStarted)
+        {
+            return $"Host backup path failure at '{hostFilePath}': {exception.Message}";
+        }
+
+        var isPermissionOrDeviceError = IsPermissionOrDeviceError(exception);
+        if (isContainerMapped)
+        {
+            return isPermissionOrDeviceError
+                ? $"SQL Server container path permission/device failure at '{sqlExecutionPath}' (mapped from host path '{hostFilePath}'): {exception.Message}"
+                : $"SQL Server {operationName} failed at container path '{sqlExecutionPath}' (mapped from host path '{hostFilePath}'): {exception.Message}";
+        }
+
+        return isPermissionOrDeviceError
+            ? $"SQL Server host path permission/device failure at '{hostFilePath}': {exception.Message}"
+            : exception.Message;
+    }
+
+    private static bool IsPermissionOrDeviceError(Exception exception)
+    {
+        if (exception is UnauthorizedAccessException)
+        {
+            return true;
+        }
+
+        if (exception is SqlException sqlException &&
+            sqlException.Errors.Cast<SqlError>().Any(err => err.Number is 3201 or 3202 or 3013 or 5120))
+        {
+            return true;
+        }
+
+        var message = exception.Message;
+        return message.Contains("Operating system error", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("Access is denied", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("Cannot open backup device", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("permission", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Truncate(string value, int maxLength) =>

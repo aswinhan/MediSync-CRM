@@ -91,4 +91,38 @@ public static class UcDocumentTypeExtensions
         var mappingAttribute = fieldInfo?.GetCustomAttribute<UcDocumentTypeMappingAttribute>();
         return mappingAttribute?.DisplayLabel ?? documentType.ToString();
     }
+
+    public static bool TryParseMappingKey(string? rawKey, out UcDocumentType documentType)
+    {
+        if (string.IsNullOrWhiteSpace(rawKey))
+        {
+            documentType = default;
+            return false;
+        }
+
+        var trimmed = rawKey.Trim();
+        var separatorIndex = trimmed.IndexOf(':');
+        if (separatorIndex >= 0 && separatorIndex < trimmed.Length - 1)
+        {
+            trimmed = trimmed[(separatorIndex + 1)..].Trim();
+        }
+
+        if (Enum.TryParse(trimmed, ignoreCase: true, out documentType))
+        {
+            return true;
+        }
+
+        foreach (var candidate in Enum.GetValues<UcDocumentType>())
+        {
+            if (string.Equals(candidate.ToSalesforceApiName(), trimmed, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(candidate.ToDisplayLabel(), trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                documentType = candidate;
+                return true;
+            }
+        }
+
+        documentType = default;
+        return false;
+    }
 }

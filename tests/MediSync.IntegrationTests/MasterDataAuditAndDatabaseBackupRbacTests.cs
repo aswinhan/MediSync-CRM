@@ -276,15 +276,115 @@ public sealed class MasterDataAuditAndDatabaseBackupRbacTests
         }
     }
 
-    private static async Task<WebApplication> BuildTestApiAppAsync(string backupTempDir)
+    [TestMethod]
+    public async Task DatabaseBackupEndpoints_With_ContainerMapping_Should_Translate_SqlPaths_And_Download_From_Host()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"medisync-it-dockerbak-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var recordedSqlPaths = new List<string>();
+            await using var app = await BuildTestApiAppAsync(
+                tempDir,
+                new Dictionary<string, string?>
+                {
+                    ["DatabaseBackup:HostBackupDirectory"] = tempDir,
+                    ["DatabaseBackup:ContainerBackupDirectory"] = "/var/opt/mssql/backups",
+                },
+                onBackup: sqlPath =>
+                {
+                    recordedSqlPaths.Add(sqlPath);
+                    var relative = sqlPath["/var/opt/mssql/backups/".Length..].Replace('/', Path.DirectorySeparatorChar);
+                    File.WriteAllBytes(Path.Combine(tempDir, relative), [42, 43, 44, 45]);
+                },
+                onRestore: sqlPath => recordedSqlPaths.Add(sqlPath));
+
+            var client = app.GetTestClient();
+            client.BaseAddress = new Uri("https://localhost");
+
+            Guid superAdminId;
+            using (var scope = app.Services.CreateScope())
+            {
+                var identityDb = scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>();
+                var seeder = scope.ServiceProvider.GetRequiredService<IdentityAccessSeeder>();
+                await seeder.SeedAsync(CancellationToken.None);
+                var users = await SeedUsersPerRoleAsync(identityDb);
+                superAdminId = users[DefaultRoleNames.SuperAdmin];
+            }
+
+            var csrf = await GetCsrfPairAsync(client, superAdminId, DefaultRoleNames.SuperAdmin);
+
+            var createResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Post,
+                "/api/v1/admin/database-backup/create",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin,
+                csrf,
+                JsonContent.Create(new CreateDatabaseBackupRequest(null, "container_snap.bak", "Docker mount integration test", true)));
+            createResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var createdDto = await createResp.Content.ReadFromJsonAsync<DatabaseBackupHistoryDto>();
+            createdDto.Should().NotBeNull();
+            createdDto!.FilePath.Should().Be(Path.Combine(tempDir, "container_snap.bak"));
+            createdDto.FileSizeBytes.Should().Be(4);
+            recordedSqlPaths.Should().Contain("/var/opt/mssql/backups/container_snap.bak");
+
+            var downloadResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Get,
+                $"/api/v1/admin/database-backup/{createdDto.Id}/download",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin);
+            downloadResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var downloadedBytes = await downloadResp.Content.ReadAsByteArrayAsync();
+            downloadedBytes.Should().Equal(42, 43, 44, 45);
+
+            var restoreResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Post,
+                "/api/v1/admin/database-backup/restore",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin,
+                csrf,
+                JsonContent.Create(new RestoreDatabaseBackupRequest(createdDto.FilePath, "Verify container restore translation")));
+            restoreResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            recordedSqlPaths.Count(p => p == "/var/opt/mssql/backups/container_snap.bak").Should().Be(2);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    private static async Task<WebApplication> BuildTestApiAppAsync(string backupTempDir) =>
+        await BuildTestApiAppAsync(backupTempDir, null, null, null);
+
+    private static async Task<WebApplication> BuildTestApiAppAsync(
+        string backupTempDir,
+        IReadOnlyDictionary<string, string?>? extraConfig,
+        Action<string>? onBackup,
+        Action<string>? onRestore)
     {
         var tag = Guid.NewGuid().ToString("N");
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+        var configValues = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:MediSyncDb"] = "Server=localhost;Database=MediSync_Test;Trusted_Connection=True;",
+            ["DatabaseBackup:BackupDirectory"] = backupTempDir,
+        };
+        if (extraConfig is not null)
+        {
+            foreach (var pair in extraConfig)
             {
-                ["ConnectionStrings:MediSyncDb"] = "Server=localhost;Database=MediSync_Test;Trusted_Connection=True;",
-                ["DatabaseBackup:BackupDirectory"] = backupTempDir,
-            })
+                configValues[pair.Key] = pair.Value;
+            }
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(configValues)
             .Build();
 
         var builder = WebApplication.CreateBuilder();
@@ -312,7 +412,23 @@ public sealed class MasterDataAuditAndDatabaseBackupRbacTests
             .ExecuteBackupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
-                File.WriteAllBytes(call.ArgAt<string>(2), [1, 2, 3, 4]);
+                var targetPath = call.ArgAt<string>(2);
+                if (onBackup is not null)
+                {
+                    onBackup(targetPath);
+                }
+                else
+                {
+                    File.WriteAllBytes(targetPath, [1, 2, 3, 4]);
+                }
+
+                return Task.CompletedTask;
+            });
+        sqlExecutor
+            .ExecuteRestoreAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                onRestore?.Invoke(call.ArgAt<string>(2));
                 return Task.CompletedTask;
             });
         builder.Services.AddSingleton(sqlExecutor);

@@ -68,15 +68,130 @@ public static class SalesforceConstants
         public const string CyberLiability = "Cyber Liability (if applicable)";
         public const string McbapVerification = "MCBAP Verification";
 
-        public static readonly IReadOnlyDictionary<string, string> DefaultMappings =
+        public static readonly IReadOnlyDictionary<string, string> EnumKeyToDefaultMappings =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
+                ["CertificateOfLiability"] = CertificateOfLiability,
+                ["CurrentMalpracticeInsuranceCoverage"] = CurrentMalpracticeInsuranceCoverage,
+                ["FiveYearWorkHistory"] = FiveYearWorkHistory,
+                ["IchatBackgroundCheck"] = IchatBackgroundCheck,
+                ["WorkforceBackgroundCheck"] = WorkforceBackgroundCheck,
                 ["LaraLicense"] = License,
-                [LaraLicense] = License,
+                ["OfficialTranscriptFromAccreditedSchool"] = OfficialTranscript,
+                ["MdhhsSanctionedProviderCheck"] = MdhhsSanctionCheck,
+                ["OfficeOfInspectorGeneralCheck"] = OigCheck,
+                ["SamGovCheck"] = SamGovCheck,
+                ["MiPublicSexOffenderRegistryCheck"] = MiSexOffenderRegistryCheck,
+                ["NationalSexOffenderRegistryCheck"] = NationalSexOffenderRegistryCheck,
+                ["W9"] = W9,
+                ["DisclosureForm"] = DisclosureForm,
+                ["ProfessionalLiability"] = ProfessionalLiability,
+                ["CommercialLiability"] = CommercialLiability,
+                ["WorkersCompensation"] = WorkersCompensation,
+                ["CyberLiabilityIfApplicable"] = CyberLiability,
+                ["McbapVerification"] = McbapVerification,
                 ["Certification"] = Certification,
-                [Certification] = Certification,
                 ["NursingCertification"] = NursingCertification,
-                [NursingCertification] = NursingCertification,
             };
+
+        public static readonly IReadOnlyDictionary<string, string> ApiNameToEnumKey =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [CertificateOfLiability] = "CertificateOfLiability",
+                [CurrentMalpracticeInsuranceCoverage] = "CurrentMalpracticeInsuranceCoverage",
+                [FiveYearWorkHistory] = "FiveYearWorkHistory",
+                [IchatBackgroundCheck] = "IchatBackgroundCheck",
+                [WorkforceBackgroundCheck] = "WorkforceBackgroundCheck",
+                [LaraLicense] = "LaraLicense",
+                [License] = "LaraLicense",
+                [OfficialTranscript] = "OfficialTranscriptFromAccreditedSchool",
+                [MdhhsSanctionCheck] = "MdhhsSanctionedProviderCheck",
+                [OigCheck] = "OfficeOfInspectorGeneralCheck",
+                [SamGovCheck] = "SamGovCheck",
+                [MiSexOffenderRegistryCheck] = "MiPublicSexOffenderRegistryCheck",
+                [NationalSexOffenderRegistryCheck] = "NationalSexOffenderRegistryCheck",
+                [W9] = "W9",
+                [DisclosureForm] = "DisclosureForm",
+                [ProfessionalLiability] = "ProfessionalLiability",
+                [CommercialLiability] = "CommercialLiability",
+                [WorkersCompensation] = "WorkersCompensation",
+                [CyberLiability] = "CyberLiabilityIfApplicable",
+                [McbapVerification] = "McbapVerification",
+                [Certification] = "Certification",
+                [NursingCertification] = "NursingCertification",
+            };
+
+        public static readonly IReadOnlyDictionary<string, string> DefaultMappings = BuildDefaultMappings();
+
+        public static bool TryResolveEnumKey(string? apiNameOrEnumKey, out string enumKey)
+        {
+            if (string.IsNullOrWhiteSpace(apiNameOrEnumKey))
+            {
+                enumKey = string.Empty;
+                return false;
+            }
+
+            var trimmed = apiNameOrEnumKey.Trim();
+            if (EnumKeyToDefaultMappings.ContainsKey(trimmed))
+            {
+                foreach (var knownKey in EnumKeyToDefaultMappings.Keys)
+                {
+                    if (string.Equals(knownKey, trimmed, StringComparison.OrdinalIgnoreCase))
+                    {
+                        enumKey = knownKey;
+                        return true;
+                    }
+                }
+            }
+
+            if (ApiNameToEnumKey.TryGetValue(trimmed, out var matchedEnumKey))
+            {
+                enumKey = matchedEnumKey;
+                return true;
+            }
+
+            enumKey = string.Empty;
+            return false;
+        }
+
+        public static bool TryResolveDefaultValue(string? apiName, string? enumName, out string defaultValue)
+        {
+            if (!string.IsNullOrWhiteSpace(apiName) &&
+                DefaultMappings.TryGetValue(apiName.Trim(), out var byApi))
+            {
+                defaultValue = byApi;
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(enumName) &&
+                DefaultMappings.TryGetValue(enumName.Trim(), out var byEnum))
+            {
+                defaultValue = byEnum;
+                return true;
+            }
+
+            defaultValue = string.Empty;
+            return false;
+        }
+
+        private static IReadOnlyDictionary<string, string> BuildDefaultMappings()
+        {
+            var mappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var (enumKey, defaultTarget) in EnumKeyToDefaultMappings)
+            {
+                mappings[enumKey] = defaultTarget;
+            }
+
+            foreach (var (apiName, enumKey) in ApiNameToEnumKey)
+            {
+                if (EnumKeyToDefaultMappings.TryGetValue(enumKey, out var defaultTarget))
+                {
+                    mappings[apiName] = defaultTarget;
+                }
+            }
+
+            return mappings;
+        }
     }
 }

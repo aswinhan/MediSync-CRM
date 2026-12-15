@@ -46,3 +46,4 @@ global using Microsoft.Extensions.Configuration;
 global using Modules.Common.Infrastructure.Persistence.Interceptors;
 global using Modules.SalesforceIntegration.Features;
 global using Polly;
+global using Polly.Timeout;

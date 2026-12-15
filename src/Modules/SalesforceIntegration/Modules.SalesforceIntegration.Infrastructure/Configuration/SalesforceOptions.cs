@@ -30,7 +30,30 @@ public sealed class SalesforceOptions
 
     public string? PractitionerLicenseRecordTypeId { get; set; }
 
-    public Dictionary<string, string> DocumentTypeMappings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> DocumentTypeMappings { get; set; } =
+        new(SalesforceConstants.DocumentTypes.DefaultMappings, StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyDictionary<string, string> GetEffectiveDocumentTypeMappings()
+    {
+        var effective = new Dictionary<string, string>(
+            SalesforceConstants.DocumentTypes.DefaultMappings,
+            StringComparer.OrdinalIgnoreCase);
+
+        if (DocumentTypeMappings is not { Count: > 0 })
+        {
+            return effective;
+        }
+
+        foreach (var (key, value) in DocumentTypeMappings)
+        {
+            if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(value))
+            {
+                effective[key.Trim()] = value.Trim();
+            }
+        }
+
+        return effective;
+    }
 
     public SalesforceEnvironmentEndpointOptions ResolveEnvironment(SalesforceEnvironmentCode environment) => new()
     {

@@ -254,6 +254,67 @@ public static class DatabaseBackupPathValidator
         return false;
     }
 
+    public static Result<string> TranslateHostPathToContainerPath(
+        string hostFilePath,
+        string mappedHostRoot,
+        string containerMountDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(hostFilePath))
+        {
+            return Error.Validation("DatabaseBackup.InvalidPath", "Host backup file path is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(mappedHostRoot))
+        {
+            return Error.Validation("DatabaseBackup.InvalidPath", "Mapped host backup directory is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(containerMountDirectory))
+        {
+            return Error.Validation("DatabaseBackup.InvalidContainerPath", "SQL Server container backup mount path is required.");
+        }
+
+        var normalizedContainerRoot = containerMountDirectory.Trim().Replace('\\', '/');
+        if (normalizedContainerRoot.Length > 1)
+        {
+            normalizedContainerRoot = normalizedContainerRoot.TrimEnd('/');
+        }
+
+        if (!normalizedContainerRoot.StartsWith('/'))
+        {
+            return Error.Validation(
+                "DatabaseBackup.InvalidContainerPath",
+                $"SQL Server container backup mount path '{containerMountDirectory}' must be an absolute Linux/container path starting with '/'.");
+        }
+
+        var canonicalHostFile = Path.GetFullPath(hostFilePath.Trim());
+        var canonicalHostRoot = Path.GetFullPath(mappedHostRoot.Trim());
+
+        if (!IsPathWithinAnyRoot(canonicalHostFile, [canonicalHostRoot]))
+        {
+            return Error.Validation(
+                "DatabaseBackup.HostPathNotMountedInContainer",
+                $"Host path '{canonicalHostFile}' is outside the SQL Server container-mounted backup directory '{canonicalHostRoot}' (mounted at '{normalizedContainerRoot}'). Select a path under '{canonicalHostRoot}'.");
+        }
+
+        var relativePath = Path.GetRelativePath(canonicalHostRoot, canonicalHostFile);
+        var posixRelative = relativePath.Replace('\\', '/').TrimStart('/');
+        if (string.IsNullOrWhiteSpace(posixRelative) ||
+            string.Equals(posixRelative, ".", StringComparison.Ordinal) ||
+            ContainsTraversalSegments(posixRelative))
+        {
+            return Error.Validation(
+                "DatabaseBackup.InvalidPath",
+                "Resolved backup file path cannot target the container backup root directory directly.");
+        }
+
+        var translatedPath = normalizedContainerRoot == "/"
+            ? $"/{posixRelative}"
+            : $"{normalizedContainerRoot}/{posixRelative}";
+
+        return Result.Success(translatedPath);
+    }
+
     private static string SanitizeDatabaseFilePrefix(string databaseName)
     {
         var invalidChars = Path.GetInvalidFileNameChars();

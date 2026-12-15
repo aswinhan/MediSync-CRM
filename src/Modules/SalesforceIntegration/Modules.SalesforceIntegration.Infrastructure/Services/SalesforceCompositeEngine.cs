@@ -1611,6 +1611,11 @@ public sealed class SalesforceCompositeEngine(
     {
         var apiName = attachment.UcDocumentTypeApiName?.Trim() ?? string.Empty;
         var enumName = attachment.UcDocumentType?.ToString();
+        if (string.IsNullOrWhiteSpace(enumName) &&
+            SalesforceConstants.DocumentTypes.TryResolveEnumKey(apiName, out var inferredEnumKey))
+        {
+            enumName = inferredEnumKey;
+        }
 
         // Distinguish certification PDFs from license PDFs even for legacy records uploaded under LaraLicense.
         if (attachment.DocumentCategory == DocumentCategoryCode.CvoApplication &&
@@ -1631,15 +1636,36 @@ public sealed class SalesforceCompositeEngine(
             }
         }
 
+        var hasDefault = SalesforceConstants.DocumentTypes.TryResolveDefaultValue(apiName, enumName, out var defaultResolved);
+
         if (options?.DocumentTypeMappings is { Count: > 0 } configured)
         {
-            if (TryLookupDocumentMapping(configured, attachment.DocumentCategory, apiName, enumName, out var configuredValue))
+            if (TryLookupDocumentMapping(
+                    configured,
+                    attachment.DocumentCategory,
+                    apiName,
+                    enumName,
+                    attachment.ChildItemKey,
+                    hasDefault ? defaultResolved : null,
+                    out var configuredValue))
             {
                 return configuredValue;
             }
         }
 
-        if (TryLookupDocumentMapping(SalesforceConstants.DocumentTypes.DefaultMappings, attachment.DocumentCategory, apiName, enumName, out var defaultValue))
+        if (hasDefault && !string.IsNullOrWhiteSpace(defaultResolved))
+        {
+            return defaultResolved;
+        }
+
+        if (TryLookupDocumentMapping(
+                SalesforceConstants.DocumentTypes.DefaultMappings,
+                attachment.DocumentCategory,
+                apiName,
+                enumName,
+                attachment.ChildItemKey,
+                defaultValueToBeat: null,
+                out var defaultValue))
         {
             return defaultValue;
         }
@@ -1652,42 +1678,97 @@ public sealed class SalesforceCompositeEngine(
         DocumentCategoryCode category,
         string apiName,
         string? enumName,
+        string? childItemKey,
+        string? defaultValueToBeat,
         out string mappedValue)
     {
         var categoryPrefix = category.ToString();
-        if (!string.IsNullOrWhiteSpace(apiName) &&
-            mappings.TryGetValue($"{categoryPrefix}:{apiName}", out var qualifiedByApi) &&
-            !string.IsNullOrWhiteSpace(qualifiedByApi))
+        var candidateKeys = new List<string>(6);
+
+        if (!string.IsNullOrWhiteSpace(childItemKey))
         {
-            mappedValue = qualifiedByApi.Trim();
-            return true;
+            var trimmedChildKey = childItemKey.Trim();
+            candidateKeys.Add($"{categoryPrefix}:{trimmedChildKey}");
+            candidateKeys.Add(trimmedChildKey);
         }
 
-        if (!string.IsNullOrWhiteSpace(enumName) &&
-            mappings.TryGetValue($"{categoryPrefix}:{enumName}", out var qualifiedByEnum) &&
-            !string.IsNullOrWhiteSpace(qualifiedByEnum))
+        if (!string.IsNullOrWhiteSpace(apiName))
         {
-            mappedValue = qualifiedByEnum.Trim();
-            return true;
+            candidateKeys.Add($"{categoryPrefix}:{apiName}");
         }
 
-        if (!string.IsNullOrWhiteSpace(apiName) &&
-            mappings.TryGetValue(apiName, out var directByApi) &&
-            !string.IsNullOrWhiteSpace(directByApi))
+        if (!string.IsNullOrWhiteSpace(enumName))
         {
-            mappedValue = directByApi.Trim();
-            return true;
+            candidateKeys.Add($"{categoryPrefix}:{enumName}");
         }
 
-        if (!string.IsNullOrWhiteSpace(enumName) &&
-            mappings.TryGetValue(enumName, out var directByEnum) &&
-            !string.IsNullOrWhiteSpace(directByEnum))
+        if (!string.IsNullOrWhiteSpace(apiName))
         {
-            mappedValue = directByEnum.Trim();
-            return true;
+            candidateKeys.Add(apiName);
+        }
+
+        if (!string.IsNullOrWhiteSpace(enumName))
+        {
+            candidateKeys.Add(enumName);
+        }
+
+        // Prefer any explicit non-default override (Ordinal comparison so case-only picklist adjustments
+        // like "ICHAT Background Check" vs "Ichat Background Check" take precedence over base defaults).
+        if (!string.IsNullOrWhiteSpace(defaultValueToBeat))
+        {
+            foreach (var candidateKey in candidateKeys)
+            {
+                if (TryGetDocumentMappingValue(mappings, candidateKey, out var candidateValue) &&
+                    !string.Equals(candidateValue, defaultValueToBeat, StringComparison.Ordinal))
+                {
+                    mappedValue = candidateValue;
+                    return true;
+                }
+            }
+        }
+
+        foreach (var candidateKey in candidateKeys)
+        {
+            if (TryGetDocumentMappingValue(mappings, candidateKey, out var candidateValue))
+            {
+                mappedValue = candidateValue;
+                return true;
+            }
         }
 
         mappedValue = string.Empty;
+        return false;
+    }
+
+    private static bool TryGetDocumentMappingValue(
+        IReadOnlyDictionary<string, string> mappings,
+        string key,
+        out string value)
+    {
+        if (mappings.TryGetValue(key, out var directValue) && !string.IsNullOrWhiteSpace(directValue))
+        {
+            value = directValue.Trim();
+            return true;
+        }
+
+        if (mappings is Dictionary<string, string> concrete &&
+            ReferenceEquals(concrete.Comparer, StringComparer.OrdinalIgnoreCase))
+        {
+            value = string.Empty;
+            return false;
+        }
+
+        foreach (var entry in mappings)
+        {
+            if (string.Equals(entry.Key, key, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(entry.Value))
+            {
+                value = entry.Value.Trim();
+                return true;
+            }
+        }
+
+        value = string.Empty;
         return false;
     }
 
@@ -1734,7 +1815,8 @@ public sealed class SalesforceCompositeEngine(
         }
 
         using var document = JsonDocument.Parse(rawHttpResult.ResponseBody);
-        if (document.RootElement.TryGetProperty("compositeResponse", out var compositeResponseElement) &&
+        if (document.RootElement.ValueKind == JsonValueKind.Object &&
+            document.RootElement.TryGetProperty("compositeResponse", out var compositeResponseElement) &&
             compositeResponseElement.ValueKind == JsonValueKind.Array)
         {
             return ParseCompositeItems(

@@ -1,4 +1,5 @@
 using Modules.SalesforceIntegration.Domain;
+using Modules.SalesforceIntegration.Infrastructure.Configuration;
 using Modules.SalesforceIntegration.Infrastructure.Http;
 using Modules.SalesforceIntegration.Infrastructure.Serialization;
 using Modules.SalesforceIntegration.Infrastructure.Services;
@@ -219,6 +220,128 @@ public sealed class SalesforceCompositeEngineTests
         outcome.ErrorCode.Should().Be("JSON_PARSER_ERROR");
         outcome.ErrorMessage.Should().Contain("JSON_PARSER_ERROR");
         outcome.ErrorMessage.Should().Contain("collateSubrequests");
+    }
+
+    [TestMethod]
+    public void ResolveSalesforceDocumentType_Should_Cover_All_Psv_And_Profile_Types_And_Honor_Overrides()
+    {
+        var defaultOptions = new SalesforceOptions();
+        foreach (var enumCode in Enum.GetValues<UcDocumentTypeCode>())
+        {
+            defaultOptions.DocumentTypeMappings.ContainsKey(enumCode.ToString())
+                .Should().BeTrue($"DocumentTypeMappings should include default mapping for '{enumCode}'.");
+        }
+
+        var psvIchatAttachment = CreateAttachment(
+            "Ichat Background Check",
+            "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentTypeCode.IchatBackgroundCheck);
+
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(psvIchatAttachment, defaultOptions)
+            .Should().Be("Ichat Background Check");
+
+        // Simulates appsettings.json having all defaults + dotnet user-secrets overriding only the enum key (even case-only change)
+        var enumOverrideOptions = new SalesforceOptions();
+        enumOverrideOptions.DocumentTypeMappings["IchatBackgroundCheck"] = "ICHAT Background Check";
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(psvIchatAttachment, enumOverrideOptions)
+            .Should().Be("ICHAT Background Check");
+
+        // Simulates overriding via API name key when UcDocumentType enum is omitted
+        var apiNameOnlyAttachment = new HydratedBase64DocumentDto(
+            Guid.NewGuid(),
+            "Ichat Background Check",
+            "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+            "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+            Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nTEST\n%%EOF")),
+            256,
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentType: null);
+        var apiOverrideOptions = new SalesforceOptions();
+        apiOverrideOptions.DocumentTypeMappings["Ichat Background Check"] = "Background Check - ICHAT";
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(apiNameOnlyAttachment, apiOverrideOptions)
+            .Should().Be("Background Check - ICHAT");
+
+        // Category-qualified override takes precedence over global override
+        var categoryOverrideOptions = new SalesforceOptions();
+        categoryOverrideOptions.DocumentTypeMappings["IchatBackgroundCheck"] = "Global ICHAT";
+        categoryOverrideOptions.DocumentTypeMappings["PsvVerification:Ichat Background Check"] = "PSV ICHAT";
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(psvIchatAttachment, categoryOverrideOptions)
+            .Should().Be("PSV ICHAT");
+
+        // PSV sub-slot ChildItemKey override (e.g. Degree Verification) takes precedence
+        var degreeAttachment = CreateAttachment(
+            "Official Transcript from Accredited School",
+            "a20cs00000MftThAAJ_Degree_Verification.pdf",
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentTypeCode.OfficialTranscriptFromAccreditedSchool,
+            "psv-degreeVerification");
+        var childSlotOverrideOptions = new SalesforceOptions();
+        childSlotOverrideOptions.DocumentTypeMappings["PsvVerification:psv-degreeVerification"] = "Degree Verification";
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(degreeAttachment, childSlotOverrideOptions)
+            .Should().Be("Degree Verification");
+    }
+
+    [TestMethod]
+    public void ParseCompositeResponse_Should_Preserve_PsvFile1_RestrictedPicklist_Details()
+    {
+        const string compositeJson = """
+            {
+              "compositeResponse": [
+                {
+                  "body": [{ "errorCode": "PROCESSING_HALTED", "message": "The transaction was rolled back since another operation in the same transaction failed." }],
+                  "httpHeaders": {},
+                  "httpStatusCode": 400,
+                  "referenceId": "thisCredentialingProfile"
+                },
+                {
+                  "body": [
+                    {
+                      "message": "UC Document Type: bad value for restricted picklist field: Ichat Background Check",
+                      "errorCode": "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST",
+                      "fields": ["UC_Document_Type__c"]
+                    }
+                  ],
+                  "httpHeaders": {},
+                  "httpStatusCode": 400,
+                  "referenceId": "psvFile1"
+                }
+              ]
+            }
+            """;
+
+        var sentSubrequests = new List<SalesforceCompositeSubrequest>
+        {
+            new()
+            {
+                Method = "POST",
+                Url = "/services/data/v59.0/sobjects/ContentVersion",
+                ReferenceId = "psvFile1",
+                Body = new SalesforceContentVersionSObject
+                {
+                    FirstPublishLocationId = "@{newPSVRecord.id}",
+                    LinkedEntityId = "@{newPSVRecord.id}",
+                    UcDocumentType = "Ichat Background Check",
+                    Title = "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+                    PathOnClient = "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+                    VersionData = "JVBERi0xLjc=",
+                },
+            },
+        };
+
+        var outcome = SalesforceCompositeEngine.ParseCompositeResponse(
+            new SalesforceRawHttpResult(400, compositeJson, false),
+            "a20cs00000MftThAAJ",
+            sentSubrequests);
+
+        outcome.OverallSuccess.Should().BeFalse();
+        outcome.AllOrNoneRolledBack.Should().BeTrue();
+        outcome.FailedSubrequestReferenceId.Should().Be("psvFile1");
+        outcome.ErrorCode.Should().Be("INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST");
+        outcome.FailedFields.Should().ContainSingle().Which.Should().Be("UC_Document_Type__c");
+        outcome.RejectedValue.Should().Be("Ichat Background Check");
+        outcome.ErrorMessage.Should().Be(
+            "Subrequest 'psvFile1' · INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST · field UC_Document_Type__c · rejected value 'Ichat Background Check': UC Document Type: bad value for restricted picklist field: Ichat Background Check");
     }
 
     private static HydratedBase64DocumentDto CreateAttachment(

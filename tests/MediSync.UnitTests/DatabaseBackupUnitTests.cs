@@ -316,20 +316,206 @@ public sealed class DatabaseBackupUnitTests
         missingDownload.Error.Code.Should().Be("DatabaseBackup.FileNotFound");
     }
 
+    [TestMethod]
+    public void TranslateHostPathToContainerPath_Should_Map_Host_Files_And_Reject_Unmounted_Paths()
+    {
+        var hostRoot = Path.Combine(_tempRoot, "backups");
+        var hostFile = Path.Combine(hostRoot, "MediSyncDb_20261215_143000.bak");
+        var translated = DatabaseBackupPathValidator.TranslateHostPathToContainerPath(
+            hostFile,
+            hostRoot,
+            "/var/opt/mssql/backups/");
+
+        translated.IsSuccess.Should().BeTrue();
+        translated.Value.Should().Be("/var/opt/mssql/backups/MediSyncDb_20261215_143000.bak");
+
+        var stagedHostFile = Path.Combine(hostRoot, "_staging", "20261215_143000_upload.bak");
+        var translatedStaged = DatabaseBackupPathValidator.TranslateHostPathToContainerPath(
+            stagedHostFile,
+            hostRoot,
+            "/var/opt/mssql/backups");
+
+        translatedStaged.IsSuccess.Should().BeTrue();
+        translatedStaged.Value.Should().Be("/var/opt/mssql/backups/_staging/20261215_143000_upload.bak");
+
+        var unmountedHostFile = Path.Combine(_tempRoot, "other-root", "external.bak");
+        var unmountedResult = DatabaseBackupPathValidator.TranslateHostPathToContainerPath(
+            unmountedHostFile,
+            hostRoot,
+            "/var/opt/mssql/backups");
+        unmountedResult.IsFailure.Should().BeTrue();
+        unmountedResult.Error.Code.Should().Be("DatabaseBackup.HostPathNotMountedInContainer");
+
+        var relativeContainerResult = DatabaseBackupPathValidator.TranslateHostPathToContainerPath(
+            hostFile,
+            hostRoot,
+            "var/opt/mssql/backups");
+        relativeContainerResult.IsFailure.Should().BeTrue();
+        relativeContainerResult.Error.Code.Should().Be("DatabaseBackup.InvalidContainerPath");
+    }
+
+    [TestMethod]
+    public async Task ContainerMapping_Should_Translate_Backup_And_Restore_Paths_While_Keeping_Host_Paths()
+    {
+        var mappedHostRoot = Path.Combine(_tempRoot, "docker-backups");
+        var unmountedAllowedRoot = Path.Combine(_tempRoot, "unmounted-backups");
+        Directory.CreateDirectory(mappedHostRoot);
+        Directory.CreateDirectory(unmountedAllowedRoot);
+
+        var (service, dbContext, sqlExecutor) = CreateServiceHarness(
+            "Server=localhost,14333;Database=MediSync_DockerDb;User Id=sa;Password=Test;",
+            new Dictionary<string, string?>
+            {
+                ["DatabaseBackup:BackupDirectory"] = mappedHostRoot,
+                ["DatabaseBackup:HostBackupDirectory"] = mappedHostRoot,
+                ["DatabaseBackup:ContainerBackupDirectory"] = "/var/opt/mssql/backups",
+                ["DatabaseBackup:AllowedRoots"] = $"{mappedHostRoot};{unmountedAllowedRoot}",
+            });
+        await using var _ = dbContext;
+
+        var actor = new DatabaseBackupActorContext(
+            Guid.NewGuid(),
+            "aswin@medisync.local",
+            "SuperAdmin",
+            "127.0.0.1",
+            "corr-docker-bak");
+
+        sqlExecutor
+            .ExecuteBackupAsync(Arg.Any<string>(), "[MediSync_DockerDb]", Arg.Any<string>(), true, Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var containerPath = callInfo.ArgAt<string>(2);
+                containerPath.Should().StartWith("/var/opt/mssql/backups/");
+                var relativeFileName = containerPath["/var/opt/mssql/backups/".Length..];
+                File.WriteAllBytes(Path.Combine(mappedHostRoot, relativeFileName), [10, 20, 30, 40]);
+                return Task.CompletedTask;
+            });
+
+        var createResult = await service.CreateBackupAsync(
+            new CreateDatabaseBackupRequest(null, "docker_backup.bak", "Docker container test", UseCompression: true),
+            actor,
+            CancellationToken.None);
+
+        createResult.IsSuccess.Should().BeTrue();
+        var expectedHostPath = Path.Combine(mappedHostRoot, "docker_backup.bak");
+        createResult.Value.FilePath.Should().Be(expectedHostPath);
+        createResult.Value.FileSizeBytes.Should().Be(4);
+
+        await sqlExecutor.Received(1).ExecuteBackupAsync(
+            Arg.Any<string>(), "[MediSync_DockerDb]", "/var/opt/mssql/backups/docker_backup.bak", true, Arg.Any<CancellationToken>());
+
+        var downloadDescriptor = await service.GetDownloadDescriptorAsync(createResult.Value.Id, CancellationToken.None);
+        downloadDescriptor.IsSuccess.Should().BeTrue();
+        downloadDescriptor.Value.FilePath.Should().Be(expectedHostPath);
+
+        var restoreResult = await service.RestoreFromExistingFileAsync(
+            expectedHostPath, "Restore using mapped container path", actor, CancellationToken.None);
+        restoreResult.IsSuccess.Should().BeTrue();
+        await sqlExecutor.Received(1).ExecuteRestoreAsync(
+            Arg.Is<string>(cs => cs.Contains("Initial Catalog=master", StringComparison.OrdinalIgnoreCase)),
+            "[MediSync_DockerDb]",
+            "/var/opt/mssql/backups/docker_backup.bak",
+            Arg.Any<CancellationToken>());
+
+        await using var uploadStream = new MemoryStream([1, 2, 3]);
+        var uploadRestore = await service.RestoreFromUploadedStreamAsync(
+            "uploaded_docker.bak", uploadStream, "Restore staged upload", actor, CancellationToken.None);
+        uploadRestore.IsSuccess.Should().BeTrue();
+        await sqlExecutor.Received(1).ExecuteRestoreAsync(
+            Arg.Any<string>(),
+            "[MediSync_DockerDb]",
+            "/var/opt/mssql/backups/_staging/20261215_140000_uploaded_docker.bak",
+            Arg.Any<CancellationToken>());
+
+        var unmountedBackup = await service.CreateBackupAsync(
+            new CreateDatabaseBackupRequest(unmountedAllowedRoot, "outside_mount.bak", null, true),
+            actor,
+            CancellationToken.None);
+        unmountedBackup.IsFailure.Should().BeTrue();
+        unmountedBackup.Error.Code.Should().Be("DatabaseBackup.HostPathNotMountedInContainer");
+    }
+
+    [TestMethod]
+    public async Task PermissionOrDeviceFailure_Should_Report_Container_Path_Vs_Host_Path_Clearly()
+    {
+        var mappedHostRoot = Path.Combine(_tempRoot, "perm-backups");
+        Directory.CreateDirectory(mappedHostRoot);
+
+        var actor = new DatabaseBackupActorContext(
+            Guid.NewGuid(),
+            "aswin@medisync.local",
+            "SuperAdmin",
+            "127.0.0.1",
+            "corr-perm-bak");
+
+        var (containerService, containerDbContext, containerSqlExecutor) = CreateServiceHarness(
+            "Server=localhost,14333;Database=MediSync_DockerDb;User Id=sa;Password=Test;",
+            new Dictionary<string, string?>
+            {
+                ["DatabaseBackup:BackupDirectory"] = mappedHostRoot,
+                ["DatabaseBackup:HostBackupDirectory"] = mappedHostRoot,
+                ["DatabaseBackup:ContainerBackupDirectory"] = "/var/opt/mssql/backups",
+            });
+        await using var _ = containerDbContext;
+
+        containerSqlExecutor
+            .ExecuteBackupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException(
+                "Cannot open backup device '/var/opt/mssql/backups/perm_fail.bak'. Operating system error 5(Access is denied.).")));
+
+        var containerPermFail = await containerService.CreateBackupAsync(
+            new CreateDatabaseBackupRequest(null, "perm_fail.bak", null, true),
+            actor,
+            CancellationToken.None);
+        containerPermFail.IsFailure.Should().BeTrue();
+        containerPermFail.Error.Description.Should().Contain("SQL Server container path");
+        containerPermFail.Error.Description.Should().Contain("/var/opt/mssql/backups/perm_fail.bak");
+        containerPermFail.Error.Description.Should().Contain(Path.Combine(mappedHostRoot, "perm_fail.bak"));
+
+        var (hostService, hostDbContext, hostSqlExecutor) = CreateServiceHarness(
+            "Server=(localdb)\\mssqllocaldb;Database=MediSync_HostDb;Trusted_Connection=True;",
+            new Dictionary<string, string?> { ["DatabaseBackup:BackupDirectory"] = mappedHostRoot });
+        await using var __ = hostDbContext;
+
+        hostSqlExecutor
+            .ExecuteBackupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException(
+                $"Cannot open backup device '{Path.Combine(mappedHostRoot, "host_perm_fail.bak")}'. Operating system error 5(Access is denied.).")));
+
+        var hostPermFail = await hostService.CreateBackupAsync(
+            new CreateDatabaseBackupRequest(null, "host_perm_fail.bak", null, true),
+            actor,
+            CancellationToken.None);
+        hostPermFail.IsFailure.Should().BeTrue();
+        hostPermFail.Error.Description.Should().Contain("SQL Server host path");
+        hostPermFail.Error.Description.Should().Contain(Path.Combine(mappedHostRoot, "host_perm_fail.bak"));
+    }
+
     private (DatabaseBackupService Service, ActivityAuditDbContext DbContext, ISqlDatabaseBackupExecutor Executor)
-        CreateServiceHarness(string connectionString)
+        CreateServiceHarness(
+            string connectionString,
+            IReadOnlyDictionary<string, string?>? extraConfig = null)
     {
         var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
             .UseInMemoryDatabase($"bak-unit-{Guid.NewGuid():N}")
             .Options;
         var dbContext = new ActivityAuditDbContext(dbOptions);
 
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+        var configValues = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:MediSyncDb"] = connectionString,
+            ["DatabaseBackup:BackupDirectory"] = _tempRoot,
+        };
+        if (extraConfig is not null)
+        {
+            foreach (var pair in extraConfig)
             {
-                ["ConnectionStrings:MediSyncDb"] = connectionString,
-                ["DatabaseBackup:BackupDirectory"] = _tempRoot,
-            })
+                configValues[pair.Key] = pair.Value;
+            }
+        }
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(configValues)
             .Build();
 
         var memoryCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));

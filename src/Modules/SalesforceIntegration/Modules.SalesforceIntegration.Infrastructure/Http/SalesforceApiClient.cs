@@ -131,7 +131,7 @@ public sealed class SalesforceApiClient(
                 stopwatch.ElapsedMilliseconds,
                 null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or TimeoutRejectedException)
         {
             stopwatch.Stop();
             return new SalesforceConnectionTestResultDto(
@@ -153,7 +153,13 @@ public sealed class SalesforceApiClient(
             return tokenResult.Error;
         }
 
-        var response = await ExecuteAuthenticatedRequestAsync(requestFactory, tokenResult.Value, cancellationToken);
+        var responseResult = await ExecuteAuthenticatedRequestAsync(requestFactory, tokenResult.Value, cancellationToken);
+        if (responseResult.IsFailure)
+        {
+            return responseResult.Error;
+        }
+
+        var response = responseResult.Value;
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             response.Dispose();
@@ -169,10 +175,16 @@ public sealed class SalesforceApiClient(
                 return refreshedTokenResult.Error;
             }
 
-            response = await ExecuteAuthenticatedRequestAsync(
+            var retriedResponseResult = await ExecuteAuthenticatedRequestAsync(
                 requestFactory,
                 refreshedTokenResult.Value,
                 cancellationToken);
+            if (retriedResponseResult.IsFailure)
+            {
+                return retriedResponseResult.Error;
+            }
+
+            response = retriedResponseResult.Value;
         }
 
         using (response)
@@ -188,7 +200,7 @@ public sealed class SalesforceApiClient(
         }
     }
 
-    private async Task<HttpResponseMessage> ExecuteAuthenticatedRequestAsync(
+    private async Task<Result<HttpResponseMessage>> ExecuteAuthenticatedRequestAsync(
         Func<HttpRequestMessage> requestFactory,
         string accessToken,
         CancellationToken cancellationToken)
@@ -197,7 +209,23 @@ public sealed class SalesforceApiClient(
         requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         requestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        return await httpClient.SendAsync(requestMessage, cancellationToken);
+        try
+        {
+            var response = await httpClient.SendAsync(requestMessage, cancellationToken);
+            return Result.Success(response);
+        }
+        catch (TimeoutRejectedException ex)
+        {
+            return Result.Failure<HttpResponseMessage>(Error.Failure(
+                "Salesforce.RequestTimeout",
+                $"Salesforce request timed out ({requestMessage.Method} {requestMessage.RequestUri?.PathAndQuery}): {ex.Message}"));
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Result.Failure<HttpResponseMessage>(Error.Failure(
+                "Salesforce.RequestTimeout",
+                $"Salesforce request timed out before completing ({requestMessage.Method} {requestMessage.RequestUri?.PathAndQuery}): {ex.Message}"));
+        }
     }
 
     private static Uri BuildAbsoluteUri(ResolvedSalesforceEnvironment resolvedEnv, string relativePath)

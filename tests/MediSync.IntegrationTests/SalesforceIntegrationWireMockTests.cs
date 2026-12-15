@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Modules.SalesforceIntegration.Infrastructure.Http;
+
 namespace MediSync.IntegrationTests;
 
 [TestClass]
@@ -1549,9 +1552,9 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         updatePsv.GetProperty("url").GetString().Should().Be("/services/data/v59.0/sobjects/Primary_Source_Verification__c/a26ORGEXISTINGPSV1");
 
         var psvFile1Body = subrequests.Single(s => s.GetProperty("referenceId").GetString() == "psvFile1").GetProperty("body");
-        psvFile1Body.GetProperty("ContentDocumentId").GetString().Should().Be("069ORGLRA001");
+        psvFile1Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("a26ORGEXISTINGPSV1");
         psvFile1Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("a26ORGEXISTINGPSV1");
-        psvFile1Body.TryGetProperty("FirstPublishLocationId", out _).Should().BeFalse();
+        psvFile1Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
 
         var psvFile2Body = subrequests.Single(s => s.GetProperty("referenceId").GetString() == "psvFile2").GetProperty("body");
         psvFile2Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("a26ORGEXISTINGPSV1");
@@ -1652,6 +1655,200 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         credFile1Type.Should().Be("Configured License Value");
         credFile2Type.Should().Be("Configured Certification Value");
     }
+
+    [TestMethod]
+    public async Task PsvFile1_PicklistFailure_Should_Preserve_ReferenceId_Field_And_RejectedValue()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/query/").UsingGet()
+                .WithParam("q", new WireMock.Matchers.WildcardMatcher("*Primary_Source_Verification__c*")))
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{ "totalSize": 0, "done": true, "records": [] }"""));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .AtPriority(1)
+            .RespondWith(Response.Create()
+                .WithStatusCode(400)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "compositeResponse": [
+                        {
+                          "body": [{ "errorCode": "PROCESSING_HALTED", "message": "The transaction was rolled back since another operation in the same transaction failed." }],
+                          "httpHeaders": {},
+                          "httpStatusCode": 400,
+                          "referenceId": "thisCredentialingProfile"
+                        },
+                        {
+                          "body": [{
+                            "errorCode": "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST",
+                            "message": "UC Document Type: bad value for restricted picklist field: Ichat Background Check",
+                            "fields": ["UC_Document_Type__c"]
+                          }],
+                          "httpHeaders": {},
+                          "httpStatusCode": 400,
+                          "referenceId": "psvFile1"
+                        }
+                      ]
+                    }
+                    """));
+
+        var practitionerId = Guid.NewGuid();
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 0, licenseCount: 1)));
+        practitionerApi.GetSyncQueueCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<PractitionerSyncQueueCandidateDto>>(
+            [
+                new PractitionerSyncQueueCandidateDto(
+                    practitionerId, "a20cs00000MftThAAJ", "Ebony Reynolds",
+                    PractitionerProfileStatusCode.Completed, PractitionerPsvStatusCode.Complete, PractitionerSyncStatusCode.NotSynced,
+                    100, false, 1, DateTime.UtcNow, DateTime.UtcNow),
+            ]));
+        practitionerApi.UpdateSyncOutcomeAsync(practitionerId, Arg.Any<ApplySalesforceSyncResultRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        organizationApi.GetSyncQueueCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<OrganizationSyncQueueCandidateDto>>([]));
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                CreateTestDocument("LARA License", "a20cs00000MftThAAJ_License_Social_Worker.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.LaraLicense, "license-0"),
+                CreateTestDocument("Ichat Background Check", "a20cs00000MftThAAJ_Ichat_Background_Check.pdf", DocumentCategoryCode.PsvVerification, UcDocumentTypeCode.IchatBackgroundCheck),
+            ]));
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+
+        using var provider = BuildServiceProvider(practitionerApi, organizationApi, documentsApi, auditApi, loadHostAppSettings: true);
+        await using var scope = provider.CreateAsyncScope();
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+
+        var failedPush = await workflow.PushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            new SalesforcePushRequest("idem-psvfile1-fail-001", SalesforceEnvironmentCode.Production),
+            SampleActor(),
+            CancellationToken.None);
+
+        failedPush.IsSuccess.Should().BeTrue();
+        failedPush.Value.Status.Should().Be("RolledBack");
+        failedPush.Value.FailedSubrequestReferenceId.Should().Be("psvFile1");
+        failedPush.Value.ErrorCode.Should().Be("INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST");
+        failedPush.Value.FailedFields.Should().Contain("UC_Document_Type__c");
+        failedPush.Value.RejectedValue.Should().Be("Ichat Background Check");
+        failedPush.Value.ErrorMessage.Should().Contain("Subrequest 'psvFile1' · INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST · field UC_Document_Type__c · rejected value 'Ichat Background Check'");
+
+        var syncQueueService = scope.ServiceProvider.GetRequiredService<Modules.Submissions.Features.Abstractions.ISyncQueueWorkflowService>();
+        var readyQueue = await syncQueueService.QuerySyncQueueAsync("ready_and_failed", null, "All", 1, 25, CancellationToken.None);
+        readyQueue.IsSuccess.Should().BeTrue();
+        var queueItem = readyQueue.Value.Items.Should().ContainSingle(i => i.EntityId == practitionerId).Subject;
+        queueItem.FailedSubrequestReferenceId.Should().Be("psvFile1");
+        queueItem.ErrorCode.Should().Be("INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST");
+        queueItem.ErrorMessage.Should().Contain("rejected value 'Ichat Background Check'");
+    }
+
+    [TestMethod]
+    public async Task PsvFile1_DocumentTypeMappings_Should_Apply_HostAppSettings_And_UserSecrets_Overrides()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/query/").UsingGet()
+                .WithParam("q", new WireMock.Matchers.WildcardMatcher("*Primary_Source_Verification__c*")))
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{ "totalSize": 0, "done": true, "records": [] }"""));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "compositeResponse": [
+                        { "body": { "Id": "a20cs00000MftThAAJ", "Provider_Name__c": "001PROV001" }, "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "thisCredentialingProfile" },
+                        { "body": null, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updateCredentialingProfile" },
+                        { "body": { "id": "a25PLC001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "PLC1" },
+                        { "body": { "id": "068CVCRED1", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile1" },
+                        { "body": { "id": "a26PSV001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "newPSVRecord" },
+                        { "body": null, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updatePSVRecord" },
+                        { "body": { "id": "068CVPSV1", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "psvFile1" },
+                        { "body": { "id": "068CVPSV2", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "psvFile2" }
+                      ]
+                    }
+                    """));
+
+        var practitionerId = Guid.NewGuid();
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 0, licenseCount: 1)));
+        practitionerApi.UpdateSyncOutcomeAsync(practitionerId, Arg.Any<ApplySalesforceSyncResultRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                CreateTestDocument("LARA License", "a20cs00000MftThAAJ_License_Social_Worker.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.LaraLicense, "license-0"),
+                CreateTestDocument("Ichat Background Check", "a20cs00000MftThAAJ_Ichat_Background_Check.pdf", DocumentCategoryCode.PsvVerification, UcDocumentTypeCode.IchatBackgroundCheck),
+                CreateTestDocument("Workforce Background Check", "a20cs00000MftThAAJ_Workforce_Background_Check.pdf", DocumentCategoryCode.PsvVerification, UcDocumentTypeCode.WorkforceBackgroundCheck),
+            ]));
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+
+        using var provider = BuildServiceProvider(
+            practitionerApi,
+            Substitute.For<IOrganizationModuleApi>(),
+            documentsApi,
+            auditApi,
+            extraConfig: new Dictionary<string, string?>
+            {
+                ["Salesforce:DocumentTypeMappings:IchatBackgroundCheck"] = "ICHAT Background Check",
+                ["Salesforce:DocumentTypeMappings:WorkforceBackgroundCheck"] = "Configured Workforce Check",
+            },
+            loadHostAppSettings: true);
+        await using var scope = provider.CreateAsyncScope();
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+
+        var pushResult = await workflow.PushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            new SalesforcePushRequest("idem-psvfile1-ok-001", SalesforceEnvironmentCode.Production),
+            SampleActor(),
+            CancellationToken.None);
+
+        pushResult.IsSuccess.Should().BeTrue($"{pushResult.Error.Code}: {pushResult.Error.Description}");
+        pushResult.Value.Status.Should().Be("Succeeded");
+
+        var compositeLog = _mockServer.LogEntries.Should()
+            .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite").Subject;
+        using var sentDoc = JsonDocument.Parse(compositeLog.RequestMessage!.Body!);
+        var subrequests = sentDoc.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
+
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "credFile1")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("License");
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "psvFile1")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("ICHAT Background Check");
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "psvFile2")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("Configured Workforce Check");
+    }
+
 
     [TestMethod]
     public async Task SyncQueue_PreflightWarnings_And_AmendmentDraft_Should_Not_Inflate_ValidationErrorCount()
@@ -2177,13 +2374,103 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         }
     }
 
+    [TestMethod]
+    public async Task SalesforceApiClient_WithServiceDefaults_Should_Have_Infinite_HttpClientTimeout_And_Not_Retry_Composite_Post()
+    {
+        ConfigureStandardOAuthMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(500)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""[{"message":"Simulated composite server error","errorCode":"SERVER_ERROR"}]"""));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/limits").UsingGet())
+            .InScenario("GetRetryWithModuleDefaults")
+            .WillSetStateTo("First503")
+            .RespondWith(Response.Create().WithStatusCode(503));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/limits").UsingGet())
+            .InScenario("GetRetryWithModuleDefaults")
+            .WhenStateIs("First503")
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{"DailyApiRequests":{"Max":100000,"Remaining":99999}}"""));
+
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:MediSyncDb"] = "Server=(localdb)\\mssqllocaldb;Database=MediSync_SfDiTest;Trusted_Connection=True;",
+            ["Salesforce:ActiveEnvironment"] = "Production",
+            ["Salesforce:ApiVersion"] = "v59.0",
+            ["Salesforce:TokenRefreshBufferSeconds"] = "300",
+            ["Salesforce:BaseUrl"] = _mockServer.Url!,
+            ["Salesforce:TokenUrl"] = $"{_mockServer.Url!}/services/oauth2/token",
+            ["Salesforce:ClientId"] = "test-client-id",
+            ["Salesforce:ClientSecret"] = "test-client-secret",
+            ["Salesforce:Username"] = "integration.production@medisync.local",
+            ["Salesforce:Password"] = "test-password",
+        });
+
+        builder.AddServiceDefaults();
+        builder.Services.AddCommonApplication();
+        builder.Services.AddCommonInfrastructure();
+        builder.Services.AddSalesforceIntegrationModule(builder.Configuration);
+
+        builder.Services.RemoveAll<IDbContextOptionsConfiguration<SalesforceIntegrationDbContext>>();
+        builder.Services.RemoveAll<DbContextOptions<SalesforceIntegrationDbContext>>();
+        builder.Services.AddDbContext<SalesforceIntegrationDbContext>(options =>
+            options.UseInMemoryDatabase($"sf-resilience-it-{Guid.NewGuid():N}"));
+
+        builder.Services.AddSingleton(Substitute.For<IPractitionerModuleApi>());
+        builder.Services.AddSingleton(Substitute.For<IOrganizationModuleApi>());
+        builder.Services.AddSingleton(Substitute.For<IDocumentsModuleApi>());
+        builder.Services.AddSingleton(Substitute.For<ISubmissionsModuleApi>());
+        builder.Services.AddSingleton(Substitute.For<IAuditModuleApi>());
+
+        await using var app = builder.Build();
+        await using var scope = app.Services.CreateAsyncScope();
+
+        var httpClientFactory = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>();
+        using var configuredClient = httpClientFactory.CreateClient(nameof(SalesforceApiClient));
+        configuredClient.Timeout.Should().Be(Timeout.InfiniteTimeSpan);
+
+        var apiClient = scope.ServiceProvider.GetRequiredService<SalesforceApiClient>();
+
+        // Non-idempotent composite POST must NOT be blindly retried on 500
+        var postResult = await apiClient.PostJsonAsync(
+            SalesforceEnvironmentCode.Production,
+            "/services/data/v59.0/composite",
+            new { allOrNone = true },
+            CancellationToken.None);
+
+        postResult.IsSuccess.Should().BeTrue();
+        postResult.Value.StatusCode.Should().Be(500);
+        _mockServer.LogEntries.Count(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite").Should().Be(1);
+
+        // Idempotent GET continues to retry on transient 503
+        var getResult = await apiClient.GetAsync(
+            SalesforceEnvironmentCode.Production,
+            "/services/data/v59.0/limits",
+            CancellationToken.None);
+
+        getResult.IsSuccess.Should().BeTrue();
+        getResult.Value.StatusCode.Should().Be(200);
+        _mockServer.LogEntries.Count(entry => entry.RequestMessage!.Path == "/services/data/v59.0/limits").Should().Be(2);
+    }
+
     private ServiceProvider BuildServiceProvider(
         IPractitionerModuleApi practitionerApi,
         IOrganizationModuleApi organizationApi,
         IDocumentsModuleApi documentsApi,
         IAuditModuleApi auditApi,
         IReadOnlyDictionary<string, string?>? extraConfig = null,
-        ILogger<SalesforceCompositeEngine>? compositeLogger = null)
+        ILogger<SalesforceCompositeEngine>? compositeLogger = null,
+        bool loadHostAppSettings = false)
     {
         var services = new ServiceCollection();
         var configValues = new Dictionary<string, string?>
@@ -2206,7 +2493,16 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             }
         }
 
-        var configuration = new ConfigurationBuilder()
+        var configurationBuilder = new ConfigurationBuilder();
+        if (loadHostAppSettings)
+        {
+            configurationBuilder.AddJsonFile(
+                Path.Combine(AppContext.BaseDirectory, "appsettings.json"),
+                optional: false,
+                reloadOnChange: false);
+        }
+
+        var configuration = configurationBuilder
             .AddInMemoryCollection(configValues)
             .Build();
 

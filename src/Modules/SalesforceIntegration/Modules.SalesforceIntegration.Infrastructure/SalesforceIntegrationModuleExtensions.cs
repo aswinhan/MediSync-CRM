@@ -30,24 +30,49 @@ public static class SalesforceIntegrationModuleExtensions
         services.AddScoped<ISalesforceIntegrationUnitOfWork>(serviceProvider =>
             serviceProvider.GetRequiredService<SalesforceIntegrationDbContext>());
 
-        services.AddHttpClient<SalesforceTokenService>()
+#pragma warning disable EXTEXP0001
+        services.AddHttpClient<SalesforceTokenService>(httpClient =>
+            {
+                httpClient.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .RemoveAllResilienceHandlers()
             .AddStandardResilienceHandler(resilienceOptions =>
             {
+                resilienceOptions.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+                resilienceOptions.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(2);
+                resilienceOptions.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(2);
                 resilienceOptions.Retry.MaxRetryAttempts = 3;
                 resilienceOptions.Retry.Delay = TimeSpan.FromMilliseconds(200);
                 resilienceOptions.Retry.BackoffType = DelayBackoffType.Exponential;
                 resilienceOptions.Retry.UseJitter = true;
             });
 
-        services.AddHttpClient<SalesforceApiClient>()
-            .AddStandardResilienceHandler(resilienceOptions =>
+        services.AddHttpClient<SalesforceApiClient>(httpClient =>
             {
+                httpClient.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .RemoveAllResilienceHandlers()
+            .AddStandardResilienceHandler(resilienceOptions =>
+#pragma warning restore EXTEXP0001
+            {
+                resilienceOptions.AttemptTimeout.Timeout = TimeSpan.FromMinutes(3);
+                resilienceOptions.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
+                resilienceOptions.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(6);
                 resilienceOptions.Retry.MaxRetryAttempts = 4;
                 resilienceOptions.Retry.Delay = TimeSpan.FromMilliseconds(250);
                 resilienceOptions.Retry.BackoffType = DelayBackoffType.Exponential;
                 resilienceOptions.Retry.UseJitter = true;
                 resilienceOptions.Retry.ShouldHandle = async outcomeArgs =>
                 {
+                    var requestMessage = outcomeArgs.Context.GetRequestMessage()
+                        ?? outcomeArgs.Outcome.Result?.RequestMessage;
+
+                    // Do not blindly retry non-idempotent POST dispatches (Composite, Composite Graph, ContentVersion).
+                    if (requestMessage?.Method == HttpMethod.Post)
+                    {
+                        return false;
+                    }
+
                     if (outcomeArgs.Outcome.Exception is HttpRequestException)
                     {
                         return true;

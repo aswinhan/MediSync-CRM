@@ -152,6 +152,15 @@ public sealed class DocumentsValidationAndHydrationTests
         UcDocumentType.McbapVerification.ToSalesforceApiName().Should().Be("MCBAP Verification");
         UcDocumentType.Certification.ToSalesforceApiName().Should().Be("Certification");
         UcDocumentType.NursingCertification.ToSalesforceApiName().Should().Be("Nursing Certification");
+
+        UcDocumentTypeExtensions.TryParseMappingKey("IchatBackgroundCheck", out var parsedByEnum).Should().BeTrue();
+        parsedByEnum.Should().Be(UcDocumentType.IchatBackgroundCheck);
+
+        UcDocumentTypeExtensions.TryParseMappingKey("Ichat Background Check", out var parsedByApiName).Should().BeTrue();
+        parsedByApiName.Should().Be(UcDocumentType.IchatBackgroundCheck);
+
+        UcDocumentTypeExtensions.TryParseMappingKey("PsvVerification:ICHAT Background Check", out var parsedByCategoryPrefixed).Should().BeTrue();
+        parsedByCategoryPrefixed.Should().Be(UcDocumentType.IchatBackgroundCheck);
     }
 
     [TestMethod]
