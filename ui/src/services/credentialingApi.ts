@@ -43,7 +43,6 @@ export interface BackendPractitionerSummaryDto {
   id: string;
   salesforceProfileId: string | null;
   displayName: string;
-  email: string;
   npiNumber: string | null;
   taxIdLast4: string;
   completionPercentage: number;
@@ -74,7 +73,6 @@ export interface BackendPractitionerIdentityDto {
   isMedicareProvider: boolean;
   medicareNumber: string | null;
   caqhId: string | null;
-  primaryEmail: string | null;
   phoneNumber: string | null;
 }
 
@@ -119,7 +117,6 @@ export interface BackendLicenseCertificationDto {
   boardCertification: string | null;
   otherBoardCertification: string | null;
   nursingCertification: string | null;
-  licenseNumber: string | null;
   issueDate: string | null;
   expirationDate: string | null;
   issuingState: string | null;

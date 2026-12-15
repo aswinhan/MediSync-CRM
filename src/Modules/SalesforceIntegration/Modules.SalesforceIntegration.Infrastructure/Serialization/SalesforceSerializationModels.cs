@@ -329,10 +329,6 @@ public sealed class SalesforceLicenseCertificationSObject : SalesforceSObjectPay
     [JsonPropertyName("File_Uploaded__c")]
     public bool FileUploaded { get; set; }
 
-    [JsonPropertyName("License_Number__c")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? LicenseNumber { get; set; }
-
     [JsonPropertyName("Expiration_Date__c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ExpirationDate { get; set; }
@@ -531,8 +527,13 @@ public sealed class SalesforcePrimarySourceVerificationSObject : SalesforceSObje
 
 public sealed class SalesforceContentVersionSObject : SalesforceSObjectPayload
 {
+    [JsonPropertyName("ContentDocumentId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ContentDocumentId { get; set; }
+
     [JsonPropertyName("FirstPublishLocationId")]
-    public string FirstPublishLocationId { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FirstPublishLocationId { get; set; }
 
     [JsonPropertyName("LinkedEntityId__c")]
     public string LinkedEntityId { get; set; } = string.Empty;

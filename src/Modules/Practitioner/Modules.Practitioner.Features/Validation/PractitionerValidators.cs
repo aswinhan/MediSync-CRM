@@ -28,8 +28,6 @@ public sealed class PatchPractitionerDraftValidator : AbstractValidator<PatchPra
                 {
                     licenseRules.RuleFor(item => item.LicenseCertificationType)
                         .IsInEnum();
-                    licenseRules.RuleFor(item => item.LicenseNumber)
-                        .MaximumLength(64);
                 });
 
             RuleFor(request => request.ProfileDocument.PsvDetails.PsvRecordStatus)
@@ -57,10 +55,6 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         RuleFor(document => document.PractitionerIdentity.DateOfBirth)
             .NotNull()
             .WithMessage("Date of Birth is required.");
-
-        RuleFor(document => document.PractitionerIdentity.PrimaryEmail)
-            .NotEmpty()
-            .EmailAddress();
 
         RuleFor(document => document.PractitionerIdentity.TaxIdRaw)
             .Must(taxId => CountDigits(taxId) == 9)
@@ -186,7 +180,6 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
             .ChildRules(license =>
             {
                 license.RuleFor(item => item.LicenseCertificationType).IsInEnum();
-                license.RuleFor(item => item.LicenseNumber).NotEmpty();
                 license.RuleFor(item => item.ExpirationDate).NotNull();
 
                 license.When(

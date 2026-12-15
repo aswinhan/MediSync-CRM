@@ -44,8 +44,6 @@ public sealed class PractitionerIdentitySection
 
     public string? CaqhId { get; set; }
 
-    public string? PrimaryEmail { get; set; }
-
     public string? PhoneNumber { get; set; }
 }
 
@@ -118,8 +116,6 @@ public sealed class LicenseCertificationItem
     public string? OtherBoardCertification { get; set; }
 
     public string? NursingCertification { get; set; }
-
-    public string? LicenseNumber { get; set; }
 
     public DateOnly? IssueDate { get; set; }
 

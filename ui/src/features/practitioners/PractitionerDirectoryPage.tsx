@@ -77,7 +77,6 @@ import { createEmptyPractitionerDraft } from './wizard/practitionerSchema';
 interface PractitionerDirectoryRow {
   id: string;
   fullName: string;
-  email: string;
   npi: string;
   taxIdLast4: string;
   completionPercentage: number;
@@ -193,7 +192,6 @@ function mapSummaryDtoToRow(
   return {
     id: dto.id,
     fullName: dto.displayName || 'Untitled Practitioner Draft',
-    email: dto.email || '—',
     npi: dto.npiNumber || 'Pending',
     taxIdLast4: dto.taxIdLast4 || '0000',
     completionPercentage: pct,
@@ -422,7 +420,6 @@ export function PractitionerDirectoryPage() {
     setErrorBanner('');
     try {
       const initialForm = createEmptyPractitionerDraft();
-      initialForm.email = user?.email ?? '';
       initialForm.psvOwner = user?.fullName ?? '';
       const created = await credentialingApi.createPractitioner(
         mapFormValuesToBackendPractitionerDoc(initialForm),
@@ -457,7 +454,6 @@ export function PractitionerDirectoryPage() {
   function handleExportCsv() {
     exportRecordsAsCsv('medisync-practitioners.csv', rowsData, [
       { key: 'fullName', header: 'Practitioner Name' },
-      { key: 'email', header: 'Email' },
       { key: 'npi', header: 'NPI' },
       { key: 'taxIdLast4', header: 'Tax ID Last 4' },
       { key: 'completionPercentage', header: 'Completion %' },
@@ -517,9 +513,6 @@ export function PractitionerDirectoryPage() {
                     />
                   )}
                 </div>
-                <span className="font-body text-body-sm text-on-surface-muted">
-                  {record.email}
-                </span>
               </div>
             );
           },

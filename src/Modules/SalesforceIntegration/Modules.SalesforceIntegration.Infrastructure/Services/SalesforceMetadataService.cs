@@ -573,7 +573,7 @@ public sealed class SalesforceMetadataService(
                 new
                 {
                     method = "GET",
-                    url = $"/services/data/{SalesforceConstants.ApiVersion52}/sobjects/{SalesforceConstants.CredentialingProfile}/{Uri.EscapeDataString(trimmedSfId)}",
+                    url = $"/services/data/{SalesforceConstants.ApiVersion59}/sobjects/{SalesforceConstants.CredentialingProfile}/{Uri.EscapeDataString(trimmedSfId)}",
                     referenceId = "thisCredentialingProfile",
                 },
             },
@@ -804,7 +804,6 @@ public sealed class SalesforceMetadataService(
                 false,
                 null,
                 remoteProfile.CaqhId,
-                remoteProfile.Email,
                 remoteProfile.Phone),
             new AddressDetailsDto(
                 remoteProfile.OfficeStreet1,

@@ -200,6 +200,18 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
                                 .NotEmpty()
                                 .WithMessage("Service Location License Status is required for certification services.");
                         });
+
+                        service.When(
+                            directService => !string.IsNullOrWhiteSpace(directService.ServiceLocationLicenseNumber),
+                            () =>
+                            {
+                                service.RuleFor(directService => directService.ServiceLocationLicenseExpiration)
+                                    .NotNull()
+                                    .WithMessage("Service Location License Expiration is required when a Service Location License Number is provided.");
+                                service.RuleFor(directService => directService.ServiceLocationLicenseStatus)
+                                    .NotEmpty()
+                                    .WithMessage("Service Location License Status is required when a Service Location License Number is provided.");
+                            });
                     });
             });
     }

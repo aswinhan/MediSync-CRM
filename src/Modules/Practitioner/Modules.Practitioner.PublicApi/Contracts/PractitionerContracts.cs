@@ -61,7 +61,6 @@ public sealed record PractitionerIdentityDto(
     bool IsMedicareProvider,
     string? MedicareNumber,
     string? CaqhId,
-    string? PrimaryEmail,
     string? PhoneNumber);
 
 public sealed record AddressDetailsDto(
@@ -101,7 +100,6 @@ public sealed record LicenseCertificationDto(
     string? BoardCertification,
     string? OtherBoardCertification,
     string? NursingCertification,
-    string? LicenseNumber,
     DateOnly? IssueDate,
     DateOnly? ExpirationDate,
     string? IssuingState,
@@ -212,7 +210,6 @@ public sealed record PractitionerSummaryDto(
     Guid Id,
     string? SalesforceProfileId,
     string DisplayName,
-    string Email,
     string? NpiNumber,
     string TaxIdLast4,
     byte CompletionPercentage,

@@ -6,6 +6,9 @@ public sealed record SalesforceExecutionPlan(
     string EntityDisplayName,
     SalesforceEnvironmentCode Environment,
     string? ExistingSalesforceProfileId,
+    string? ExistingPsvId,
+    IReadOnlyDictionary<string, string> ExistingProfileContentDocumentIdsByType,
+    IReadOnlyDictionary<string, string> ExistingPsvContentDocumentIdsByType,
     SalesforceDispatchTierCode DispatchTier,
     SalesforceCredentialingProfileSObject ProfilePayload,
     List<(string ReferenceId, string ObjectApiName, SalesforceSObjectPayload Payload)> ChildOperations,
@@ -42,7 +45,6 @@ public sealed class SalesforceCompositeEngine(
     public const long MaxInlinePayloadBytes = 25L * 1024L * 1024L;
     private const int StandardCompositeMaxSubrequests = 25;
     private const string PractitionerLicenseRecordTypeId = "0128z0000004TU4AAM";
-    private const string ApiPrefix52 = "/services/data/v52.0";
     private const string ApiPrefix = "/services/data/v59.0";
 
     public async Task<Result<SalesforceExecutionPlan>> BuildExecutionPlanAsync(
@@ -194,7 +196,6 @@ public sealed class SalesforceCompositeEngine(
             TaxId = snapshot.TaxIdDecrypted,
             IndividualNpi = snapshot.NpiNumber,
             CaqhId = doc.PractitionerIdentity.CaqhId,
-            Email = doc.PractitionerIdentity.PrimaryEmail,
             Phone = doc.PractitionerIdentity.PhoneNumber,
             CulturalCompetenciesPicklist = doc.ProfessionalBackground.CulturalCompetencyTrained,
             CulturalCompetences = !string.IsNullOrWhiteSpace(doc.ProfessionalBackground.CulturalCompetencyDetails)
@@ -331,7 +332,6 @@ public sealed class SalesforceCompositeEngine(
                     BoardCertification = license.BoardCertification,
                     OtherBoardCertification = license.OtherBoardCertification,
                     NursingCertification = license.NursingCertification,
-                    LicenseNumber = license.LicenseNumber,
                     IssueDate = license.IssueDate?.ToString("yyyy-MM-dd"),
                     IssuingState = license.IssuingState,
                     ExpirationDate = effectiveExpirationDate?.ToString("yyyy-MM-dd"),
@@ -368,7 +368,28 @@ public sealed class SalesforceCompositeEngine(
             AttachmentsFinalized = totalRawPdfBytes <= MaxInlinePayloadBytes,
         };
 
-        var totalSubrequests = 4 + childOperations.Count + attachments.Count;
+        var existingPsvResult = await ResolveExistingPsvIdAsync(environment, sfProfileId, cancellationToken);
+        if (existingPsvResult.IsFailure)
+        {
+            return existingPsvResult.Error;
+        }
+
+        var existingPsvId = existingPsvResult.ValueOrDefault;
+        var existingDocsResult = await ResolveExistingContentDocumentMapsAsync(
+            environment,
+            sfProfileId,
+            existingPsvId,
+            attachments,
+            cancellationToken);
+        if (existingDocsResult.IsFailure)
+        {
+            return existingDocsResult.Error;
+        }
+
+        var (existingProfileDocs, existingPsvDocs) = existingDocsResult.Value;
+        var totalSubrequests = (string.IsNullOrWhiteSpace(existingPsvId) ? 4 : 3) +
+            childOperations.Count +
+            attachments.Count;
         var tier = ResolveDispatchTier(SalesforceSyncEntityType.Practitioner, totalSubrequests, totalRawPdfBytes);
         var willUseMultipart = tier == SalesforceDispatchTierCode.CompositeGraphMultipart &&
             totalRawPdfBytes > MaxInlinePayloadBytes;
@@ -383,6 +404,9 @@ public sealed class SalesforceCompositeEngine(
             snapshot.DisplayName,
             environment,
             sfProfileId,
+            existingPsvId,
+            existingProfileDocs,
+            existingPsvDocs,
             tier,
             profileSObject,
             childOperations,
@@ -539,11 +563,45 @@ public sealed class SalesforceCompositeEngine(
                 }));
         }
 
+        string? autoResolvedAccountSiteId = null;
+        if (doc.ServiceLocations.Any(location => string.IsNullOrWhiteSpace(location.AccountSiteId)))
+        {
+            var accountSitesResult = await metadataService.GetAccountSitesAsync(
+                sfProfileId,
+                environment,
+                cancellationToken);
+            if (accountSitesResult.IsFailure)
+            {
+                return accountSitesResult.Error;
+            }
+
+            if (accountSitesResult.Value.Count == 0)
+            {
+                return Error.Validation(
+                    "Salesforce.AccountSiteRequired",
+                    "No Account_Site__c record was found in Salesforce for this Credentialing Profile.",
+                    [Error.Validation("serviceLocations", "Select or create an Account Site in Salesforce before pushing.")]);
+            }
+
+            if (accountSitesResult.Value.Count > 1)
+            {
+                return Error.Validation(
+                    "Salesforce.MultipleAccountSitesFound",
+                    "Multiple Account_Site__c records exist for this Credentialing Profile. Select the Account Site for each Service Location before pushing.",
+                    [Error.Validation("serviceLocations", "Account Site selection is required when multiple sites exist.")]);
+            }
+
+            autoResolvedAccountSiteId = accountSitesResult.Value[0].Id;
+        }
+
         var directServiceSequence = 0;
         for (var locationIndex = 0; locationIndex < doc.ServiceLocations.Count; locationIndex++)
         {
             var location = doc.ServiceLocations[locationIndex];
             var locationRefId = $"ServiceLocation{locationIndex + 1}";
+            var resolvedAccountSiteId = !string.IsNullOrWhiteSpace(location.AccountSiteId)
+                ? location.AccountSiteId.Trim()
+                : autoResolvedAccountSiteId;
 
             childOperations.Add((
                 locationRefId,
@@ -552,7 +610,7 @@ public sealed class SalesforceCompositeEngine(
                 {
                     Attributes = new SalesforceSObjectTypeDescriptor { Type = "Service_Locations__c" },
                     CredentialingProfileFk = profileRefToken,
-                    AccountSiteId = location.AccountSiteId,
+                    AccountSiteId = resolvedAccountSiteId,
                     HoursOfOperation = location.HoursOfOperation,
                     AccomodationsAccessibility = string.Join(';', location.AccessibilityAccommodations),
                     AccomodationsAccessibilityOther = location.AccessibilityOther,
@@ -612,7 +670,29 @@ public sealed class SalesforceCompositeEngine(
             AttachmentsFinalized = totalRawPdfBytes <= MaxInlinePayloadBytes,
         };
 
-        var totalSubrequests = 4 + childOperations.Count + doc.ServiceLocations.Count + attachments.Count;
+        var existingPsvResult = await ResolveExistingPsvIdAsync(environment, sfProfileId, cancellationToken);
+        if (existingPsvResult.IsFailure)
+        {
+            return existingPsvResult.Error;
+        }
+
+        var existingPsvId = existingPsvResult.ValueOrDefault;
+        var existingDocsResult = await ResolveExistingContentDocumentMapsAsync(
+            environment,
+            sfProfileId,
+            existingPsvId,
+            attachments,
+            cancellationToken);
+        if (existingDocsResult.IsFailure)
+        {
+            return existingDocsResult.Error;
+        }
+
+        var (existingProfileDocs, existingPsvDocs) = existingDocsResult.Value;
+        var totalSubrequests = (string.IsNullOrWhiteSpace(existingPsvId) ? 4 : 3) +
+            childOperations.Count +
+            doc.ServiceLocations.Count +
+            attachments.Count;
         var tier = ResolveDispatchTier(SalesforceSyncEntityType.Organization, totalSubrequests, totalRawPdfBytes);
         var willUseMultipart = tier == SalesforceDispatchTierCode.CompositeGraphMultipart &&
             totalRawPdfBytes > MaxInlinePayloadBytes;
@@ -625,6 +705,9 @@ public sealed class SalesforceCompositeEngine(
             snapshot.LegalOrganizationName,
             environment,
             sfProfileId,
+            existingPsvId,
+            existingProfileDocs,
+            existingPsvDocs,
             tier,
             profileSObject,
             childOperations,
@@ -723,7 +806,7 @@ public sealed class SalesforceCompositeEngine(
         }
 
         var resolvedProfileId = outcome.SalesforceProfileId ?? plan.ExistingSalesforceProfileId ?? string.Empty;
-        var resolvedPsvId = outcome.CreatedRecords
+        var resolvedPsvId = plan.ExistingPsvId ?? outcome.CreatedRecords
             .FirstOrDefault(record => string.Equals(record.ReferenceId, "newPSVRecord", StringComparison.OrdinalIgnoreCase))
             ?.SalesforceId;
 
@@ -737,12 +820,19 @@ public sealed class SalesforceCompositeEngine(
             .Where(item => item.DocumentCategory == DocumentCategoryCode.PsvVerification)
             .ToArray();
         var multipartAttachments = cvoAttachments
-            .Select((attachment, index) => (Attachment: attachment, ReferenceId: $"credFile{index + 1}", TargetId: resolvedProfileId))
-            .Concat(psvAttachments.Select((attachment, index) =>
-                (Attachment: attachment, ReferenceId: $"psvFile{index + 1}", TargetId: resolvedPsvId ?? string.Empty)))
+            .Select((attachment, index) => (
+                Attachment: attachment,
+                ReferenceId: $"credFile{index + 1}",
+                TargetId: resolvedProfileId,
+                ExistingDocMap: plan.ExistingProfileContentDocumentIdsByType))
+            .Concat(psvAttachments.Select((attachment, index) => (
+                Attachment: attachment,
+                ReferenceId: $"psvFile{index + 1}",
+                TargetId: resolvedPsvId ?? string.Empty,
+                ExistingDocMap: plan.ExistingPsvContentDocumentIdsByType)))
             .ToArray();
 
-        foreach (var (attachment, referenceId, targetId) in multipartAttachments)
+        foreach (var (attachment, referenceId, targetId, existingDocMap) in multipartAttachments)
         {
             if (string.IsNullOrWhiteSpace(targetId))
             {
@@ -754,7 +844,13 @@ public sealed class SalesforceCompositeEngine(
                 });
             }
 
-            var metadataOnly = CreateContentVersionSObject(attachment, targetId, resolvedProfileId, includeBase64Data: false);
+            existingDocMap.TryGetValue(attachment.UcDocumentTypeApiName, out var existingContentDocId);
+            var metadataOnly = CreateContentVersionSObject(
+                attachment,
+                targetId,
+                plan.EntityDisplayName,
+                includeBase64Data: false,
+                existingContentDocId);
             var metadataJson = JsonSerializer.Serialize(metadataOnly);
             var rawBytes = Convert.FromBase64String(attachment.Base64VersionData);
 
@@ -860,7 +956,7 @@ public sealed class SalesforceCompositeEngine(
             new()
             {
                 Method = "GET",
-                Url = $"{ApiPrefix52}/sobjects/Credentialing_Profile__c/{profileId}",
+                Url = $"{ApiPrefix}/sobjects/Credentialing_Profile__c/{profileId}",
                 ReferenceId = "thisCredentialingProfile",
             },
         };
@@ -874,8 +970,14 @@ public sealed class SalesforceCompositeEngine(
 
         if (includeAttachments)
         {
-            AddAttachmentRequests(list, cvoAttachments, "credFile", "@{thisCredentialingProfile.Id}",
-                "@{thisCredentialingProfile.Provider_Name__c}", includeBase64Data);
+            AddAttachmentRequests(
+                list,
+                cvoAttachments,
+                "credFile",
+                "@{thisCredentialingProfile.Id}",
+                "@{thisCredentialingProfile.Provider_Name__c}",
+                includeBase64Data,
+                plan.ExistingProfileContentDocumentIdsByType);
         }
 
         list.Add(new SalesforceCompositeSubrequest
@@ -895,27 +997,59 @@ public sealed class SalesforceCompositeEngine(
             AddPractitionerChildRequests(list, plan.ChildOperations);
         }
 
-        list.Add(new SalesforceCompositeSubrequest
-        {
-            Method = "POST",
-            Url = $"{ApiPrefix}/sobjects/Primary_Source_Verification__c",
-            ReferenceId = "newPSVRecord",
-            Body = plan.PsvPayload,
-        });
-
-        if (includeAttachments)
-        {
-            AddAttachmentRequests(list, psvAttachments, "psvFile", "@{newPSVRecord.id}", null, includeBase64Data);
-        }
-
         var psvUpdate = CreatePsvUpdatePayload(plan.PsvPayload);
-        list.Add(new SalesforceCompositeSubrequest
+        if (string.IsNullOrWhiteSpace(plan.ExistingPsvId))
         {
-            Method = "PATCH",
-            Url = $"{ApiPrefix}/sobjects/Primary_Source_Verification__c/@{{newPSVRecord.id}}",
-            ReferenceId = "updatePSVRecord",
-            Body = psvUpdate,
-        });
+            list.Add(new SalesforceCompositeSubrequest
+            {
+                Method = "POST",
+                Url = $"{ApiPrefix}/sobjects/Primary_Source_Verification__c",
+                ReferenceId = "newPSVRecord",
+                Body = plan.PsvPayload,
+            });
+
+            if (includeAttachments)
+            {
+                AddAttachmentRequests(
+                    list,
+                    psvAttachments,
+                    "psvFile",
+                    "@{newPSVRecord.id}",
+                    "@{thisCredentialingProfile.Provider_Name__c}",
+                    includeBase64Data);
+            }
+
+            list.Add(new SalesforceCompositeSubrequest
+            {
+                Method = "PATCH",
+                Url = $"{ApiPrefix}/sobjects/Primary_Source_Verification__c/@{{newPSVRecord.id}}",
+                ReferenceId = "updatePSVRecord",
+                Body = psvUpdate,
+            });
+        }
+        else
+        {
+            var escapedPsvId = Uri.EscapeDataString(plan.ExistingPsvId);
+            if (includeAttachments)
+            {
+                AddAttachmentRequests(
+                    list,
+                    psvAttachments,
+                    "psvFile",
+                    plan.ExistingPsvId,
+                    "@{thisCredentialingProfile.Provider_Name__c}",
+                    includeBase64Data,
+                    plan.ExistingPsvContentDocumentIdsByType);
+            }
+
+            list.Add(new SalesforceCompositeSubrequest
+            {
+                Method = "PATCH",
+                Url = $"{ApiPrefix}/sobjects/Primary_Source_Verification__c/{escapedPsvId}",
+                ReferenceId = "updatePSVRecord",
+                Body = psvUpdate,
+            });
+        }
 
         return list;
     }
@@ -926,17 +1060,10 @@ public sealed class SalesforceCompositeEngine(
     {
         foreach (var child in children)
         {
-            var apiPrefix = child.ObjectApiName == "Education__c" ||
-                child.ObjectApiName == "Post_Graduate_Medical_Training__c" ||
-                child.ObjectApiName == "Hospital_Affiliations__c" ||
-                child.ObjectApiName == "Practitioner_Licenses_Certifications__c"
-                    ? ApiPrefix52
-                    : ApiPrefix;
-
             requests.Add(new SalesforceCompositeSubrequest
             {
                 Method = "POST",
-                Url = $"{apiPrefix}/sobjects/{child.ObjectApiName}",
+                Url = $"{ApiPrefix}/sobjects/{child.ObjectApiName}",
                 ReferenceId = child.ReferenceId,
                 Body = child.Payload,
             });
@@ -954,7 +1081,7 @@ public sealed class SalesforceCompositeEngine(
                 requests.Add(new SalesforceCompositeSubrequest
                 {
                     Method = "POST",
-                    Url = $"{ApiPrefix52}/sobjects/{child.ObjectApiName}",
+                    Url = $"{ApiPrefix}/sobjects/{child.ObjectApiName}",
                     ReferenceId = child.ReferenceId,
                     Body = child.Payload,
                 });
@@ -966,7 +1093,7 @@ public sealed class SalesforceCompositeEngine(
                 requests.Add(new SalesforceCompositeSubrequest
                 {
                     Method = "POST",
-                    Url = $"{ApiPrefix52}/sobjects/Service_Locations__c",
+                    Url = $"{ApiPrefix}/sobjects/Service_Locations__c",
                     ReferenceId = child.ReferenceId,
                     Body = child.Payload,
                 });
@@ -974,7 +1101,7 @@ public sealed class SalesforceCompositeEngine(
                 requests.Add(new SalesforceCompositeSubrequest
                 {
                     Method = "GET",
-                    Url = $"{ApiPrefix52}/sobjects/Service_Locations__c/@{{{child.ReferenceId}.id}}",
+                    Url = $"{ApiPrefix}/sobjects/Service_Locations__c/@{{{child.ReferenceId}.id}}",
                     ReferenceId = $"thisServiceLocation{suffix}",
                 });
                 continue;
@@ -983,7 +1110,7 @@ public sealed class SalesforceCompositeEngine(
             requests.Add(new SalesforceCompositeSubrequest
             {
                 Method = "POST",
-                Url = $"{ApiPrefix52}/sobjects/{child.ObjectApiName}",
+                Url = $"{ApiPrefix}/sobjects/{child.ObjectApiName}",
                 ReferenceId = child.ReferenceId,
                 Body = child.Payload,
             });
@@ -996,11 +1123,15 @@ public sealed class SalesforceCompositeEngine(
         string referencePrefix,
         string linkedEntityId,
         string? associatedProvider,
-        bool includeBase64Data)
+        bool includeBase64Data,
+        IReadOnlyDictionary<string, string>? existingContentDocumentIdsByType = null)
     {
         for (var index = 0; index < attachments.Count; index++)
         {
             var attachment = attachments[index];
+            string? existingContentDocumentId = null;
+            existingContentDocumentIdsByType?.TryGetValue(attachment.UcDocumentTypeApiName, out existingContentDocumentId);
+
             requests.Add(new SalesforceCompositeSubrequest
             {
                 Method = "POST",
@@ -1010,7 +1141,8 @@ public sealed class SalesforceCompositeEngine(
                     attachment,
                     linkedEntityId,
                     associatedProvider,
-                    includeBase64Data),
+                    includeBase64Data,
+                    existingContentDocumentId),
             });
         }
     }
@@ -1022,6 +1154,8 @@ public sealed class SalesforceCompositeEngine(
             PrimarySourceVerifier = "@{thisCredentialingProfile.Responsible_Credentialing_Coordinator__c}",
             PsvStatus = source.PsvStatus,
             VerifiersCredentialingOrganization = source.VerifiersCredentialingOrganization,
+            OtherAccreditingOrganization = source.OtherAccreditingOrganization,
+            LaraLicenseType = source.LaraLicenseType,
             MdhhsSanctionedProviderCheck = source.MdhhsSanctionedProviderCheck,
             OigCheck = source.OigCheck,
             SamGovCheck = source.SamGovCheck,
@@ -1034,6 +1168,7 @@ public sealed class SalesforceCompositeEngine(
             Ecfmg = source.Ecfmg,
             AmaVerification = source.AmaVerification,
             AoaVerification = source.AoaVerification,
+            McbapVerification = source.McbapVerification,
             MiPublicSexOffenderRegistryCheck = source.MiPublicSexOffenderRegistryCheck,
             NationalSexOffenderRegistryCheck = source.NationalSexOffenderRegistryCheck,
             AttachmentsFinalized = source.AttachmentsFinalized,
@@ -1043,10 +1178,14 @@ public sealed class SalesforceCompositeEngine(
         HydratedBase64DocumentDto attachment,
         string linkedEntityId,
         string? associatedProvider,
-        bool includeBase64Data) =>
-        new()
+        bool includeBase64Data,
+        string? existingContentDocumentId = null)
+    {
+        var hasExistingContentDoc = !string.IsNullOrWhiteSpace(existingContentDocumentId);
+        return new()
         {
-            FirstPublishLocationId = linkedEntityId,
+            ContentDocumentId = hasExistingContentDoc ? existingContentDocumentId : null,
+            FirstPublishLocationId = hasExistingContentDoc ? null : linkedEntityId,
             LinkedEntityId = linkedEntityId,
             AssociatedProvider = associatedProvider,
             UcDocumentType = attachment.UcDocumentTypeApiName,
@@ -1056,6 +1195,167 @@ public sealed class SalesforceCompositeEngine(
                 ? attachment.Base64VersionData
                 : $"[Preview only: {attachment.RawBytesLength} bytes]",
         };
+    }
+
+    private async Task<Result<string?>> ResolveExistingPsvIdAsync(
+        SalesforceEnvironmentCode environment,
+        string salesforceProfileId,
+        CancellationToken cancellationToken)
+    {
+        var escapedProfileId = EscapeSoqlLiteral(salesforceProfileId);
+        var soql = $"SELECT Id, Name FROM Primary_Source_Verification__c WHERE Credentialing_Profile__c = '{escapedProfileId}'";
+        var path = $"{ApiPrefix}/query/?q={Uri.EscapeDataString(soql)}";
+
+        var httpResult = await apiClient.GetAsync(environment, path, cancellationToken);
+        if (httpResult.IsFailure)
+        {
+            return httpResult.Error;
+        }
+
+        if (httpResult.Value.StatusCode < 200 || httpResult.Value.StatusCode >= 300)
+        {
+            return Error.Failure(
+                "Salesforce.PsvQueryFailed",
+                $"Salesforce SOQL query for Primary_Source_Verification__c failed ({httpResult.Value.StatusCode}): {httpResult.Value.ResponseBody}");
+        }
+
+        if (string.IsNullOrWhiteSpace(httpResult.Value.ResponseBody))
+        {
+            return Result.Success<string?>(null);
+        }
+
+        using var document = JsonDocument.Parse(httpResult.Value.ResponseBody);
+        var root = document.RootElement;
+        var totalSize = root.TryGetProperty("totalSize", out var totalSizeEl) && totalSizeEl.TryGetInt32(out var parsedTotal)
+            ? parsedTotal
+            : 0;
+
+        if (totalSize > 0 &&
+            root.TryGetProperty("records", out var recordsEl) &&
+            recordsEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var record in recordsEl.EnumerateArray())
+            {
+                var id = GetString(record, "Id");
+                if (!string.IsNullOrWhiteSpace(id))
+                {
+                    return Result.Success<string?>(id.Trim());
+                }
+            }
+        }
+
+        return Result.Success<string?>(null);
+    }
+
+    private async Task<Result<(IReadOnlyDictionary<string, string> ProfileDocs, IReadOnlyDictionary<string, string> PsvDocs)>> ResolveExistingContentDocumentMapsAsync(
+        SalesforceEnvironmentCode environment,
+        string salesforceProfileId,
+        string? existingPsvId,
+        IReadOnlyList<HydratedBase64DocumentDto> attachments,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<string, string> profileDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<string, string> psvDocs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (attachments.Any(item => item.DocumentCategory == DocumentCategoryCode.CvoApplication))
+        {
+            var profileDocsResult = await QueryExistingContentDocumentIdsByTypeAsync(
+                environment,
+                salesforceProfileId,
+                cancellationToken);
+            if (profileDocsResult.IsFailure)
+            {
+                return profileDocsResult.Error;
+            }
+
+            profileDocs = profileDocsResult.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(existingPsvId) &&
+            attachments.Any(item => item.DocumentCategory == DocumentCategoryCode.PsvVerification))
+        {
+            var psvDocsResult = await QueryExistingContentDocumentIdsByTypeAsync(
+                environment,
+                existingPsvId,
+                cancellationToken);
+            if (psvDocsResult.IsFailure)
+            {
+                return psvDocsResult.Error;
+            }
+
+            psvDocs = psvDocsResult.Value;
+        }
+
+        return Result.Success((profileDocs, psvDocs));
+    }
+
+    private async Task<Result<IReadOnlyDictionary<string, string>>> QueryExistingContentDocumentIdsByTypeAsync(
+        SalesforceEnvironmentCode environment,
+        string linkedEntityId,
+        CancellationToken cancellationToken)
+    {
+        var escapedEntityId = EscapeSoqlLiteral(linkedEntityId);
+        var soql = $"SELECT ContentDocumentId, ContentDocument.LatestPublishedVersion.UC_Document_Type__c FROM ContentDocumentLink WHERE LinkedEntityId = '{escapedEntityId}'";
+        var path = $"{ApiPrefix}/query/?q={Uri.EscapeDataString(soql)}";
+
+        var httpResult = await apiClient.GetAsync(environment, path, cancellationToken);
+        if (httpResult.IsFailure)
+        {
+            return httpResult.Error;
+        }
+
+        if (httpResult.Value.StatusCode < 200 || httpResult.Value.StatusCode >= 300)
+        {
+            return Error.Failure(
+                "Salesforce.ContentDocumentQueryFailed",
+                $"Salesforce SOQL query for ContentDocumentLink failed ({httpResult.Value.StatusCode}): {httpResult.Value.ResponseBody}");
+        }
+
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(httpResult.Value.ResponseBody))
+        {
+            return Result.Success<IReadOnlyDictionary<string, string>>(map);
+        }
+
+        using var document = JsonDocument.Parse(httpResult.Value.ResponseBody);
+        if (!document.RootElement.TryGetProperty("records", out var recordsEl) ||
+            recordsEl.ValueKind != JsonValueKind.Array)
+        {
+            return Result.Success<IReadOnlyDictionary<string, string>>(map);
+        }
+
+        foreach (var record in recordsEl.EnumerateArray())
+        {
+            var contentDocumentId = GetString(record, "ContentDocumentId");
+            if (string.IsNullOrWhiteSpace(contentDocumentId))
+            {
+                continue;
+            }
+
+            string? ucDocumentType = null;
+            if (record.TryGetProperty("ContentDocument", out var contentDocEl) &&
+                contentDocEl.ValueKind == JsonValueKind.Object &&
+                contentDocEl.TryGetProperty("LatestPublishedVersion", out var latestVerEl) &&
+                latestVerEl.ValueKind == JsonValueKind.Object)
+            {
+                ucDocumentType = GetString(latestVerEl, "UC_Document_Type__c");
+            }
+
+            ucDocumentType ??= GetString(record, "UC_Document_Type__c");
+
+            if (!string.IsNullOrWhiteSpace(ucDocumentType) &&
+                !map.ContainsKey(ucDocumentType.Trim()))
+            {
+                map[ucDocumentType.Trim()] = contentDocumentId.Trim();
+            }
+        }
+
+        return Result.Success<IReadOnlyDictionary<string, string>>(map);
+    }
+
+    private static string EscapeSoqlLiteral(string rawValue) =>
+        rawValue.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("'", "\\'", StringComparison.Ordinal);
 
     public static SalesforceDispatchTierCode ResolveDispatchTier(
         SalesforceSyncEntityType entityType,

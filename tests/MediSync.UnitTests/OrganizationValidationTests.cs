@@ -320,6 +320,38 @@ public sealed class OrganizationValidationTests
     }
 
     [TestMethod]
+    public void CompleteValidator_Should_Require_Valid_Organization_Email_And_ServiceLocationLicense_Metadata()
+    {
+        var baseDoc = CreateValidStrictDocument();
+        var invalidDoc = baseDoc with
+        {
+            OrganizationDetails = baseDoc.OrganizationDetails with { PrimaryEmail = "" },
+            ServiceLocations =
+            [
+                baseDoc.ServiceLocations[0] with
+                {
+                    DirectServices =
+                    [
+                        new DirectServiceDto(
+                            ServiceListingId: "srv-omh-01",
+                            ServiceName: "Outpatient Mental Health Therapy",
+                            IsCertification: false,
+                            ServiceLocationLicenseNumber: "SL-77120",
+                            ServiceLocationLicenseExpiration: null,
+                            ServiceLocationLicenseStatus: ""),
+                    ],
+                },
+            ],
+        };
+
+        var result = _strictValidator.Validate(invalidDoc);
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(error => error.PropertyName.Contains("PrimaryEmail"));
+        result.Errors.Should().Contain(error => error.PropertyName.Contains("ServiceLocationLicenseExpiration"));
+        result.Errors.Should().Contain(error => error.PropertyName.Contains("ServiceLocationLicenseStatus"));
+    }
+
+    [TestMethod]
     public async Task PatchPsvAsync_Should_Return_423_Locked_When_EditLockedInCrm()
     {
         var dbOptions = new DbContextOptionsBuilder<OrganizationDbContext>()

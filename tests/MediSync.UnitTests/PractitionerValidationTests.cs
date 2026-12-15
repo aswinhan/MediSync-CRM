@@ -22,7 +22,6 @@ public sealed class PractitionerValidationTests
                 IsMedicareProvider: false,
                 MedicareNumber: null,
                 CaqhId: null,
-                PrimaryEmail: null,
                 PhoneNumber: null),
             LicensesAndCertifications = [],
             EducationRecords = [],
@@ -39,6 +38,16 @@ public sealed class PractitionerValidationTests
         var result = _strictValidator.Validate(validDocument);
         result.IsValid.Should().BeTrue(
             string.Join(" | ", result.Errors.Select(error => $"{error.PropertyName}: {error.ErrorMessage}")));
+    }
+
+    [TestMethod]
+    public void Practitioner_Model_And_Contracts_Should_Not_Expose_PrimaryEmail_Or_LicenseNumber()
+    {
+        typeof(PractitionerIdentityDto).GetProperty("PrimaryEmail").Should().BeNull();
+        typeof(PractitionerIdentitySection).GetProperty("PrimaryEmail").Should().BeNull();
+        typeof(LicenseCertificationDto).GetProperty("LicenseNumber").Should().BeNull();
+        typeof(LicenseCertificationItem).GetProperty("LicenseNumber").Should().BeNull();
+        typeof(PractitionerSummaryDto).GetProperty("Email").Should().BeNull();
     }
 
     [TestMethod]
@@ -151,7 +160,6 @@ public sealed class PractitionerValidationTests
                     null,
                     null,
                     null,
-                    "6801099111",
                     new DateOnly(2022, 1, 1),
                     new DateOnly(2028, 12, 31),
                     "MI",
@@ -174,7 +182,6 @@ public sealed class PractitionerValidationTests
                     "Other",
                     "",
                     null,
-                    "CERT-4421",
                     null,
                     new DateOnly(2028, 12, 31),
                     "MI",
@@ -197,7 +204,6 @@ public sealed class PractitionerValidationTests
                     null,
                     null,
                     "",
-                    "RN-88412",
                     null,
                     new DateOnly(2028, 12, 31),
                     "MI",
@@ -220,7 +226,6 @@ public sealed class PractitionerValidationTests
                     null,
                     null,
                     "PMHNP-BC",
-                    "RN-88412",
                     null,
                     new DateOnly(2028, 12, 31),
                     "MI",
@@ -385,7 +390,6 @@ public sealed class PractitionerValidationTests
                 IsMedicareProvider: false,
                 MedicareNumber: null,
                 CaqhId: "14892011",
-                PrimaryEmail: "ebony.reynolds@detroitwayne.org",
                 PhoneNumber: "313-555-0192"),
             new AddressDetailsDto("707 W. Milwaukee Ave", "Ste 200", "Detroit", "MI", "48202", "Wayne"),
             new AddressDetailsDto(null, null, null, null, null, null),
@@ -405,7 +409,6 @@ public sealed class PractitionerValidationTests
                     null,
                     null,
                     null,
-                    "6801099111",
                     new DateOnly(2024, 1, 1),
                     new DateOnly(2028, 12, 31),
                     "MI",

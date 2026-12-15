@@ -64,6 +64,8 @@ public sealed class Result<TValue> : Result
         }
     }
 
+    public TValue? ValueOrDefault => IsSuccess ? _value : default;
+
     public static implicit operator Result<TValue>(TValue? value) => Create(value);
 
     public static implicit operator Result<TValue>(Error error) => Failure<TValue>(error);

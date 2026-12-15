@@ -112,15 +112,19 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var subrequests = parsed.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
         subrequests.Should().HaveCount(9);
         subrequests[0].GetProperty("method").GetString().Should().Be("GET");
-        subrequests[0].GetProperty("url").GetString().Should().Be("/services/data/v52.0/sobjects/Credentialing_Profile__c/a20BZ000001PRAC001");
+        subrequests[0].GetProperty("url").GetString().Should().Be("/services/data/v59.0/sobjects/Credentialing_Profile__c/a20BZ000001PRAC001");
         subrequests[1].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/ContentVersion");
         subrequests[2].GetProperty("method").GetString().Should().Be("PATCH");
-        subrequests[3].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Education__c");
-        subrequests[4].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Post_Graduate_Medical_Training__c");
-        subrequests[5].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Hospital_Affiliations__c");
-        subrequests[6].GetProperty("url").GetString().Should().StartWith("/services/data/v52.0/sobjects/Practitioner_Licenses_Certifications__c");
+        subrequests[3].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/Education__c");
+        subrequests[4].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/Post_Graduate_Medical_Training__c");
+        subrequests[5].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/Hospital_Affiliations__c");
+        subrequests[6].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/Practitioner_Licenses_Certifications__c");
         subrequests[7].GetProperty("url").GetString().Should().StartWith("/services/data/v59.0/sobjects/Primary_Source_Verification__c");
         subrequests[8].GetProperty("method").GetString().Should().Be("PATCH");
+
+        // Practitioner must never emit Email__c or License_Number__c
+        subrequests[2].GetProperty("body").TryGetProperty("Email__c", out _).Should().BeFalse();
+        subrequests[6].GetProperty("body").TryGetProperty("License_Number__c", out _).Should().BeFalse();
 
         // Exact Practitioner typos & ChangeLog on Credentialing_Profile__c
         sentJson.Should().Contain("\"Cultural_Competences__c\"");
@@ -969,7 +973,6 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     LicenseCertificationTypeCode.License,
                     "Social Worker",
                     null, null, null, null,
-                    "LIC-ACTIVE",
                     new DateOnly(2024, 1, 1),
                     new DateOnly(2029, 12, 31),
                     "MI",
@@ -980,7 +983,6 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     null, null,
                     "ABPN",
                     null, null,
-                    "CERT-EXPIRED",
                     null,
                     new DateOnly(2020, 1, 1),
                     "MI",
@@ -1096,6 +1098,215 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         orgPreflight.Error.Code.Should().Be("Salesforce.InvalidTaxId");
     }
 
+    [TestMethod]
+    public async Task ExistingPsvRecord_Should_Patch_Existing_Psv_And_Use_ContentDocumentId_For_Duplicate_DocTypes()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock(includeDefaultEmptyPsvAndDocs: false);
+
+        _mockServer
+            .Given(Request.Create()
+                .WithPath("/services/data/v59.0/query/")
+                .UsingGet()
+                .WithParam("q", new WireMock.Matchers.RegexMatcher("Primary_Source_Verification__c")))
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "totalSize": 1,
+                      "done": true,
+                      "records": [
+                        { "Id": "a26cs000005uvQXAAY", "Name": "PSV-0001" }
+                      ]
+                    }
+                    """));
+
+        _mockServer
+            .Given(Request.Create()
+                .WithPath("/services/data/v59.0/query/")
+                .UsingGet()
+                .WithParam("q", new WireMock.Matchers.RegexMatcher("ContentDocumentLink.*a20BZ000001PRAC001")))
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "totalSize": 1,
+                      "done": true,
+                      "records": [
+                        {
+                          "ContentDocumentId": "069EXISTINGCVO01",
+                          "ContentDocument": { "LatestPublishedVersion": { "UC_Document_Type__c": "LARA License" } }
+                        }
+                      ]
+                    }
+                    """));
+
+        _mockServer
+            .Given(Request.Create()
+                .WithPath("/services/data/v59.0/query/")
+                .UsingGet()
+                .WithParam("q", new WireMock.Matchers.RegexMatcher("ContentDocumentLink.*a26cs000005uvQXAAY")))
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "totalSize": 1,
+                      "done": true,
+                      "records": [
+                        {
+                          "ContentDocumentId": "069EXISTINGPSV01",
+                          "ContentDocument": { "LatestPublishedVersion": { "UC_Document_Type__c": "ICHAT Background Check" } }
+                        }
+                      ]
+                    }
+                    """));
+
+        var practitionerId = Guid.NewGuid();
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 0, licenseCount: 1)));
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                new HydratedBase64DocumentDto(
+                    Guid.NewGuid(), "LARA License", "LARA.pdf", "LARA.pdf",
+                    Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nLARA\n%%EOF")), 256,
+                    DocumentCategoryCode.CvoApplication),
+                new HydratedBase64DocumentDto(
+                    Guid.NewGuid(), "ICHAT Background Check", "ICHAT.pdf", "ICHAT.pdf",
+                    Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nICHAT\n%%EOF")), 256,
+                    DocumentCategoryCode.PsvVerification),
+                new HydratedBase64DocumentDto(
+                    Guid.NewGuid(), "MDHHS Sanctioned Provider Check", "MDHHS.pdf", "MDHHS.pdf",
+                    Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nMDHHS\n%%EOF")), 256,
+                    DocumentCategoryCode.PsvVerification),
+            ]));
+
+        using var provider = BuildServiceProvider(practitionerApi, Substitute.For<IOrganizationModuleApi>(), documentsApi, Substitute.For<IAuditModuleApi>());
+        await using var scope = provider.CreateAsyncScope();
+
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var preflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+
+        preflight.IsSuccess.Should().BeTrue($"{preflight.Error.Code}: {preflight.Error.Description}");
+
+        using var parsed = JsonDocument.Parse(preflight.Value.CompositeRequestPreviewJson);
+        var subrequests = parsed.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
+
+        subrequests.Should().NotContain(req => req.GetProperty("referenceId").GetString() == "newPSVRecord");
+
+        var updatePsv = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "updatePSVRecord");
+        updatePsv.GetProperty("method").GetString().Should().Be("PATCH");
+        updatePsv.GetProperty("url").GetString().Should().Be("/services/data/v59.0/sobjects/Primary_Source_Verification__c/a26cs000005uvQXAAY");
+
+        // Existing CVO document type -> ContentDocumentId set, FirstPublishLocationId omitted
+        var credFile1Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "credFile1").GetProperty("body");
+        credFile1Body.GetProperty("ContentDocumentId").GetString().Should().Be("069EXISTINGCVO01");
+        credFile1Body.TryGetProperty("FirstPublishLocationId", out _).Should().BeFalse();
+
+        // Existing PSV document type -> ContentDocumentId set, FirstPublishLocationId omitted
+        var psvFile1Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "psvFile1").GetProperty("body");
+        psvFile1Body.GetProperty("ContentDocumentId").GetString().Should().Be("069EXISTINGPSV01");
+        psvFile1Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("a26cs000005uvQXAAY");
+        psvFile1Body.TryGetProperty("FirstPublishLocationId", out _).Should().BeFalse();
+
+        // New PSV document type -> FirstPublishLocationId set to existingPsvId, ContentDocumentId omitted
+        var psvFile2Body = subrequests.Single(req => req.GetProperty("referenceId").GetString() == "psvFile2").GetProperty("body");
+        psvFile2Body.GetProperty("FirstPublishLocationId").GetString().Should().Be("a26cs000005uvQXAAY");
+        psvFile2Body.GetProperty("LinkedEntityId__c").GetString().Should().Be("a26cs000005uvQXAAY");
+        psvFile2Body.TryGetProperty("ContentDocumentId", out _).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Organization_AccountSiteId_AutoResolution_Should_Resolve_Single_Site_And_Reject_Multiple_Sites()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/apexrest/api/Account/a20ORG000000999").UsingGet())
+            .AtPriority(1)
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "sites": [
+                        { "Id": "001SITEAUTO001", "Name": "Main Auto Site", "AddressSummary": "707 W Milwaukee Ave" }
+                      ]
+                    }
+                    """));
+
+        var organizationId = Guid.NewGuid();
+        var baseSnapshot = CreateOrganizationSnapshot(organizationId);
+        var snapshotWithoutSite = baseSnapshot with
+        {
+            ProfileDocument = baseSnapshot.ProfileDocument with
+            {
+                ServiceLocations =
+                [
+                    baseSnapshot.ProfileDocument.ServiceLocations[0] with { AccountSiteId = "" },
+                ],
+            },
+        };
+
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        organizationApi.GetCanonicalSnapshotAsync(organizationId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(snapshotWithoutSite));
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Organization, organizationId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>([]));
+
+        using var provider = BuildServiceProvider(Substitute.For<IPractitionerModuleApi>(), organizationApi, documentsApi, Substitute.For<IAuditModuleApi>());
+        await using var scope = provider.CreateAsyncScope();
+
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var preflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Organization,
+            organizationId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+
+        preflight.IsSuccess.Should().BeTrue($"{preflight.Error.Code}: {preflight.Error.Description}");
+        preflight.Value.CompositeRequestPreviewJson.Should().Contain("\"Account_Site__c\": \"001SITEAUTO001\"");
+        preflight.Value.CompositeRequestPreviewJson.Should().Contain("\"Operator__c\": \"@{thisServiceLocation1.Account_Site__c}\"");
+
+        // Now verify ambiguous multiple sites without selection fails clearly
+        _mockServer
+            .Given(Request.Create().WithPath("/services/apexrest/api/Account/a20ORG000000999").UsingGet())
+            .AtPriority(0)
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "sites": [
+                        { "Id": "001SITEAUTO001", "Name": "Site A" },
+                        { "Id": "001SITEAUTO002", "Name": "Site B" }
+                      ]
+                    }
+                    """));
+
+        var multiPreflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Organization,
+            organizationId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+
+        multiPreflight.IsFailure.Should().BeTrue();
+        multiPreflight.Error.Code.Should().Be("Salesforce.MultipleAccountSitesFound");
+    }
+
     private void ConfigureStandardOAuthMock()
     {
         _mockServer
@@ -1106,10 +1317,13 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 .WithBody("""{ "access_token": "mock_sf_bearer_token_v59", "expires_in": 3600, "token_type": "Bearer" }"""));
     }
 
-    private void ConfigureRecordTypesMock()
+    private void ConfigureRecordTypesMock(bool includeDefaultEmptyPsvAndDocs = true)
     {
         _mockServer
-            .Given(Request.Create().WithPath("/services/data/v59.0/query/").UsingGet())
+            .Given(Request.Create()
+                .WithPath("/services/data/v59.0/query/")
+                .UsingGet()
+                .WithParam("q", new WireMock.Matchers.RegexMatcher("RecordType")))
             .RespondWith(Response.Create()
                 .WithStatusCode(200)
                 .WithHeader("Content-Type", "application/json")
@@ -1123,6 +1337,19 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                       ]
                     }
                     """));
+
+        if (includeDefaultEmptyPsvAndDocs)
+        {
+            _mockServer
+                .Given(Request.Create()
+                    .WithPath("/services/data/v59.0/query/")
+                    .UsingGet()
+                    .WithParam("q", new WireMock.Matchers.RegexMatcher("Primary_Source_Verification__c|ContentDocumentLink")))
+                .RespondWith(Response.Create()
+                    .WithStatusCode(200)
+                    .WithHeader("Content-Type", "application/json")
+                    .WithBody("""{ "totalSize": 0, "done": true, "records": [] }"""));
+        }
     }
 
     private ServiceProvider BuildServiceProvider(
@@ -1208,11 +1435,10 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             .ToArray();
 
         var licenses = Enumerable.Range(1, licenseCount)
-            .Select(index => new LicenseCertificationDto(
+            .Select(_ => new LicenseCertificationDto(
                 LicenseCertificationTypeCode.License,
                 "Social Worker",
                 null, null, null, null,
-                $"LIC-6801-{index:0000}",
                 new DateOnly(2024, 1, 1),
                 new DateOnly(2028, 1, 1),
                 "MI",
@@ -1222,7 +1448,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
 
         var doc = new PractitionerDocumentDto(
             new SubmissionDetailsDto(new DateOnly(2026, 12, 8), "aswin@medisync.local", null),
-            new PractitionerIdentityDto("Ebony", null, "Reynolds", null, new DateOnly(1986, 5, 14), "384922043", "1124391891", false, null, "14892011", "ebony@dwmha.org", "313-555-0100"),
+            new PractitionerIdentityDto("Ebony", null, "Reynolds", null, new DateOnly(1986, 5, 14), "384922043", "1124391891", false, null, "14892011", "313-555-0100"),
             new AddressDetailsDto("707 W. Milwaukee Ave", null, "Detroit", "MI", "48202", "Wayne"),
             new AddressDetailsDto(null, null, null, null, null, null),
             true,

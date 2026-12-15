@@ -153,14 +153,6 @@ export function Step1IdentityAddresses({
           />
 
           <FormInput
-            label="Work Email"
-            type="email"
-            placeholder="practitioner@organization.org"
-            errorMessage={errors.email?.message}
-            {...register('email')}
-          />
-
-          <FormInput
             label="Tax ID #"
             required
             inputMode="numeric"

@@ -93,6 +93,8 @@ export function PractitionerWizardPage() {
 
   const currentEtagRef = useRef<string>('');
   const createdDraftOnceRef = useRef<boolean>(false);
+  const activeStepNumberRef = useRef<number>(activeStepNumber);
+  activeStepNumberRef.current = activeStepNumber;
 
   const formMethods = useForm<PractitionerWizardFormValues>({
     resolver: zodResolver(practitionerDraftSchema),
@@ -135,7 +137,6 @@ export function PractitionerWizardPage() {
       } else if (!createdDraftOnceRef.current) {
         createdDraftOnceRef.current = true;
         const initialDraft = createEmptyPractitionerDraft();
-        initialDraft.email = user?.email ?? '';
         initialDraft.psvOwner = user?.fullName ?? '';
         const res = await credentialingApi.createPractitioner(
           mapFormValuesToBackendPractitionerDoc(initialDraft),
@@ -144,7 +145,7 @@ export function PractitionerWizardPage() {
         applyBackendDetail(res.data, res.etag);
         setIsHydrated(true);
         navigate(
-          `/practitioners/${res.data.id}/edit?step=${activeStepNumber}`,
+          `/practitioners/${res.data.id}/edit?step=${activeStepNumberRef.current}`,
           { replace: true },
         );
       }
@@ -158,10 +159,8 @@ export function PractitionerWizardPage() {
   }, [
     routeRecordId,
     applyBackendDetail,
-    user?.email,
     user?.fullName,
     navigate,
-    activeStepNumber,
   ]);
 
   useEffect(() => {

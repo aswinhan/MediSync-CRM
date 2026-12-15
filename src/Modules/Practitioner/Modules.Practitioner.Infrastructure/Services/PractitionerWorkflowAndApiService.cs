@@ -92,17 +92,12 @@ public sealed class PractitionerWorkflowAndApiService(
 
             filtered = filtered.Where(profile =>
                 profile.DisplayName.Contains(rawSearch, StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrWhiteSpace(profile.ProfileDocument.PractitionerIdentity.PrimaryEmail) &&
-                    profile.ProfileDocument.PractitionerIdentity.PrimaryEmail.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrWhiteSpace(profile.NpiNumber) &&
                     profile.NpiNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrWhiteSpace(profile.SalesforceProfileId) &&
                     profile.SalesforceProfileId.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrEmpty(candidateTaxHash) &&
-                    string.Equals(profile.TaxIdHash, candidateTaxHash, StringComparison.OrdinalIgnoreCase)) ||
-                profile.ProfileDocument.LicensesAndCertifications.Any(license =>
-                    !string.IsNullOrWhiteSpace(license.LicenseNumber) &&
-                    license.LicenseNumber.Contains(rawSearch, StringComparison.OrdinalIgnoreCase)));
+                    string.Equals(profile.TaxIdHash, candidateTaxHash, StringComparison.OrdinalIgnoreCase)));
         }
 
         var isDescending = string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
@@ -111,9 +106,6 @@ public sealed class PractitionerWorkflowAndApiService(
             "displayname" => isDescending
                 ? filtered.OrderByDescending(profile => profile.DisplayName)
                 : filtered.OrderBy(profile => profile.DisplayName),
-            "email" => isDescending
-                ? filtered.OrderByDescending(profile => profile.ProfileDocument.PractitionerIdentity.PrimaryEmail ?? string.Empty)
-                : filtered.OrderBy(profile => profile.ProfileDocument.PractitionerIdentity.PrimaryEmail ?? string.Empty),
             "npinumber" => isDescending
                 ? filtered.OrderByDescending(profile => profile.NpiNumber ?? string.Empty)
                 : filtered.OrderBy(profile => profile.NpiNumber ?? string.Empty),

@@ -49,7 +49,6 @@ public sealed class WizardPersistenceAndMappingTests
                     LicenseCertificationTypeCode.License,
                     "Social Worker",
                     null, null, null, null,
-                    "LIC-EXPIRED",
                     new DateOnly(2020, 1, 1),
                     new DateOnly(2025, 12, 31),
                     "MI",
@@ -60,7 +59,6 @@ public sealed class WizardPersistenceAndMappingTests
                     null, null,
                     "ABPN",
                     null, null,
-                    "CERT-TODAY",
                     null,
                     null, // Falls back to DocumentRef.ExpirationDate
                     "MI",
@@ -231,6 +229,47 @@ public sealed class WizardPersistenceAndMappingTests
         var snapshot = await service.GetCanonicalSnapshotAsync(created.Value.Id, CancellationToken.None);
         snapshot.IsSuccess.Should().BeTrue();
         snapshot.Value.TaxIdDecrypted.Should().Be("384922043");
+    }
+
+    [TestMethod]
+    public async Task PractitionerWorkflow_Should_Complete_Without_PrimaryEmail_Or_LicenseNumber()
+    {
+        var dbOptions = new DbContextOptionsBuilder<PractitionerDbContext>()
+            .UseInMemoryDatabase($"prac-complete-no-email-{Guid.NewGuid():N}")
+            .Options;
+
+        await using var dbContext = new PractitionerDbContext(dbOptions);
+        var protector = new TaxIdProtector(
+            new EphemeralDataProtectionProvider(),
+            new ConfigurationBuilder().Build());
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+        var docsApi = Substitute.For<IDocumentsModuleApi>();
+        docsApi.GetNearestExpirationDateAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<DateOnly?>(null));
+
+        var service = new PractitionerWorkflowAndApiService(
+            dbContext,
+            protector,
+            auditApi,
+            docsApi,
+            new SystemDateTimeProvider(),
+            _practitionerDraftValidator,
+            _practitionerCompleteValidator);
+
+        var actor = new PractitionerActorContext(Guid.NewGuid(), "tester@medisync.local", "CredentialingSpecialist", "127.0.0.1", "corr-no-email-p");
+        var baseDoc = PractitionerValidationTests.CreateValidStrictDocument();
+
+        var created = await service.CreateDraftAsync(new CreatePractitionerDraftRequest(baseDoc), actor, CancellationToken.None);
+        created.IsSuccess.Should().BeTrue();
+
+        var reloaded = await service.GetByIdAsync(created.Value.Id, CancellationToken.None);
+        reloaded.IsSuccess.Should().BeTrue();
+
+        var completed = await service.CompleteAsync(created.Value.Id, actor, CancellationToken.None);
+        completed.IsSuccess.Should().BeTrue($"{completed.Error.Code}: {completed.Error.Description}");
+        completed.Value.ProfileStatus.Should().Be(PractitionerProfileStatusCode.Completed);
     }
 
     [TestMethod]

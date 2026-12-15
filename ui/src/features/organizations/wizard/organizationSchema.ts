@@ -266,6 +266,12 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
     }
     if (!values.primaryEmail.trim()) {
       addOrgIssue(context, ['primaryEmail'], 'Primary Email is required.');
+    } else if (!z.string().email().safeParse(values.primaryEmail.trim()).success) {
+      addOrgIssue(
+        context,
+        ['primaryEmail'],
+        'Primary Email must be a valid email address.',
+      );
     }
     if (values.languagesSpoken.length === 0) {
       addOrgIssue(
@@ -363,6 +369,12 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
           ['contacts', contactIndex, 'email'],
           'Contact Email is required.',
         );
+      } else if (!z.string().email().safeParse(contactItem.email.trim()).success) {
+        addOrgIssue(
+          context,
+          ['contacts', contactIndex, 'email'],
+          'Contact Email must be a valid email address.',
+        );
       }
       if (!contactItem.phone.trim()) {
         addOrgIssue(
@@ -440,6 +452,35 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
                 'serviceName',
               ],
               'Service Name is required.',
+            );
+          }
+          if (serviceItem.isCertification && !serviceItem.serviceLicenseNumber.trim()) {
+            addOrgIssue(
+              context,
+              [
+                'serviceLocations',
+                locationIndex,
+                'directServices',
+                serviceIndex,
+                'serviceLicenseNumber',
+              ],
+              'Service Location License Number is required for certification services.',
+            );
+          }
+          if (
+            (serviceItem.isCertification || serviceItem.serviceLicenseNumber.trim()) &&
+            !serviceItem.expirationDate.trim()
+          ) {
+            addOrgIssue(
+              context,
+              [
+                'serviceLocations',
+                locationIndex,
+                'directServices',
+                serviceIndex,
+                'expirationDate',
+              ],
+              'Service Location License Expiration is required.',
             );
           }
         });

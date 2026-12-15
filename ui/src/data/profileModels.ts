@@ -46,13 +46,11 @@ export type AuditActionType =
 export interface PractitionerProfileRecord {
   id: string;
   fullName: string;
-  email: string;
   npi: string;
   taxIdClear: string;
   taxIdMasked: string;
   specialty: string;
   credentialTitle: string;
-  laraLicenseNumber: string;
   laraExpirationDate: string;
   expirationRisk: ExpirationRisk;
   completedSteps: number;

@@ -226,7 +226,6 @@ export function mapBackendPractitionerToFormValues(
     middleInitial: identity.middleName ?? '',
     lastName: identity.lastName ?? '',
     formerLastName: identity.preferredName ?? '',
-    email: identity.primaryEmail ?? doc.submissionDetails.submittedByEmail ?? '',
     dateOfBirth: fromBackendDate(identity.dateOfBirth),
     taxId: !isMaskedServerTaxId && !savedMaskedTaxId ? serverTaxIdRaw : '',
     savedMaskedTaxId,
@@ -511,7 +510,7 @@ export function mapFormValuesToBackendPractitionerDoc(
   return {
     submissionDetails: {
       submissionDate: toNullableDate(values.submissionDate),
-      submittedByEmail: toNullableString(values.email),
+      submittedByEmail: null,
       salesforceProfileId: toNullableString(values.salesforceProfileId),
     },
     practitionerIdentity: {
@@ -528,7 +527,6 @@ export function mapFormValuesToBackendPractitionerDoc(
       isMedicareProvider: values.medicareProvider,
       medicareNumber: toNullableString(values.medicareNumber),
       caqhId: null,
-      primaryEmail: toNullableString(values.email),
       phoneNumber: null,
     },
     officeAddress: {
@@ -587,7 +585,6 @@ export function mapFormValuesToBackendPractitionerDoc(
         boardCertification: toNullableString(item.boardCertification),
         otherBoardCertification: toNullableString(item.otherBoardCertification),
         nursingCertification: toNullableString(item.nursingCertification),
-        licenseNumber: null,
         issueDate: null,
         expirationDate: toNullableDate(item.expirationDate),
         issuingState: 'MI',
@@ -706,7 +703,6 @@ export function mapPractitionerServerValidationErrors(
       if (normalizedLower.includes('firstname')) fieldPath = 'firstName';
       else if (normalizedLower.includes('lastname')) fieldPath = 'lastName';
       else if (normalizedLower.includes('dateofbirth')) fieldPath = 'dateOfBirth';
-      else if (normalizedLower.includes('primaryemail')) fieldPath = 'email';
       else if (normalizedLower.includes('taxid')) fieldPath = 'taxId';
       else if (normalizedLower.includes('individualnpi')) fieldPath = 'npi';
       else if (normalizedLower.includes('medicarenumber')) fieldPath = 'medicareNumber';

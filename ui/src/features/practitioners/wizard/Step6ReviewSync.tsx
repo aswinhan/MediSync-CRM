@@ -160,7 +160,7 @@ export function Step6ReviewSync({
             Completed &amp; Dispatch to Salesforce.
           </p>
         </div>
-      ) : (
+      ) : validationIssues.length > 0 ? (
         <div className="rounded-lg bg-warning-subtle border border-border-subtle border-l-3 border-l-warning p-md flex flex-col gap-xs">
           <div className="flex items-center gap-sm">
             <AlertTriangle
@@ -180,7 +180,7 @@ export function Step6ReviewSync({
             ))}
           </ul>
         </div>
-      )}
+      ) : null}
 
       {/* Region 4 Quality & Timeliness Check */}
       <section className="bg-surface border border-border-subtle rounded-lg p-4 xl:p-5 space-y-4">

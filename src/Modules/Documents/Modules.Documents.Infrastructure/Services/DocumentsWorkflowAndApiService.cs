@@ -795,8 +795,9 @@ public sealed class DocumentsWorkflowAndApiService(
             ? await practitionerModuleApi.GetSalesforceProfileIdAsync(ownerEntityId, cancellationToken)
             : await organizationModuleApi.GetSalesforceProfileIdAsync(ownerEntityId, cancellationToken);
 
-        return result is { IsSuccess: true } && !string.IsNullOrWhiteSpace(result.Value)
-            ? result.Value.Trim()
+        var profileId = result?.ValueOrDefault;
+        return result is { IsSuccess: true } && !string.IsNullOrWhiteSpace(profileId)
+            ? profileId.Trim()
             : null;
     }
 

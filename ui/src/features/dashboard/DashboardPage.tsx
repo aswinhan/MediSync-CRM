@@ -406,7 +406,6 @@ export function DashboardPage() {
     setErrorMessage('');
     try {
       const initialForm = createEmptyPractitionerDraft();
-      initialForm.email = user?.email ?? '';
       initialForm.psvOwner = user?.fullName ?? '';
       const created = await credentialingApi.createPractitioner(
         mapFormValuesToBackendPractitionerDoc(initialForm),
