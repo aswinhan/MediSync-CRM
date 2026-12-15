@@ -3,7 +3,12 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, DocumentUploadScopeProvider } from '../../../components/ui';
+import {
+  Button,
+  DocumentUploadScopeProvider,
+  TOAST_VARIANT,
+  useToast,
+} from '../../../components/ui';
 import {
   WizardShellLayout,
   type WizardStepDescriptor,
@@ -84,7 +89,7 @@ export function PractitionerWizardPage() {
   >([]);
   const [isActionSubmitting, setIsActionSubmitting] = useState<boolean>(false);
   const [isSyncDrawerOpen, setIsSyncDrawerOpen] = useState<boolean>(false);
-  const [wizardToast, setWizardToast] = useState<string>('');
+  const { showToast } = useToast();
 
   const currentEtagRef = useRef<string>('');
   const createdDraftOnceRef = useRef<boolean>(false);
@@ -107,7 +112,7 @@ export function PractitionerWizardPage() {
       formMethods.reset(mappedValues);
       if (mappedValues.syncStatus === SYNC_STATUS.EDIT_LOCKED) {
         setEditLockMessage(
-          'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
+          'This profile is temporarily locked while an update is in review.',
         );
       } else {
         setEditLockMessage('');
@@ -201,14 +206,6 @@ export function PractitionerWizardPage() {
     ? 0
     : practitionerPublishValidation.error.issues.length;
 
-  useEffect(() => {
-    if (!wizardToast) {
-      return;
-    }
-    const timerId = window.setTimeout(() => setWizardToast(''), 4000);
-    return () => window.clearTimeout(timerId);
-  }, [wizardToast]);
-
   const { stepCompletionFlags } =
     computePractitionerStepCompletion(watchedValues);
 
@@ -270,12 +267,14 @@ export function PractitionerWizardPage() {
           replace: true,
         });
       }
-      setWizardToast(
-        `Pulled ${pullResult.providerName ?? cleanId} from Salesforce (${pullResult.environment}).`,
+      showToast(
+        `Imported ${pullResult.providerName ?? cleanId} from Salesforce.`,
+        TOAST_VARIANT.SUCCESS,
       );
     } catch (error) {
-      setWizardToast(
-        extractApiErrorMessage(error, `Failed to pull Salesforce ID ${cleanId}.`),
+      showToast(
+        extractApiErrorMessage(error, 'Could not import profile from Salesforce.'),
+        TOAST_VARIANT.ERROR,
       );
     } finally {
       setIsActionSubmitting(false);
@@ -296,7 +295,7 @@ export function PractitionerWizardPage() {
         activeProfileId,
       );
       applyBackendDetail(completed.data, completed.etag);
-      setWizardToast('Practitioner profile marked Completed.');
+      showToast('Profile marked as completed.', TOAST_VARIANT.SUCCESS);
     } catch (error) {
       if (error instanceof ApiError && error.errors) {
         const mapped = mapPractitionerServerValidationErrors(error.errors);
@@ -309,15 +308,17 @@ export function PractitionerWizardPage() {
             });
           }
         }
-        setWizardToast(
-          `Validation failed (${mapped.length} issue(s)). Review highlighted steps.`,
+        showToast(
+          `Please resolve ${mapped.length} validation issue(s) before completing.`,
+          TOAST_VARIANT.ERROR,
         );
       } else {
-        setWizardToast(
+        showToast(
           extractApiErrorMessage(
             error,
-            'Unable to mark practitioner profile Completed.',
+            'Unable to mark practitioner profile as completed.',
           ),
+          TOAST_VARIANT.ERROR,
         );
       }
     } finally {
@@ -331,10 +332,11 @@ export function PractitionerWizardPage() {
     try {
       const amended = await credentialingApi.amendPractitioner(activeProfileId);
       applyBackendDetail(amended.data, amended.etag);
-      setWizardToast('Post-publish amendment draft initiated.');
+      showToast('Amendment draft started.', TOAST_VARIANT.INFO);
     } catch (error) {
-      setWizardToast(
-        extractApiErrorMessage(error, 'Failed to initiate amendment draft.'),
+      showToast(
+        extractApiErrorMessage(error, 'Failed to start amendment draft.'),
+        TOAST_VARIANT.ERROR,
       );
     } finally {
       setIsActionSubmitting(false);
@@ -353,14 +355,21 @@ export function PractitionerWizardPage() {
       const refreshed = await credentialingApi.getPractitioner(activeProfileId);
       applyBackendDetail(refreshed.data, refreshed.etag);
       setIsSyncDrawerOpen(false);
-      setWizardToast(
-        pushResult.errorMessage
-          ? `Salesforce push ${pushResult.status}: ${pushResult.errorMessage}`
-          : `Salesforce push ${pushResult.status} via ${pushResult.dispatchTier}.`,
-      );
+      if (pushResult.errorMessage) {
+        showToast(
+          `Salesforce sync failed: ${pushResult.errorMessage}`,
+          TOAST_VARIANT.ERROR,
+        );
+      } else {
+        showToast(
+          'Practitioner profile synced to Salesforce successfully.',
+          TOAST_VARIANT.SUCCESS,
+        );
+      }
     } catch (error) {
-      setWizardToast(
-        extractApiErrorMessage(error, 'Salesforce push failed.'),
+      showToast(
+        extractApiErrorMessage(error, 'Salesforce sync failed.'),
+        TOAST_VARIANT.ERROR,
       );
     } finally {
       setIsActionSubmitting(false);
@@ -418,7 +427,7 @@ export function PractitionerWizardPage() {
               <AlertTriangle className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <p className="font-label text-label-lg text-on-error-subtle">
-                  Concurrency Conflict (409 Conflict)
+                  Profile Updated Elsewhere
                 </p>
                 <p className="font-body text-body-sm text-on-error-subtle">
                   {concurrencyConflictMessage}
@@ -497,7 +506,9 @@ export function PractitionerWizardPage() {
                     onClick={() => {
                       void persistDraftNow().then((ok) => {
                         if (ok) {
-                          setWizardToast('Draft saved to SQL Server.');
+                          showToast('Draft saved successfully.', TOAST_VARIANT.SUCCESS);
+                        } else {
+                          showToast('Could not save draft. Please try again.', TOAST_VARIANT.ERROR);
                         }
                       });
                     }}
@@ -516,15 +527,6 @@ export function PractitionerWizardPage() {
           </form>
         )}
       </WizardShellLayout>
-
-      {wizardToast && (
-        <div
-          role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
-        >
-          {wizardToast}
-        </div>
-      )}
       </DocumentUploadScopeProvider>
     </FormProvider>
   );

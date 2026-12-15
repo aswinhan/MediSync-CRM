@@ -14,7 +14,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  CheckCircle2,
   Columns3,
   Download,
   KeyRound,
@@ -38,7 +37,10 @@ import {
   FormInput,
   SlideOverDrawer,
   StatusBadge,
+  TOAST_VARIANT,
+  useToast,
 } from '../../components/ui';
+import { formatUsDateTime } from '../../utils/dateFormat';
 import {
   apiClient,
   extractApiErrorMessage,
@@ -183,12 +185,12 @@ const PERMISSION_GROUPS: readonly PermissionGroupSpec[] = [
       {
         key: PERMISSION_KEY.SALESFORCE_PULL,
         label: 'Pull from Salesforce',
-        description: 'Fetch provider records and Service_Listing__c catalog.',
+        description: 'Fetch provider records and service catalog.',
       },
       {
         key: PERMISSION_KEY.SALESFORCE_PUSH,
-        label: 'Push Composite / Graph Payload',
-        description: 'Publish validated payloads to MDHHS Salesforce CRM.',
+        label: 'Sync Profiles to Salesforce',
+        description: 'Publish validated profiles to MDHHS Salesforce CRM.',
       },
     ],
   },
@@ -275,17 +277,7 @@ function formatLastLoginLabel(lastLoginUtc: string | null): string {
   if (!lastLoginUtc) {
     return 'Never signed in';
   }
-  const parsed = new Date(lastLoginUtc);
-  if (Number.isNaN(parsed.getTime())) {
-    return lastLoginUtc;
-  }
-  return parsed.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatUsDateTime(lastLoginUtc);
 }
 
 export function RbacPage() {
@@ -321,7 +313,7 @@ export function RbacPage() {
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
 
-  const [statusNotice, setStatusNotice] = useState<string>('');
+  const { showToast } = useToast();
   const [errorBanner, setErrorBanner] = useState<string>('');
 
   // Add Staff User Drawer State
@@ -360,7 +352,7 @@ export function RbacPage() {
       });
     } catch (error) {
       setErrorBanner(
-        extractApiErrorMessage(error, 'Failed to load RBAC roles from server.'),
+        extractApiErrorMessage(error, 'Could not load roles.'),
       );
     } finally {
       setIsLoadingRoles(false);
@@ -453,8 +445,9 @@ export function RbacPage() {
       selectedRole.name === BACKEND_ROLE_NAME.SUPER_ADMIN &&
       permissionKey === PERMISSION_KEY.RBAC_MANAGE
     ) {
-      setStatusNotice(
-        'Super Admin requires Manage Users & RBAC Matrix to remain locked ON to prevent self-lockout.',
+      showToast(
+        'Super Admin requires Manage Users & RBAC Matrix to remain enabled to prevent self-lockout.',
+        TOAST_VARIANT.WARNING,
       );
       return;
     }
@@ -477,8 +470,9 @@ export function RbacPage() {
       );
 
       const displayRole = mapBackendRoleToDisplayLabel(selectedRole.name);
-      setStatusNotice(
-        `Updated ${displayRole}: ${permissionLabel} ${currentlyEnabled ? 'revoked' : 'granted'} live.`,
+      showToast(
+        `Updated ${displayRole}: ${permissionLabel} ${currentlyEnabled ? 'removed' : 'granted'}.`,
+        TOAST_VARIANT.SUCCESS,
       );
 
       if (activeUser?.roles.includes(selectedRole.name)) {
@@ -510,8 +504,9 @@ export function RbacPage() {
         setUsers((prev) =>
           prev.map((u) => (u.userId === userItem.userId ? response.data : u)),
         );
-        setStatusNotice(
-          `Updated ${userItem.fullName}'s RBAC role to ${mapBackendRoleToDisplayLabel(nextBackendRole)}.`,
+        showToast(
+          `Updated ${userItem.fullName}'s role to ${mapBackendRoleToDisplayLabel(nextBackendRole)}.`,
+          TOAST_VARIANT.SUCCESS,
         );
 
         await loadRoles();
@@ -526,7 +521,7 @@ export function RbacPage() {
         setPendingUserActionId(null);
       }
     },
-    [activeUser?.userId, canManageRbac, loadRoles, refreshSession],
+    [activeUser?.userId, canManageRbac, loadRoles, refreshSession, showToast],
   );
 
   const handleToggleUserStatus = useCallback(
@@ -546,8 +541,9 @@ export function RbacPage() {
         setUsers((prev) =>
           prev.map((u) => (u.userId === userItem.userId ? response.data : u)),
         );
-        setStatusNotice(
+        showToast(
           `${nextIsActive ? 'Reactivated' : 'Suspended'} account for ${userItem.fullName}.`,
+          TOAST_VARIANT.SUCCESS,
         );
       } catch (error) {
         setErrorBanner(
@@ -557,7 +553,7 @@ export function RbacPage() {
         setPendingUserActionId(null);
       }
     },
-    [canManageRbac],
+    [canManageRbac, showToast],
   );
 
   function handleClearUserFilters() {
@@ -626,8 +622,9 @@ export function RbacPage() {
       setInviteEmail('');
       setInviteTemporaryPassword('');
       setIsInviteDrawerOpen(false);
-      setStatusNotice(
-        `Provisioned ${response.data.fullName} with ${mapBackendRoleToDisplayLabel(inviteRoleName)} privileges.`,
+      showToast(
+        `Added ${response.data.fullName} with ${mapBackendRoleToDisplayLabel(inviteRoleName)} access.`,
+        TOAST_VARIANT.SUCCESS,
       );
 
       await Promise.all([loadRoles(), loadUsers()]);
@@ -828,7 +825,7 @@ export function RbacPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.VERIFIED}
-              label="Database RBAC Live"
+              label="Access Control Live"
             />
           </div>
           <p className="font-body text-body-md text-on-surface-muted">
@@ -847,7 +844,7 @@ export function RbacPage() {
             leftIcon={<RefreshCw className="size-4" aria-hidden="true" />}
             onClick={() => {
               void Promise.all([loadRoles(), loadUsers()]);
-              setStatusNotice('Refreshed live RBAC roles and users directory.');
+              showToast('Roles and staff directory refreshed.', TOAST_VARIANT.INFO);
             }}
           >
             Refresh
@@ -877,22 +874,6 @@ export function RbacPage() {
           <button
             type="button"
             onClick={() => setErrorBanner('')}
-            className="text-label-md font-semibold underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-
-      {statusNotice ? (
-        <div className="flex items-center justify-between gap-md rounded-lg border border-primary/30 bg-primary-subtle px-md py-sm text-body-sm font-medium text-on-primary-subtle">
-          <div className="flex items-center gap-sm">
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-            <span>{statusNotice}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStatusNotice('')}
             className="text-label-md font-semibold underline"
           >
             Dismiss
@@ -952,7 +933,7 @@ export function RbacPage() {
             {totalPermissionCount}
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Live Redis-cached authorization
+            Active role-based permissions
           </p>
         </article>
 
@@ -984,7 +965,7 @@ export function RbacPage() {
 
           {isLoadingRoles ? (
             <p className="py-md font-body text-body-sm text-on-surface-muted">
-              Loading roles from database...
+              Loading roles...
             </p>
           ) : (
             <div className="flex flex-col gap-sm">
@@ -1047,8 +1028,7 @@ export function RbacPage() {
                     : 'Select a Role'}
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Changes persist to SQL Server, invalidate Redis permission
-                  caches, and record immutable audit events.
+                  Changes apply immediately and are recorded in the activity audit log.
                 </p>
               </div>
             </div>
@@ -1155,8 +1135,8 @@ export function RbacPage() {
                   Enterprise Credentialing Users Directory
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Promote newly registered Read-Only Viewer accounts or reassign
-                  staff roles live against SQL Server.
+                  Promote newly registered Read-Only Viewer accounts or update
+                  staff roles.
                 </p>
               </div>
             </div>
@@ -1319,7 +1299,7 @@ export function RbacPage() {
               </span>
               <StatusBadge
                 variant={BADGE_VARIANT.PSV}
-                label="Database User Directory"
+                label="Staff User Directory"
               />
               {activeFilterPills.map((pillItem) => (
                 <span

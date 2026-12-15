@@ -42,6 +42,8 @@ import {
   CustomCheckbox,
   CustomSelect,
   StatusBadge,
+  TOAST_VARIANT,
+  useToast,
 } from '../../components/ui';
 import { EXPIRATION_RISK } from '../../data/profileModels';
 import { extractApiErrorMessage } from '../../services/apiClient';
@@ -246,7 +248,7 @@ export function PractitionerDirectoryPage() {
   const [overflowMenu, setOverflowMenu] = useState<OverflowMenuState | null>(
     null,
   );
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const { showToast } = useToast();
 
   const columnsMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -267,18 +269,6 @@ export function PractitionerDirectoryPage() {
     }, 250);
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
-
-  useEffect(() => {
-    if (!toastMessage) {
-      return;
-    }
-    const timerId = window.setTimeout(() => {
-      setToastMessage('');
-    }, 4000);
-    return () => {
-      window.clearTimeout(timerId);
-    };
-  }, [toastMessage]);
 
   const fetchPractitioners = useCallback(async () => {
     setIsLoading(true);
@@ -383,19 +373,26 @@ export function PractitionerDirectoryPage() {
           'Practitioner',
           record.id,
         );
-        setToastMessage(
-          result.errorMessage
-            ? `Salesforce push ${result.status}: ${result.errorMessage}`
-            : `Pushed ${record.fullName} to MDHHS Salesforce (${result.status}).`,
-        );
+        if (result.errorMessage) {
+          showToast(
+            `Salesforce sync failed: ${result.errorMessage}`,
+            TOAST_VARIANT.ERROR,
+          );
+        } else {
+          showToast(
+            `Synced ${record.fullName} to Salesforce successfully.`,
+            TOAST_VARIANT.SUCCESS,
+          );
+        }
         await fetchPractitioners();
       } catch (error) {
-        setToastMessage(
-          extractApiErrorMessage(error, `Salesforce push failed for ${record.fullName}.`),
+        showToast(
+          extractApiErrorMessage(error, `Salesforce sync failed for ${record.fullName}.`),
+          TOAST_VARIANT.ERROR,
         );
       }
     },
-    [canPushSalesforce, fetchPractitioners],
+    [canPushSalesforce, fetchPractitioners, showToast],
   );
 
   async function handlePullFromSalesforce(salesforceId: string) {
@@ -404,15 +401,16 @@ export function PractitionerDirectoryPage() {
         'Practitioner',
         salesforceId,
       );
-      setToastMessage(
-        `Pulled ${response.providerName ?? response.salesforceProfileId} (${response.applicationStatus}) from ${response.environment}.`,
+      showToast(
+        `Imported ${response.providerName ?? response.salesforceProfileId} from Salesforce.`,
+        TOAST_VARIANT.SUCCESS,
       );
       await fetchPractitioners();
     } catch (error) {
       setErrorBanner(
         extractApiErrorMessage(
           error,
-          `Failed to pull Salesforce profile ${salesforceId}.`,
+          'Could not import profile from Salesforce.',
         ),
       );
     }
@@ -446,7 +444,7 @@ export function PractitionerDirectoryPage() {
     try {
       await credentialingApi.deletePractitioner(deleteTarget.id, deletionReason);
       setDeleteTarget(null);
-      setToastMessage(`Deleted ${targetName} (logged to Activity Audit).`);
+      showToast(`Removed ${targetName}.`, TOAST_VARIANT.SUCCESS);
       await fetchPractitioners();
     } catch (error) {
       setErrorBanner(
@@ -469,13 +467,13 @@ export function PractitionerDirectoryPage() {
       { key: 'salesforceProfileId', header: 'Salesforce Profile ID' },
     ]);
     setIsExportPopoverOpen(false);
-    setToastMessage(`Exported ${rowsData.length} practitioner records to CSV.`);
+    showToast(`Exported ${rowsData.length} practitioner records to CSV.`, TOAST_VARIANT.SUCCESS);
   }
 
   function handleExportJson() {
     exportRecordsAsJson('medisync-practitioners.json', rowsData);
     setIsExportPopoverOpen(false);
-    setToastMessage(`Exported ${rowsData.length} practitioner records to JSON.`);
+    showToast(`Exported ${rowsData.length} practitioner records to JSON.`, TOAST_VARIANT.SUCCESS);
   }
 
   const columns = useMemo(
@@ -1206,15 +1204,6 @@ export function PractitionerDirectoryPage() {
         title="Delete Practitioner Profile"
         confirmButtonLabel="Delete Practitioner"
       />
-
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
-        >
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   BADGE_VARIANT,
   CONDITIONAL_PANEL_TONE,
 } from '../../../types/constants';
+import { formatIsoToUsDate } from '../../../utils/dateFormat';
 import type { OrganizationWizardFormValues } from './organizationSchema';
 
 type OrgSanctionsFieldPath =
@@ -155,7 +156,7 @@ export function Step5OrgPsv({
           <Lock className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex flex-col gap-xs">
             <p className="font-label text-label-lg text-on-error-subtle">
-              Edit-Locked in MDHHS Salesforce (423 Locked)
+              Edit-Locked in MDHHS Salesforce
             </p>
             <p className="font-body text-body-sm text-on-error-subtle">
               {editLockBannerMessage}
@@ -201,7 +202,7 @@ export function Step5OrgPsv({
               PSV Expiration
             </p>
             <p className="mt-0.5 mono-id text-body-sm font-semibold tabular-nums text-on-surface">
-              {psvExpirationDate || '—'}
+              {formatIsoToUsDate(psvExpirationDate) || '—'}
             </p>
           </div>
           <div className="rounded-lg border border-border-subtle bg-surface p-3">
@@ -217,7 +218,7 @@ export function Step5OrgPsv({
               Subscription Deadline
             </p>
             <p className="mt-0.5 mono-id text-body-sm font-semibold tabular-nums text-on-surface">
-              {psvSubscriptionDeadline || '—'}
+              {formatIsoToUsDate(psvSubscriptionDeadline) || '—'}
             </p>
           </div>
           <div className="rounded-lg border border-border-subtle bg-surface p-3">
@@ -280,14 +281,14 @@ export function Step5OrgPsv({
 
           <FormDatePicker
             label="PSV Creation Date"
-            placeholder="YYYY-MM-DD"
+            placeholder="MM/DD/YYYY"
             errorMessage={errors.psvCreationDate?.message}
             {...register('psvCreationDate')}
           />
 
           <FormDatePicker
             label="PSV Completion Date"
-            placeholder="YYYY-MM-DD"
+            placeholder="MM/DD/YYYY"
             errorMessage={errors.psvCompletionDate?.message}
             {...register('psvCompletionDate')}
           />

@@ -210,7 +210,7 @@ export function DashboardPage() {
       setErrorMessage(
         extractApiErrorMessage(
           pracRes.reason,
-          'Unable to load dashboard metrics from the API.',
+          'Unable to load dashboard metrics. Please try again.',
         ),
       );
     }

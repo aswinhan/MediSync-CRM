@@ -247,3 +247,32 @@ html.dark {
 .wizard-rail-height {
   height: calc(100vh - 60px);
 }
+
+@keyframes toast-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-slide-down 200ms var(--ease-surface-enter) forwards;
+}
+
+.animate-toast-progress {
+  transform-origin: left center;
+  animation: toast-progress var(--toast-duration, 4000ms) linear forwards;
+}

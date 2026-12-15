@@ -13,6 +13,7 @@ import {
 } from '../../components/ui';
 import type { VaultDocumentRecord } from '../../data/profileModels';
 import { BADGE_VARIANT, BUTTON_SIZE, BUTTON_VARIANT } from '../../types/constants';
+import { formatIsoToUsDate } from '../../utils/dateFormat';
 
 const RENEW_STATUS_OPTIONS: readonly SelectOption[] = [
   { value: 'Active', label: 'Active' },
@@ -146,7 +147,7 @@ export function DocumentRenewModal({
               </p>
               <p className="font-body text-body-sm text-on-surface-muted">
                 {formatPdfFileSize(documentRecord.sizeBytes)} • Expires:{' '}
-                {documentRecord.expirationDate || 'N/A'}
+                {formatIsoToUsDate(documentRecord.expirationDate) || 'N/A'}
               </p>
             </div>
             <StatusBadge
@@ -191,7 +192,7 @@ export function DocumentRenewModal({
               label="New Expiration Date"
               value={expirationDate}
               onChange={(nextIso) => setExpirationDate(nextIso)}
-              placeholder="YYYY-MM-DD"
+              placeholder="MM/DD/YYYY"
             />
 
             <CustomSelect

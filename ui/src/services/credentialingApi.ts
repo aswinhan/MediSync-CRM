@@ -7,6 +7,7 @@ import {
   type SyncStatus,
 } from '../types/constants';
 import { apiClient, type ApiResponse } from './apiClient';
+import { formatUsDateFromTimestamp } from '../utils/dateFormat';
 
 export interface PagedResponse<T> {
   items: T[];
@@ -753,7 +754,7 @@ export function formatRelativeTimeFromUtc(isoUtc: string | null | undefined): st
   if (diffDays < 30) {
     return `${diffDays}d ago`;
   }
-  return new Date(parsedMs).toLocaleDateString();
+  return formatUsDateFromTimestamp(parsedMs);
 }
 
 export const credentialingApi = {

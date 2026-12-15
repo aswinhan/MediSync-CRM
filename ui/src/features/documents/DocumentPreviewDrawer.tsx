@@ -166,7 +166,7 @@ export function DocumentPreviewDrawer({
 
         <dl className="grid grid-cols-2 gap-sm text-body-sm">
           <div>
-            <dt className="text-on-surface-muted">UC_Document_Type__c</dt>
+            <dt className="text-on-surface-muted">Document Type</dt>
             <dd className="font-label text-on-surface mt-0.5">
               {documentRecord.ucDocumentType}
             </dd>
@@ -184,9 +184,9 @@ export function DocumentPreviewDrawer({
             </dd>
           </div>
           <div>
-            <dt className="text-on-surface-muted">ContentVersion ID</dt>
+            <dt className="text-on-surface-muted">Salesforce Document ID</dt>
             <dd className="mono-id text-on-surface mt-0.5">
-              {documentRecord.sfContentVersionId ?? 'Pending Push'}
+              {documentRecord.sfContentVersionId ?? 'Pending Sync'}
             </dd>
           </div>
         </dl>

@@ -79,7 +79,7 @@ function DirectServicesNestedList({
             Direct Services &amp; Service Location Licenses
           </h4>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Backed by active Salesforce <span className="mono-id">Service_Listing__c</span> catalog records.
+            Backed by active Salesforce service catalog records.
           </p>
         </div>
 
@@ -135,7 +135,7 @@ function DirectServicesNestedList({
 
                 <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4">
                   <FormSelect
-                    label="Direct Service (Service_Listing__c)"
+                    label="Direct Service"
                     required
                     options={serviceListingOptions}
                     placeholder="Select active catalog service..."
@@ -159,7 +159,7 @@ function DirectServicesNestedList({
                   <FormDatePicker
                     label="Expiration Date"
                     required
-                    placeholder="YYYY-MM-DD"
+                    placeholder="MM/DD/YYYY"
                     errorMessage={serviceError?.expirationDate?.message}
                     {...register(
                       `serviceLocations.${locationIndex}.directServices.${serviceIndex}.expirationDate`,
@@ -287,7 +287,7 @@ export function Step2ServiceLocations() {
               </h2>
               <p className="font-body text-body-sm text-on-surface-muted">
                 Configure all service sites and nested service lines synchronized
-                to Salesforce <span className="mono-id">Service_Location__c</span>.
+                to Salesforce service locations.
               </p>
             </div>
           </div>
@@ -504,7 +504,7 @@ export function Step2ServiceLocations() {
                               <FormDatePicker
                                 label="Facility License Expiration"
                                 required
-                                placeholder="YYYY-MM-DD"
+                                placeholder="MM/DD/YYYY"
                                 errorMessage={
                                   locationErrors
                                     ?.facilityLicenseExpirationDate?.message

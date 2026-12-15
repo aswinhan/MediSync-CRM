@@ -5,6 +5,7 @@ import {
   PSV_STATUS,
   SYNC_STATUS,
 } from '../../../types/constants';
+import { getTodayIsoLocal } from '../../../utils/dateFormat';
 
 export const LICENSE_BRANCH_TYPE = {
   LICENSE: 'license',
@@ -37,7 +38,7 @@ export function computeLicenseStatusFromExpiration(
   if (!trimmed) {
     return LICENSE_STATUS_OPTION.ACTIVE;
   }
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayIsoLocal();
   return trimmed >= todayIso
     ? LICENSE_STATUS_OPTION.ACTIVE
     : LICENSE_STATUS_OPTION.EXPIRED;

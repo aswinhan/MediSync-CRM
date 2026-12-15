@@ -1,5 +1,6 @@
 import type { FieldPath } from 'react-hook-form';
 import type { AttachedPdfFile } from '../../../components/ui';
+import { getTodayIsoLocal } from '../../../utils/dateFormat';
 import {
   normalizeProfileStatusLabel,
   normalizePsvStatusLabel,
@@ -432,7 +433,7 @@ export function mapFormValuesToBackendOrganizationDoc(
 ): BackendOrganizationDocumentDto {
   return {
     submissionDetails: {
-      submissionDate: new Date().toISOString().slice(0, 10),
+      submissionDate: getTodayIsoLocal(),
       submittedByEmail: toNullableString(values.primaryEmail),
       salesforceProfileId: toNullableString(values.salesforceProfileId),
     },

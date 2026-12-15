@@ -143,7 +143,7 @@ export function PreFlightSyncDrawer({
           </div>
         </section>
 
-        {isLoading && <p role="status" className="text-body-sm">Running server-side pre-flight validation…</p>}
+        {isLoading && <p role="status" className="text-body-sm">Running pre-flight validation…</p>}
         {!entityId && <p role="alert" className="text-body-sm text-error">Save the profile before opening pre-flight.</p>}
         {!isProfileCompleted && <p role="alert" className="text-body-sm text-error">Complete the profile before opening pre-flight.</p>}
         {preflightError && <p role="alert" className="rounded-md bg-error-subtle p-3 text-body-sm text-error">{preflightError}</p>}

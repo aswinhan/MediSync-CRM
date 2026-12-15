@@ -78,9 +78,9 @@ export function MdHhsGuidelinesDrawer({
             <h3>3. Edit-Lock &amp; 30-Day Appeal Rules</h3>
           </div>
           <p className="text-body-sm text-on-surface-muted">
-            When Salesforce <code className="mono-id text-on-surface">Application_Status__c</code> is{' '}
+            When Salesforce application status is{' '}
             <strong className="text-on-surface">Pending Provider Edits</strong> or{' '}
-            <strong className="text-on-surface">Edits Pending Approval</strong>, CVO and PSV endpoints enforce read-only lock (<code className="mono-id">423 Locked</code>). Providers retain a{' '}
+            <strong className="text-on-surface">Edits Pending Approval</strong>, CVO and PSV editing is temporarily locked until edits are approved. Providers retain a{' '}
             <strong className="text-on-surface">30-day appeal window</strong> for adverse credentialing determinations.
           </p>
         </section>

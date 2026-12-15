@@ -194,7 +194,7 @@ export function Step3AccreditationDocs() {
                 <FormDatePicker
                   label="Last On-Site Survey Date"
                   required
-                  placeholder="YYYY-MM-DD"
+                  placeholder="MM/DD/YYYY"
                   errorMessage={errors.lastSurveyDate?.message}
                   {...register('lastSurveyDate')}
                 />
@@ -202,7 +202,7 @@ export function Step3AccreditationDocs() {
                 <FormDatePicker
                   label="Accreditation Start Date"
                   required
-                  placeholder="YYYY-MM-DD"
+                  placeholder="MM/DD/YYYY"
                   errorMessage={errors.accreditationStartDate?.message}
                   {...register('accreditationStartDate')}
                 />
@@ -210,7 +210,7 @@ export function Step3AccreditationDocs() {
                 <FormDatePicker
                   label="Accreditation End Date"
                   required
-                  placeholder="YYYY-MM-DD"
+                  placeholder="MM/DD/YYYY"
                   errorMessage={errors.accreditationEndDate?.message}
                   {...register('accreditationEndDate')}
                 />

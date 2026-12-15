@@ -52,6 +52,7 @@ import {
 import { extractApiErrorMessage } from '../../services/apiClient';
 import { moduleApi, type AuditEventDetailDto, type AuditEventSummaryDto, type AuditSummaryDto } from '../../services/moduleApi';
 import { formatRelativeTimeFromUtc } from '../../services/credentialingApi';
+import { formatUsDateTime } from '../../utils/dateFormat';
 import {
   BADGE_VARIANT,
   BUTTON_SIZE,
@@ -433,7 +434,7 @@ export function AuditLogPage() {
                   {eventItem.timestampRelative}
                 </span>
                 <span className="mono-id text-label-sm text-on-surface-muted tabular-nums">
-                  {eventItem.timestampIso.slice(0, 19).replace('T', ' ')} UTC
+                  {formatUsDateTime(eventItem.timestampIso)}
                 </span>
               </div>
             );
@@ -880,7 +881,7 @@ export function AuditLogPage() {
 
             <CustomDatePicker
               ariaLabel="Filter audit events from date"
-              placeholder="From date (UTC)"
+              placeholder="From: MM/DD/YYYY"
               value={dateFrom}
               onChange={(nextDate) => {
                 setDateFrom(nextDate);
@@ -890,7 +891,7 @@ export function AuditLogPage() {
 
             <CustomDatePicker
               ariaLabel="Filter audit events to date"
-              placeholder="To date (UTC)"
+              placeholder="To: MM/DD/YYYY"
               value={dateTo}
               onChange={(nextDate) => {
                 setDateTo(nextDate);
@@ -1073,7 +1074,7 @@ export function AuditLogPage() {
                 <div>
                   <dt className="font-medium text-on-surface-muted">Timestamp</dt>
                   <dd className="mt-0.5 mono-id font-semibold text-on-surface">
-                    {selectedEvent.timestampIso}
+                    {formatUsDateTime(selectedEvent.timestampIso)}
                   </dd>
                 </div>
                 <div>

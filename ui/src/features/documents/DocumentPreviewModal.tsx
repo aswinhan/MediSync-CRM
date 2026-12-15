@@ -11,6 +11,7 @@ import {
   ZoomOut,
   X,
 } from 'lucide-react';
+import { formatIsoToUsDate } from '../../utils/dateFormat';
 import { Button, StatusBadge, formatPdfFileSize } from '../../components/ui';
 import { VAULT_SF_SYNC_STATE, type VaultDocumentRecord } from '../../data/profileModels';
 import {
@@ -164,7 +165,7 @@ export function DocumentPreviewModal({
                   <span>
                     Expires:{' '}
                     <strong className="tabular-nums text-on-surface">
-                      {documentRecord.expirationDate}
+                      {formatIsoToUsDate(documentRecord.expirationDate)}
                     </strong>
                   </span>
                 )}

@@ -47,7 +47,10 @@ import {
   CustomSelect,
   SlideOverDrawer,
   StatusBadge,
+  TOAST_VARIANT,
+  useToast,
 } from '../../components/ui';
+import { formatUsDateTime } from '../../utils/dateFormat';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import { moduleApi, type SalesforcePreflightResponse, type SyncQueueItemDto, type SyncQueueSummaryDto } from '../../services/moduleApi';
 import {
@@ -193,7 +196,7 @@ function mapQueueItem(item: SyncQueueItemDto, history: boolean): SyncQueueTableR
     nodeCount: item.estimatedSubrequests,
     base64MbLabel: `${bytesMb} MB / 25 MB Base64`,
     preFlightErrors: item.validationErrorCount,
-    lastAttemptLabel: item.lastActivityUtc ? new Date(item.lastActivityUtc).toLocaleString() : 'Awaiting Dispatch',
+    lastAttemptLabel: item.lastActivityUtc ? formatUsDateTime(item.lastActivityUtc) : 'Awaiting Dispatch',
     changeLogSummary: item.changeLogSummary ?? item.errorMessage ?? 'No change summary provided.',
   };
 }
@@ -228,7 +231,7 @@ export function SalesforceSyncQueuePage() {
   const [isExportPopoverOpen, setIsExportPopoverOpen] =
     useState<boolean>(false);
   const [inspectedRowKey, setInspectedRowKey] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const { showToast } = useToast();
   const [queueRows, setQueueRows] = useState<SyncQueueTableRow[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [queueSummary, setQueueSummary] = useState<SyncQueueSummaryDto>({ readyToSync: 0, syncing: 0, syncedToday: 0, syncFailed: 0 });
@@ -270,14 +273,6 @@ export function SalesforceSyncQueuePage() {
   }, [entityFilter, pagination.pageIndex, pagination.pageSize, queueView, readinessFilter, searchQuery, sorting, tierFilter]);
 
   useEffect(() => { void loadQueue(); }, [loadQueue]);
-
-  useEffect(() => {
-    if (!toastMessage) {
-      return;
-    }
-    const timer = window.setTimeout(() => setToastMessage(''), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toastMessage]);
 
   const readyQueueRows = useMemo<SyncQueueTableRow[]>(() => {
     /*
@@ -435,15 +430,15 @@ export function SalesforceSyncQueuePage() {
         await moduleApi.pushSalesforce(item.entityType.toLowerCase(), item.entityId);
         setRowSelection((prev) => { const next = { ...prev }; delete next[item.rowKey]; return next; });
         setInspectedRowKey(null);
-        setToastMessage(`Dispatched ${item.displayName} to Salesforce.`);
+        showToast(`Synced ${item.displayName} to Salesforce.`, TOAST_VARIANT.SUCCESS);
         await loadQueue();
       } catch (error) {
-        setQueueError(extractApiErrorMessage(error, 'Salesforce dispatch failed.'));
+        setQueueError(extractApiErrorMessage(error, 'Salesforce sync failed.'));
       } finally {
         setIsDispatching(false);
       }
     },
-    [canPush, loadQueue],
+    [canPush, loadQueue, showToast],
   );
 
   const selectedReadyItems = useMemo(
@@ -458,10 +453,14 @@ export function SalesforceSyncQueuePage() {
     try {
       const result = await moduleApi.batchPush(selectedReadyItems.map((item) => ({ entityType: item.entityType, entityId: item.entityId })));
       setRowSelection({});
-      setToastMessage(`Batch dispatch completed: ${result.data.succeededCount} succeeded, ${result.data.failedCount} failed.`);
+      const hasFailures = result.data.failedCount > 0;
+      showToast(
+        `Batch sync completed: ${result.data.succeededCount} succeeded, ${result.data.failedCount} failed.`,
+        hasFailures ? TOAST_VARIANT.WARNING : TOAST_VARIANT.SUCCESS,
+      );
       await loadQueue();
     } catch (error) {
-      setQueueError(extractApiErrorMessage(error, 'Batch Salesforce dispatch failed.'));
+      setQueueError(extractApiErrorMessage(error, 'Batch Salesforce sync failed.'));
     } finally {
       setIsDispatching(false);
     }
@@ -486,13 +485,13 @@ export function SalesforceSyncQueuePage() {
       { key: 'lastAttemptLabel', header: 'Last Attempt / Timestamp' },
     ]);
     setIsExportPopoverOpen(false);
-    setToastMessage(`Exported ${filteredRows.length} sync queue records to CSV.`);
+    showToast(`Exported ${filteredRows.length} sync queue records to CSV.`, TOAST_VARIANT.SUCCESS);
   }
 
   function handleExportJson() {
     exportRecordsAsJson('medisync-salesforce-sync-queue.json', filteredRows);
     setIsExportPopoverOpen(false);
-    setToastMessage(`Exported ${filteredRows.length} sync queue records to JSON.`);
+    showToast(`Exported ${filteredRows.length} sync queue records to JSON.`, TOAST_VARIANT.SUCCESS);
   }
 
   const columns = useMemo(
@@ -774,7 +773,7 @@ export function SalesforceSyncQueuePage() {
               {queueSummary.syncedToday}
             </p>
             <p className="font-body text-body-sm mt-xs text-on-success-subtle">
-              100% MDHHS API 200 OK
+              Synced successfully
             </p>
           </div>
         </article>
@@ -1293,10 +1292,10 @@ export function SalesforceSyncQueuePage() {
               </div>
               <p className="font-body text-body-sm text-on-surface-muted">
                 {preflight?.dispatchTier === 2 || String(preflight?.dispatchTier).toLowerCase().includes('graph')
-                  ? 'Backend routed this payload through Salesforce Composite Graph.'
+                  ? 'Routed through Salesforce Composite Graph.'
                   : preflight?.dispatchTier === 1 || String(preflight?.dispatchTier).toLowerCase().includes('collection')
-                    ? 'Backend routed this payload through batched Composite Collections.'
-                    : 'Backend routed this payload through Salesforce Composite.'}
+                    ? 'Routed through batched Composite Collections.'
+                    : 'Routed through Salesforce Composite.'}
               </p>
               <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden mt-1">
                 <div
@@ -1408,15 +1407,6 @@ export function SalesforceSyncQueuePage() {
           </div>
         )}
       </SlideOverDrawer>
-
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-secondary text-on-secondary border border-secondary-hover px-md py-sm font-body text-body-sm shadow-overlay"
-        >
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

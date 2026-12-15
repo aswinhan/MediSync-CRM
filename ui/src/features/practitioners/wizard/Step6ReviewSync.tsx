@@ -7,6 +7,7 @@ import {
   BUTTON_VARIANT,
   PROFILE_STATUS,
 } from '../../../types/constants';
+import { formatIsoToUsDate } from '../../../utils/dateFormat';
 import type { MappedServerValidationIssue } from './practitionerApiMapper';
 import {
   practitionerPublishSchema,
@@ -79,7 +80,7 @@ export function Step6ReviewSync({
       label: 'Application Signed Within 180 Days',
       passed: isSignedWithin180Days,
       badgeText: isSignedWithin180Days
-        ? `Signed ${currentValues.eSignatureDateIso || 'Today'}`
+        ? `Signed ${currentValues.eSignatureDateIso ? formatIsoToUsDate(currentValues.eSignatureDateIso) : 'Today'}`
         : 'Signature Pending',
     },
     {
@@ -125,7 +126,7 @@ export function Step6ReviewSync({
               aria-hidden="true"
             />
             <p className="font-label text-label-lg text-on-error-subtle">
-              Server Validation Failed ({serverValidationErrors.length} item(s))
+              Validation Failed ({serverValidationErrors.length} item(s))
             </p>
           </div>
           <ul className="pl-7 list-disc space-y-1 font-body text-body-sm text-on-error-subtle">
@@ -392,7 +393,7 @@ export function Step6ReviewSync({
               ? 'Requires salesforce:push permission'
               : !canOpenPreflight
                 ? 'Complete all required CVO & PSV details and mark profile Completed before pushing to Salesforce'
-                : 'Inspect Composite JSON and push to Salesforce Production'
+                : 'Review pre-flight check and push to Salesforce Production'
           }
           onClick={onOpenSyncDrawer}
         >

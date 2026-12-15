@@ -10,7 +10,10 @@ import {
 import {
   Button,
   StatusBadge,
+  TOAST_VARIANT,
+  useToast,
 } from '../../components/ui';
+import { formatUsDateTime } from '../../utils/dateFormat';
 import { type SalesforceSettingsRecord } from '../../data/profileModels';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import { moduleApi, type SalesforceEnvironmentConfigDto } from '../../services/moduleApi';
@@ -31,10 +34,10 @@ function mapEnvironmentSettings(
     clientId: item.clientId,
     clientSecretMasked: item.clientSecretMasked === 'Not Configured' ? '' : item.clientSecretMasked,
     integrationPasswordMasked: item.integrationPasswordMasked === 'Not Configured' ? '' : item.integrationPasswordMasked,
-    lastVerifiedLabel: item.lastConnectionTestUtc ? new Date(item.lastConnectionTestUtc).toLocaleString() : 'Never',
+    lastVerifiedLabel: item.lastConnectionTestUtc ? formatUsDateTime(item.lastConnectionTestUtc) : 'Never',
     isConnected: item.lastConnectionTestSucceeded === true,
     serviceListingsCount: item.activeServiceListingCount,
-    lastServiceCatalogSyncLabel: item.lastCatalogSyncUtc ? new Date(item.lastCatalogSyncUtc).toLocaleString() : 'Never',
+    lastServiceCatalogSyncLabel: item.lastCatalogSyncUtc ? formatUsDateTime(item.lastCatalogSyncUtc) : 'Never',
   };
 }
 
@@ -62,7 +65,7 @@ export function SalesforceSettingsPage() {
   const [isSyncingCatalog, setIsSyncingCatalog] = useState<boolean>(false);
   const [isLoadingSettings, setIsLoadingSettings] = useState<boolean>(true);
   const [settingsError, setSettingsError] = useState<string>('');
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const { showToast } = useToast();
 
   useEffect(() => {
     let active = true;
@@ -71,7 +74,7 @@ export function SalesforceSettingsPage() {
         if (!active) return;
         const selected = data.environments.find((item) => item.environmentKey.toLowerCase() === data.activeEnvironmentKey.toLowerCase());
         if (!selected) {
-          setSettingsError('The active Salesforce environment was not returned by the settings endpoint.');
+          setSettingsError('The active Salesforce environment could not be loaded.');
           return;
         }
         setFormState(mapEnvironmentSettings(selected));
@@ -84,14 +87,6 @@ export function SalesforceSettingsPage() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!toastMessage) {
-      return;
-    }
-    const timer = window.setTimeout(() => setToastMessage(''), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toastMessage]);
-
   async function handleTestConnection() {
     setIsTestingConnection(true);
     setSettingsError('');
@@ -100,12 +95,14 @@ export function SalesforceSettingsPage() {
       setFormState((previous) => ({
         ...previous,
         isConnected: result.succeeded,
-        lastVerifiedLabel: `Verified ${new Date().toLocaleString()} (${result.latencyMs} ms)`,
+        lastVerifiedLabel: `Verified ${formatUsDateTime(new Date().toISOString())} (${result.latencyMs} ms)`,
       }));
       if (!result.succeeded) throw new Error(result.errorMessage || 'Salesforce connection test failed.');
-      setToastMessage(`OAuth connection verified against ${formState.activeEnvironment.toUpperCase()}.`);
+      showToast('Salesforce connection verified successfully.', TOAST_VARIANT.SUCCESS);
     } catch (error) {
-      setSettingsError(extractApiErrorMessage(error, 'Salesforce connection test failed.'));
+      const msg = extractApiErrorMessage(error, 'Salesforce connection test failed.');
+      setSettingsError(msg);
+      showToast(msg, TOAST_VARIANT.ERROR);
     } finally {
       setIsTestingConnection(false);
     }
@@ -132,9 +129,11 @@ export function SalesforceSettingsPage() {
       }
       setSecretInput('');
       setPasswordInput('');
-      setToastMessage('Saved Salesforce Integration configuration.');
+      showToast('Settings saved.', TOAST_VARIANT.SUCCESS);
     } catch (error) {
-      setSettingsError(extractApiErrorMessage(error, 'Could not save Salesforce settings.'));
+      const msg = extractApiErrorMessage(error, 'Could not save Salesforce settings.');
+      setSettingsError(msg);
+      showToast(msg, TOAST_VARIANT.ERROR);
     } finally {
       setIsSavingSettings(false);
     }
@@ -148,11 +147,16 @@ export function SalesforceSettingsPage() {
       setFormState((previous) => ({
         ...previous,
         serviceListingsCount: result.activeServiceListingCount,
-        lastServiceCatalogSyncLabel: new Date(result.syncedAtUtc).toLocaleString(),
+        lastServiceCatalogSyncLabel: formatUsDateTime(result.syncedAtUtc),
       }));
-      setToastMessage(`Synchronized ${result.activeServiceListingCount} active Service_Listing__c records.`);
+      showToast(
+        `Synchronized ${result.activeServiceListingCount} active service catalog records.`,
+        TOAST_VARIANT.SUCCESS,
+      );
     } catch (error) {
-      setSettingsError(extractApiErrorMessage(error, 'Service catalog sync failed.'));
+      const msg = extractApiErrorMessage(error, 'Service catalog sync failed.');
+      setSettingsError(msg);
+      showToast(msg, TOAST_VARIANT.ERROR);
     } finally {
       setIsSyncingCatalog(false);
     }
@@ -352,7 +356,7 @@ export function SalesforceSettingsPage() {
               leftIcon={<RefreshCw className="size-4 text-primary" aria-hidden="true" />}
               onClick={() => void handleSyncServiceCatalog()}
             >
-              Sync Master Service Catalog (Service_Listing__c)
+              Sync Master Service Catalog
             </Button>
             <span className="font-body text-body-sm text-on-surface-muted">
               Last verified: {formState.lastVerifiedLabel}
@@ -373,15 +377,6 @@ export function SalesforceSettingsPage() {
           </div>
         </div>
       </section>
-
-          {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
-        >
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

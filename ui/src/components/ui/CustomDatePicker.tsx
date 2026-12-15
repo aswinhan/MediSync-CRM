@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ChangeEventHandler,
+  type ClipboardEvent,
   type CSSProperties,
   type FocusEventHandler,
   type InputHTMLAttributes,
@@ -19,6 +20,12 @@ import {
   Lock,
   X,
 } from 'lucide-react';
+import {
+  formatIsoDateLocal,
+  formatIsoToUsDate,
+  parseIsoDateLocal,
+  parseUsDateToIso,
+} from '../../utils/dateFormat';
 import { CustomSelect } from './CustomSelect';
 import { computePortalPosition } from './portalPosition';
 
@@ -44,32 +51,6 @@ const YEAR_OPTIONS = Array.from({ length: 101 }, (_, index) => {
   return { value: String(year), label: String(year) };
 });
 
-function formatIsoDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function parseIsoDate(isoDate?: string): Date | null {
-  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
-    return null;
-  }
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (y === undefined || m === undefined || d === undefined) {
-    return null;
-  }
-  const parsed = new Date(y, m - 1, d);
-  if (
-    parsed.getFullYear() !== y ||
-    parsed.getMonth() !== m - 1 ||
-    parsed.getDate() !== d
-  ) {
-    return null;
-  }
-  return parsed;
-}
-
 export interface CustomDatePickerProps {
   label?: string;
   required?: boolean;
@@ -94,7 +75,7 @@ export function CustomDatePicker({
   value = '',
   onChange,
   onBlur,
-  placeholder = 'YYYY-MM-DD',
+  placeholder = 'MM/DD/YYYY',
   helperText,
   errorMessage,
   disabled = false,
@@ -110,12 +91,15 @@ export function CustomDatePicker({
   const helperId = `${controlId}-helper`;
   const errorId = `${controlId}-error`;
   const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const inputWrapperRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const selectedDate = parseIsoDate(value);
-  const todayIso = formatIsoDate(new Date());
+  const selectedDate = parseIsoDateLocal(value);
+  const todayIso = formatIsoDateLocal(new Date());
 
+  const [inputText, setInputText] = useState<string>(() =>
+    formatIsoToUsDate(value),
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [viewYear, setViewYear] = useState<number>(
     () => (selectedDate ?? new Date()).getFullYear(),
@@ -130,9 +114,13 @@ export function CustomDatePicker({
     zIndex: 9999,
   });
 
+  useEffect(() => {
+    setInputText(formatIsoToUsDate(value));
+  }, [value]);
+
   const updateDialogPosition = useCallback(() => {
     setPortalStyle(
-      computePortalPosition(triggerRef.current, {
+      computePortalPosition(inputWrapperRef.current, {
         estimatedHeight: 360,
         minWidth: 296,
         matchTriggerWidth: false,
@@ -151,7 +139,7 @@ export function CustomDatePicker({
 
     updateDialogPosition();
 
-    const baseDate = parseIsoDate(value) ?? new Date();
+    const baseDate = parseIsoDateLocal(value) ?? new Date();
     setViewYear(baseDate.getFullYear());
     setViewMonth(baseDate.getMonth());
 
@@ -202,7 +190,7 @@ export function CustomDatePicker({
         gridStartDate.getMonth(),
         gridStartDate.getDate() + index,
       );
-      const cellIso = formatIsoDate(cellDate);
+      const cellIso = formatIsoDateLocal(cellDate);
       return {
         iso: cellIso,
         dayNumber: cellDate.getDate(),
@@ -232,8 +220,93 @@ export function CustomDatePicker({
   }
 
   function commitDate(nextIso: string) {
+    setInputText(formatIsoToUsDate(nextIso));
     onChange?.(nextIso);
     setIsOpen(false);
+    onBlur?.();
+  }
+
+  function handleTextChange(rawValue: string) {
+    // Support pasted ISO YYYY-MM-DD directly
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(rawValue.trim())) {
+      const isoFromRaw = parseUsDateToIso(rawValue.trim());
+      if (isoFromRaw) {
+        setInputText(formatIsoToUsDate(isoFromRaw));
+        onChange?.(isoFromRaw);
+        return;
+      }
+    }
+
+    const sanitized = rawValue.replace(/[^\d/]/g, '');
+    let formatted = sanitized;
+
+    if (/^\d{8}$/.test(sanitized)) {
+      formatted = `${sanitized.slice(0, 2)}/${sanitized.slice(2, 4)}/${sanitized.slice(4, 8)}`;
+    } else if (
+      sanitized.length > inputText.length &&
+      (/^\d{2}$/.test(sanitized) || /^\d{2}\/\d{2}$/.test(sanitized))
+    ) {
+      formatted = `${sanitized}/`;
+    }
+
+    if (formatted.length > 10) {
+      formatted = formatted.slice(0, 10);
+    }
+
+    setInputText(formatted);
+
+    if (!formatted.trim()) {
+      onChange?.('');
+      return;
+    }
+
+    const parsedIso = parseUsDateToIso(formatted);
+    if (parsedIso) {
+      onChange?.(parsedIso);
+    }
+  }
+
+  function handleTextPaste(event: ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData('text').trim();
+    if (!pasted) {
+      return;
+    }
+    const parsedIso = parseUsDateToIso(pasted);
+    if (parsedIso) {
+      event.preventDefault();
+      setInputText(formatIsoToUsDate(parsedIso));
+      onChange?.(parsedIso);
+    }
+  }
+
+  function handleInputBlur(relatedTarget: EventTarget | null) {
+    const relatedEl = relatedTarget as Element | null;
+    if (
+      relatedEl &&
+      (rootRef.current?.contains(relatedEl) ||
+        dialogRef.current?.contains(relatedEl))
+    ) {
+      return;
+    }
+
+    const trimmed = inputText.trim();
+    if (!trimmed) {
+      if (value) {
+        onChange?.('');
+      }
+      onBlur?.();
+      return;
+    }
+
+    const parsedIso = parseUsDateToIso(trimmed);
+    if (parsedIso) {
+      setInputText(formatIsoToUsDate(parsedIso));
+      if (parsedIso !== value) {
+        onChange?.(parsedIso);
+      }
+    } else {
+      setInputText(formatIsoToUsDate(value));
+    }
     onBlur?.();
   }
 
@@ -256,30 +329,36 @@ export function CustomDatePicker({
         </label>
       )}
 
-      <div className="relative flex items-center">
-        <button
-          ref={triggerRef}
-          type="button"
+      <div ref={inputWrapperRef} className="relative flex items-center">
+        <input
+          type="text"
           id={controlId}
+          inputMode="numeric"
+          maxLength={10}
           disabled={isDisabled}
-          aria-haspopup="dialog"
-          aria-expanded={isOpen}
+          readOnly={isFormulaReadOnly}
+          value={inputText}
+          placeholder={placeholder}
           aria-label={ariaLabel ?? label ?? placeholder}
           aria-invalid={hasError}
           aria-describedby={
             hasError ? errorId : helperText ? helperId : undefined
           }
-          onClick={() => {
-            if (!isDisabled) {
-              setIsOpen((prev) => !prev);
+          onChange={(event) => handleTextChange(event.target.value)}
+          onPaste={handleTextPaste}
+          onBlur={(event) => handleInputBlur(event.relatedTarget)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' && !isDisabled && !isOpen) {
+              event.preventDefault();
+              setIsOpen(true);
             }
           }}
           className={[
-            'w-full rounded-md border px-3 text-left flex items-center justify-between gap-2 transition-colors duration-150 focus:outline-none tabular-nums',
+            'w-full rounded-md border pl-3 pr-14 transition-colors duration-150 focus:outline-none tabular-nums',
             compact ? 'h-9 text-body-sm' : 'h-9.5 text-body-md',
             isFormulaReadOnly
               ? 'bg-surface-subtle text-on-surface-muted border-border-subtle cursor-not-allowed'
-              : 'bg-surface-input text-on-surface border-border hover:border-primary/60 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed',
+              : 'bg-surface-input text-on-surface border-border placeholder:text-on-surface-muted hover:border-primary/60 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed',
             hasError
               ? 'border-error focus:border-error focus:ring-error/20'
               : '',
@@ -287,36 +366,47 @@ export function CustomDatePicker({
           ]
             .filter(Boolean)
             .join(' ')}
-        >
-          <span className={value ? 'text-on-surface' : 'text-on-surface-muted'}>
-            {value || placeholder}
-          </span>
+        />
 
-          <span className="flex items-center gap-1 text-on-surface-muted shrink-0">
-            {value && !isDisabled && (
-              <span
-                role="button"
-                tabIndex={-1}
-                aria-label="Clear date"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onChange?.('');
-                }}
-                className="p-0.5 rounded hover:bg-surface-subtle hover:text-on-surface"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </span>
-            )}
-            {isFormulaReadOnly ? (
-              <Lock className="size-4" aria-hidden="true" />
-            ) : (
+        <div className="absolute right-2 flex items-center gap-1 text-on-surface-muted shrink-0">
+          {inputText && !isDisabled && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Clear date"
+              onClick={() => {
+                setInputText('');
+                onChange?.('');
+                onBlur?.();
+              }}
+              className="p-0.5 rounded hover:bg-surface-subtle hover:text-on-surface"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {isFormulaReadOnly ? (
+            <Lock className="size-4" aria-hidden="true" />
+          ) : (
+            <button
+              type="button"
+              disabled={isDisabled}
+              aria-haspopup="dialog"
+              aria-expanded={isOpen}
+              aria-label={`Open calendar for ${ariaLabel ?? label ?? 'date'}`}
+              onClick={() => {
+                if (!isDisabled) {
+                  setIsOpen((prev) => !prev);
+                }
+              }}
+              className="p-0.5 rounded hover:bg-surface-subtle hover:text-on-surface disabled:opacity-50"
+            >
               <Calendar
                 className={`size-4 ${isOpen ? 'text-primary' : ''}`}
                 aria-hidden="true"
               />
-            )}
-          </span>
-        </button>
+            </button>
+          )}
+        </div>
       </div>
 
       {isOpen &&
@@ -470,7 +560,7 @@ export const FormDatePicker = forwardRef<HTMLInputElement, FormDatePickerProps>(
       defaultValue,
       onChange,
       onBlur,
-      placeholder = 'YYYY-MM-DD',
+      placeholder = 'MM/DD/YYYY',
     },
     forwardedRef,
   ) {

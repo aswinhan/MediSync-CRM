@@ -28,6 +28,8 @@ import {
   FormInput,
   SlideOverDrawer,
   StatusBadge,
+  TOAST_VARIANT,
+  useToast,
 } from '../../components/ui';
 import { MASTER_DATA_QUERY_KEY } from '../../hooks/useMasterData';
 import { extractApiErrorMessage } from '../../services/apiClient';
@@ -84,7 +86,7 @@ export function MasterDataPage() {
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const { showToast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -116,7 +118,7 @@ export function MasterDataPage() {
       setForm(EMPTY_FORM);
       setIsDrawerOpen(false);
       setErrorMessage('');
-      setSuccessMessage('Master data saved.');
+      showToast('Picklist item saved successfully.', TOAST_VARIANT.SUCCESS);
     },
     onError: (error: unknown) => setErrorMessage(extractApiErrorMessage(error, 'Could not save master data.')),
   });
@@ -126,6 +128,7 @@ export function MasterDataPage() {
     onSuccess: async () => {
       await invalidateMasterData();
       setErrorMessage('');
+      showToast('Picklist item status updated.', TOAST_VARIANT.SUCCESS);
     },
     onError: (error: unknown) => setErrorMessage(extractApiErrorMessage(error, 'Could not update the master-data item.')),
   });
@@ -246,7 +249,6 @@ export function MasterDataPage() {
   function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage('');
-    setSuccessMessage('');
     saveMutation.mutate({ category: form.category.trim(), label: form.label.trim() });
   }
 
@@ -263,7 +265,6 @@ export function MasterDataPage() {
     setForm({ category: item.category, label: item.label });
     setIsCreatingCategory(false);
     setErrorMessage('');
-    setSuccessMessage('');
     setIsDrawerOpen(true);
   }
 
@@ -317,7 +318,6 @@ export function MasterDataPage() {
       </header>
 
       {errorMessage && <p role="alert" className="rounded-md border border-error/30 bg-error-subtle px-md py-sm text-body-sm text-on-error-subtle">{errorMessage}</p>}
-      {successMessage && <p role="status" className="rounded-md border border-success/30 bg-success-subtle px-md py-sm text-body-sm text-on-surface">{successMessage}</p>}
       {dataQuery.isError && <p role="alert" className="rounded-md border border-error/30 bg-error-subtle px-md py-sm text-body-sm text-on-error-subtle">{extractApiErrorMessage(dataQuery.error, 'Could not load master data.')}</p>}
 
       <section aria-label="Master data picklist options" className="flex flex-col gap-md">

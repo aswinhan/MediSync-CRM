@@ -423,7 +423,7 @@ export function LoginPage() {
                     Create Staff Account
                   </h2>
                   <p className="font-body text-body-sm text-on-surface-muted">
-                    Register a new database user account for MediSync CVO.
+                    Register a new staff account for MediSync CVO.
                   </p>
                 </div>
 

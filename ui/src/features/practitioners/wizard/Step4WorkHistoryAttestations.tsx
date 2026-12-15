@@ -8,6 +8,7 @@ import {
   PdfDropzone,
 } from '../../../components/ui';
 import { CONDITIONAL_PANEL_TONE } from '../../../types/constants';
+import { getTodayIsoLocal } from '../../../utils/dateFormat';
 import {
   YES_NO_CHOICE,
   type PractitionerWizardFormValues,
@@ -226,7 +227,7 @@ export function Step4WorkHistoryAttestations() {
               <FormDatePicker
                 label="6+ Month Gap Start Date"
                 required
-                placeholder="YYYY-MM-DD"
+                placeholder="MM/DD/YYYY"
                 errorMessage={errors.gapStartDate?.message}
                 {...register('gapStartDate')}
               />
@@ -234,7 +235,7 @@ export function Step4WorkHistoryAttestations() {
               <FormDatePicker
                 label="6+ Month Gap End Date"
                 required
-                placeholder="YYYY-MM-DD"
+                placeholder="MM/DD/YYYY"
                 errorMessage={errors.gapEndDate?.message}
                 {...register('gapEndDate')}
               />
@@ -380,55 +381,59 @@ export function Step4WorkHistoryAttestations() {
           </p>
         </header>
 
-        <div className="rounded-md bg-neutral border border-border-subtle p-md flex flex-col gap-xs">
-          <label className="flex items-start gap-2.5 cursor-pointer select-none">
-            <CustomCheckbox
-              className="mt-0.5"
-              {...register('appealNoticeAcknowledged')}
-            />
-            <span className="font-body text-body-md text-on-surface">
-              Please acknowledge: If denied credentialing, provider shall be
-              informed in writing of the reason for the adverse credentialing
-              decision, and each provider is afforded an appeal process by
-              written notification within 30 days.{' '}
-              <span className="text-error">*</span>
-            </span>
-          </label>
-          {errors.appealNoticeAcknowledged?.message && (
-            <p role="alert" className="font-body text-body-sm text-error">
-              {errors.appealNoticeAcknowledged.message}
-            </p>
-          )}
-        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          {/* Left Column: Bordered/tinted acknowledgement checkbox container */}
+          <div className="rounded-lg bg-primary-subtle/50 border border-primary/25 p-3.5 flex flex-col gap-xs">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <CustomCheckbox
+                className="mt-0.5"
+                {...register('appealNoticeAcknowledged')}
+              />
+              <span className="font-body text-body-sm text-on-surface leading-relaxed">
+                Please acknowledge: If denied credentialing, provider shall be
+                informed in writing of the reason for the adverse credentialing
+                decision, and each provider is afforded an appeal process by
+                written notification within 30 days.{' '}
+                <span className="text-error">*</span>
+              </span>
+            </label>
+            {errors.appealNoticeAcknowledged?.message && (
+              <p role="alert" className="font-body text-body-sm text-error">
+                {errors.appealNoticeAcknowledged.message}
+              </p>
+            )}
+          </div>
 
-        <div className="flex flex-col gap-xs">
-          <FormInput
-            label="Attestation by the applicant of the correctness and completeness of application (e-Signature)"
-            required
-            placeholder="Type the applicant's full legal name"
-            errorMessage={errors.applicantESignature?.message}
-            {...register('applicantESignature', {
-              onChange: (event) => {
-                const value = (event.target as HTMLInputElement).value;
-                if (value.trim()) {
-                  setValue(
-                    'eSignatureDateIso',
-                    new Date().toISOString().slice(0, 10),
-                    { shouldDirty: true },
-                  );
-                }
-              },
-            })}
-          />
-          <div className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-surface-subtle text-on-surface-muted font-label text-label-sm w-fit mt-xs">
-            <CheckCircle2
-              className="size-4 text-primary shrink-0"
-              aria-hidden="true"
+          {/* Right Column: Applicant e-Signature * + input + compact pill badge */}
+          <div className="flex flex-col gap-2">
+            <FormInput
+              label="Applicant e-Signature"
+              required
+              placeholder="Type the applicant's full legal name"
+              helperText="Attestation of the correctness and completeness of this application."
+              errorMessage={errors.applicantESignature?.message}
+              {...register('applicantESignature', {
+                onChange: (event) => {
+                  const value = (event.target as HTMLInputElement).value;
+                  if (value.trim()) {
+                    setValue(
+                      'eSignatureDateIso',
+                      getTodayIsoLocal(),
+                      { shouldDirty: true },
+                    );
+                  }
+                },
+              })}
             />
-            <span>
-              Signed timestamp auto-recorded for MDHHS 180-day committee
-              validity rule.
-            </span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle border border-border-subtle text-on-surface-muted font-label text-label-sm w-fit">
+              <CheckCircle2
+                className="size-3.5 text-primary shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Signed timestamp auto-recorded for MDHHS 180-day rule
+              </span>
+            </div>
           </div>
         </div>
       </section>

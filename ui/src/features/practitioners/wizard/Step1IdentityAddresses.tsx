@@ -84,7 +84,7 @@ export function Step1IdentityAddresses({
           <FormDatePicker
             label="Submission Date"
             required
-            placeholder="YYYY-MM-DD"
+            placeholder="MM/DD/YYYY"
             errorMessage={errors.submissionDate?.message}
             {...register('submissionDate')}
           />
@@ -116,7 +116,7 @@ export function Step1IdentityAddresses({
           <FormDatePicker
             label="Date of Birth"
             required
-            placeholder="YYYY-MM-DD"
+            placeholder="MM/DD/YYYY"
             errorMessage={errors.dateOfBirth?.message}
             {...register('dateOfBirth')}
           />

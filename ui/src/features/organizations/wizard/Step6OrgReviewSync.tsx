@@ -13,6 +13,7 @@ import {
   BUTTON_VARIANT,
   PROFILE_STATUS,
 } from '../../../types/constants';
+import { formatIsoToUsDate } from '../../../utils/dateFormat';
 import type { MappedOrgServerValidationIssue } from './organizationApiMapper';
 import {
   organizationPublishSchema,
@@ -100,7 +101,7 @@ export function Step6OrgReviewSync({
       label: 'Authorized Organizational Attestation & Appeal Notice',
       passed: isSignedWithin180Days,
       badgeText: isSignedWithin180Days
-        ? `Signed ${currentValues.eSignatureDateIso || 'Today'}`
+        ? `Signed ${currentValues.eSignatureDateIso ? formatIsoToUsDate(currentValues.eSignatureDateIso) : 'Today'}`
         : 'Signature Pending',
     },
     {
@@ -183,7 +184,7 @@ export function Step6OrgReviewSync({
               aria-hidden="true"
             />
             <p className="font-label text-label-lg text-on-error-subtle">
-              Server Validation Failed ({serverValidationErrors.length} item(s))
+              Validation Failed ({serverValidationErrors.length} item(s))
             </p>
           </div>
           <ul className="pl-7 list-disc space-y-1 font-body text-body-sm text-on-error-subtle">
@@ -218,7 +219,7 @@ export function Step6OrgReviewSync({
               </h2>
               <p className="font-body text-body-sm text-on-surface-muted">
                 Verify multi-site completeness, conditional disclosure answers,
-                and Salesforce Composite Graph routing before publishing.
+                and Salesforce sync readiness before publishing.
               </p>
             </div>
           </div>

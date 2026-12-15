@@ -127,6 +127,7 @@ export function Step5PractitionerPsv({
   const mandatoryRegistryRows: Array<{
     fieldPath: PsvSlotFieldPath;
     label: string;
+    helperText?: string;
     slot: PsvCheckSlotValues;
   }> = [
     {
@@ -147,11 +148,15 @@ export function Step5PractitionerPsv({
     {
       fieldPath: 'miPsorCheck',
       label: 'MI Public Sex Offender Registry Check',
+      helperText:
+        'Michigan Public Sex Offender Registry clearance report. Argus-Search 50-State Criminal background check PDF is also accepted for this slot.',
       slot: miPsorSlot,
     },
     {
       fieldPath: 'nationalPsorCheck',
       label: 'National Sex Offender Registry Check',
+      helperText:
+        'National Sex Offender Public Website (NSOPW) clearance report. Argus-Search 50-State Criminal background check PDF is also accepted for this slot.',
       slot: nationalPsorSlot,
     },
   ];
@@ -194,7 +199,7 @@ export function Step5PractitionerPsv({
           <Lock className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex flex-col gap-xs">
             <p className="font-label text-label-lg text-on-error-subtle">
-              Edit-Locked in MDHHS Salesforce (423 Locked)
+              Edit-Locked in MDHHS Salesforce
             </p>
             <p className="font-body text-body-sm text-on-error-subtle">
               {editLockBannerMessage}
@@ -333,14 +338,14 @@ export function Step5PractitionerPsv({
           <FormDatePicker
             label="Creation Date"
             required
-            placeholder="YYYY-MM-DD"
+            placeholder="MM/DD/YYYY"
             errorMessage={errors.psvCreationDate?.message}
             {...register('psvCreationDate')}
           />
 
           <FormDatePicker
             label="Completion Date"
-            placeholder="YYYY-MM-DD"
+            placeholder="MM/DD/YYYY"
             errorMessage={errors.psvCompletionDate?.message}
             {...register('psvCompletionDate')}
           />
@@ -442,11 +447,11 @@ export function Step5PractitionerPsv({
         </header>
 
         <div className="flex flex-col gap-3">
-          {/* Ichat Background Check */}
+          {/* ICHAT Background Check */}
           <ExpandableVerificationUploadCard
             id="psv-ichat-background-check"
-            label="Ichat Background Check"
-            helperText="Michigan State Police Internet Criminal History Access Tool clearance report."
+            label="ICHAT Background Check"
+            helperText="Michigan State Police Internet Criminal History Access Tool clearance report. Argus-Search 50-State Criminal background check PDF is also accepted for this slot."
             checked={ichatSlot.checked}
             onCheckedChange={(checked) =>
               updateSlotChecked('ichatBackgroundCheck', checked)
@@ -456,7 +461,7 @@ export function Step5PractitionerPsv({
               updateSlotPdf('ichatBackgroundCheck', nextFile)
             }
             onFileRemove={() => updateSlotPdf('ichatBackgroundCheck', null)}
-            pdfLabel="Ichat Background Check PDF"
+            pdfLabel="ICHAT Background Check PDF"
             customBadgeLabel="1-of-2 Required"
             errorMessage={errors.ichatBackgroundCheck?.pdfDocument?.message}
           />
@@ -713,6 +718,7 @@ export function Step5PractitionerPsv({
                 key={rowItem.fieldPath}
                 id={`psv-${rowItem.fieldPath}`}
                 label={`${rowItem.label} *`}
+                helperText={rowItem.helperText}
                 checked={rowItem.slot.checked}
                 onCheckedChange={(checked) =>
                   updateSlotChecked(rowItem.fieldPath, checked)

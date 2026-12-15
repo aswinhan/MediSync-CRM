@@ -45,8 +45,11 @@ import {
   CustomSelect,
   SlideOverDrawer,
   StatusBadge,
+  TOAST_VARIANT,
   formatPdfFileSize,
+  useToast,
 } from '../../components/ui';
+import { formatIsoToUsDate } from '../../utils/dateFormat';
 import {
   EXPIRATION_RISK,
   VAULT_DOC_CATEGORY,
@@ -89,11 +92,11 @@ const columnHelper = createColumnHelper<
 
 const COLUMN_LABEL_MAP: Record<string, string> = {
   fileName: 'Document Name & File Info',
-  ucDocumentType: 'UC Document Type',
+  ucDocumentType: 'Document Type',
   ownerEntityName: 'Associated Entity',
   expirationDate: 'Expiration Date',
   statusLabel: 'Document Status',
-  sfSyncState: 'SF ContentVersion',
+  sfSyncState: 'Salesforce Sync',
 };
 
 const ENTITY_TYPE_FILTER_OPTIONS = [
@@ -262,7 +265,7 @@ export function DocumentVaultPage() {
     null,
   );
   const [isUploadDrawerOpen, setIsUploadDrawerOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const { showToast } = useToast();
   const [documents, setDocuments] = useState<VaultDocumentRecord[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [vaultSummary, setVaultSummary] = useState<DocumentVaultSummaryDto>({
@@ -361,14 +364,6 @@ export function DocumentVaultPage() {
     void loadVault();
   }, [loadVault]);
 
-  useEffect(() => {
-    if (!toastMessage) {
-      return;
-    }
-    const timer = window.setTimeout(() => setToastMessage(''), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toastMessage]);
-
   const filteredDocuments = documents;
   const activeDocsCount = vaultSummary.totalActivePdfs;
   const expiring30Count = vaultSummary.expiringWithin30Days;
@@ -395,7 +390,7 @@ export function DocumentVaultPage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      setToastMessage(`Downloaded ${link.download}.`);
+      showToast(`Downloaded ${link.download}.`, TOAST_VARIANT.SUCCESS);
     } catch (error) {
       setVaultError(extractApiErrorMessage(error, 'Could not download this PDF.'));
     }
@@ -413,23 +408,23 @@ export function DocumentVaultPage() {
   function handleExportCsv() {
     exportRecordsAsCsv('medisync-document-vault.csv', filteredDocuments, [
       { key: 'fileName', header: 'File Name' },
-      { key: 'ucDocumentType', header: 'UC_Document_Type__c' },
+      { key: 'ucDocumentType', header: 'Document Type' },
       { key: 'ownerEntityType', header: 'Entity Type' },
       { key: 'ownerEntityName', header: 'Associated Entity' },
       { key: 'expirationDate', header: 'Expiration Date' },
       { key: 'statusLabel', header: 'Document Status' },
       { key: 'sfSyncState', header: 'Salesforce Sync' },
-      { key: 'sfContentVersionId', header: 'ContentVersion ID' },
+      { key: 'sfContentVersionId', header: 'Salesforce Document ID' },
       { key: 'sha256Short', header: 'SHA-256' },
     ]);
     setIsExportPopoverOpen(false);
-    setToastMessage(`Exported ${filteredDocuments.length} documents to CSV.`);
+    showToast(`Exported ${filteredDocuments.length} documents to CSV.`, TOAST_VARIANT.SUCCESS);
   }
 
   function handleExportJson() {
     exportRecordsAsJson('medisync-document-vault.json', filteredDocuments);
     setIsExportPopoverOpen(false);
-    setToastMessage(`Exported ${filteredDocuments.length} documents to JSON.`);
+    showToast(`Exported ${filteredDocuments.length} documents to JSON.`, TOAST_VARIANT.SUCCESS);
   }
 
   function handleUploadNewFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -470,7 +465,7 @@ export function DocumentVaultPage() {
       setIsUploadDrawerOpen(false);
       setUploadFile(null);
       setUploadFileName('');
-      setToastMessage(`Uploaded ${uploadFile.name} to the Document Vault.`);
+      showToast('Document uploaded successfully.', TOAST_VARIANT.SUCCESS);
     } catch (error) {
       setVaultError(extractApiErrorMessage(error, 'Document upload failed.'));
     }
@@ -522,7 +517,7 @@ export function DocumentVaultPage() {
           },
         }),
         columnHelper.accessor('ucDocumentType', {
-          header: 'UC Document Type',
+          header: 'Document Type',
           cell: ({ row }) => (
             <StatusBadge
               variant={BADGE_VARIANT.PSV}
@@ -557,7 +552,7 @@ export function DocumentVaultPage() {
           header: 'Expiration Date',
           cell: ({ row }) => (
             <span className="font-body text-body-md text-on-surface tabular-nums">
-              {row.original.expirationDate || 'No Expiration'}
+              {formatIsoToUsDate(row.original.expirationDate) || 'No Expiration'}
             </span>
           ),
         }),
@@ -584,7 +579,7 @@ export function DocumentVaultPage() {
           },
         }),
         columnHelper.accessor('sfSyncState', {
-          header: 'SF ContentVersion',
+          header: 'Salesforce Sync',
           cell: ({ row }) => {
             const doc = row.original;
             if (doc.sfSyncState === VAULT_SF_SYNC_STATE.SYNCED) {
@@ -705,7 +700,7 @@ export function DocumentVaultPage() {
           </div>
           <p className="font-body text-body-md text-on-surface-muted">
             Centralized CVO &amp; PSV PDF repository, expiration tracking, and
-            MDHHS ContentVersion custody.
+            MDHHS document custody.
           </p>
         </div>
 
@@ -742,7 +737,7 @@ export function DocumentVaultPage() {
               {activeDocsCount}
             </p>
             <p className="font-body text-body-sm mt-xs text-on-success-subtle tabular-nums">
-              Base64 sync ready • SHA-256 verified
+              Sync ready • Integrity verified
             </p>
           </div>
         </article>
@@ -1137,7 +1132,7 @@ export function DocumentVaultPage() {
             try {
               await moduleApi.replaceDocument(targetDoc.id, formData);
               await loadVault();
-              setToastMessage(`Replaced ${targetDoc.fileName} with ${nextFile.fileName}.`);
+              showToast(`Replaced ${targetDoc.fileName} with ${nextFile.fileName}.`, TOAST_VARIANT.SUCCESS);
               setRenewDocId(null);
             } catch (error) {
               setVaultError(extractApiErrorMessage(error, 'Document replacement failed.'));
@@ -1257,7 +1252,7 @@ export function DocumentVaultPage() {
           void moduleApi.archiveDocument(archiveTarget.id, reason)
             .then(async () => {
               await loadVault();
-              setToastMessage(`Archived ${archiveTarget.fileName}.`);
+              showToast(`Archived ${archiveTarget.fileName}.`, TOAST_VARIANT.SUCCESS);
               setArchiveTarget(null);
             })
             .catch((error: unknown) => setVaultError(extractApiErrorMessage(error, 'Document archival failed.')));
@@ -1317,7 +1312,7 @@ export function DocumentVaultPage() {
           {isLoadingOwners && <p role="status" className="text-body-sm text-on-surface-muted">Loading profiles…</p>}
 
           <CustomSelect
-            label="UC_Document_Type__c"
+            label="Document Type"
             options={UC_TYPE_UPLOAD_OPTIONS}
             value={uploadUcType}
             onChange={(nextType) => setUploadUcType(nextType)}
@@ -1365,15 +1360,6 @@ export function DocumentVaultPage() {
           </div>
         </div>
       </SlideOverDrawer>
-
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-lg right-lg z-50 rounded-md bg-surface-dark text-on-primary px-md py-sm font-body text-body-sm shadow-overlay"
-        >
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

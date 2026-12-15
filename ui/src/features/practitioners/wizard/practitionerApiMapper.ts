@@ -1,3 +1,4 @@
+import { getTodayIsoLocal } from '../../../utils/dateFormat';
 import type { FieldPath } from 'react-hook-form';
 import type { AttachedPdfFile } from '../../../components/ui';
 import {
@@ -671,7 +672,7 @@ export function mapFormValuesToBackendPractitionerDoc(
       credentialingAcknowledgement: values.appealNoticeAcknowledged,
       attestationSignature: toNullableString(values.applicantESignature),
       attestationSignedAtUtc: values.applicantESignature.trim()
-        ? `${values.eSignatureDateIso || new Date().toISOString().slice(0, 10)}T00:00:00Z`
+        ? `${values.eSignatureDateIso || getTodayIsoLocal()}T00:00:00Z`
         : null,
     },
     psvDetails: mapFormValuesToBackendPractitionerPsv(values),

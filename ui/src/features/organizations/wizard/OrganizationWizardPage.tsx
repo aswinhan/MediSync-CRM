@@ -2,8 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
-import { Button, DocumentUploadScopeProvider } from '../../../components/ui';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+import {
+  Button,
+  DocumentUploadScopeProvider,
+  TOAST_VARIANT,
+  useToast,
+} from '../../../components/ui';
 import {
   WizardShellLayout,
   type WizardStepDescriptor,
@@ -84,7 +89,7 @@ export function OrganizationWizardPage() {
   >([]);
   const [isActionSubmitting, setIsActionSubmitting] = useState<boolean>(false);
   const [isSyncDrawerOpen, setIsSyncDrawerOpen] = useState<boolean>(false);
-  const [wizardToast, setWizardToast] = useState<string>('');
+  const { showToast } = useToast();
 
   const currentEtagRef = useRef<string>('');
   const createdDraftOnceRef = useRef<boolean>(false);
@@ -107,7 +112,7 @@ export function OrganizationWizardPage() {
       formMethods.reset(mappedValues);
       if (mappedValues.syncStatus === SYNC_STATUS.EDIT_LOCKED) {
         setEditLockMessage(
-          'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
+          'This profile is temporarily locked while an update is in review.',
         );
       } else {
         setEditLockMessage('');
@@ -199,14 +204,6 @@ export function OrganizationWizardPage() {
     control: formMethods.control,
   }) as OrganizationWizardFormValues;
 
-  useEffect(() => {
-    if (!wizardToast) {
-      return;
-    }
-    const timerId = window.setTimeout(() => setWizardToast(''), 4000);
-    return () => window.clearTimeout(timerId);
-  }, [wizardToast]);
-
   const { stepCompletionFlags } =
     computeOrganizationStepCompletion(watchedValues);
 
@@ -266,7 +263,7 @@ export function OrganizationWizardPage() {
         activeProfileId,
       );
       applyBackendDetail(completed.data, completed.etag);
-      setWizardToast('Organization profile marked Completed.');
+      showToast('Profile marked as completed.', TOAST_VARIANT.SUCCESS);
     } catch (error) {
       if (error instanceof ApiError && error.errors) {
         const mapped = mapOrganizationServerValidationErrors(error.errors);
@@ -279,15 +276,17 @@ export function OrganizationWizardPage() {
             });
           }
         }
-        setWizardToast(
-          `Validation failed (${mapped.length} issue(s)). Review highlighted steps.`,
+        showToast(
+          `Please resolve ${mapped.length} validation issue(s) before completing.`,
+          TOAST_VARIANT.ERROR,
         );
       } else {
-        setWizardToast(
+        showToast(
           extractApiErrorMessage(
             error,
-            'Unable to mark organization profile Completed.',
+            'Unable to mark organization profile as completed.',
           ),
+          TOAST_VARIANT.ERROR,
         );
       }
     } finally {
@@ -301,10 +300,11 @@ export function OrganizationWizardPage() {
     try {
       const amended = await credentialingApi.amendOrganization(activeProfileId);
       applyBackendDetail(amended.data, amended.etag);
-      setWizardToast('Post-publish amendment draft initiated.');
+      showToast('Amendment draft started.', TOAST_VARIANT.INFO);
     } catch (error) {
-      setWizardToast(
-        extractApiErrorMessage(error, 'Failed to initiate amendment draft.'),
+      showToast(
+        extractApiErrorMessage(error, 'Failed to start amendment draft.'),
+        TOAST_VARIANT.ERROR,
       );
     } finally {
       setIsActionSubmitting(false);
@@ -323,13 +323,22 @@ export function OrganizationWizardPage() {
       const refreshed = await credentialingApi.getOrganization(activeProfileId);
       applyBackendDetail(refreshed.data, refreshed.etag);
       setIsSyncDrawerOpen(false);
-      setWizardToast(
-        pushResult.errorMessage
-          ? `Salesforce push ${pushResult.status}: ${pushResult.errorMessage}`
-          : `Salesforce push ${pushResult.status} via ${pushResult.dispatchTier}.`,
-      );
+      if (pushResult.errorMessage) {
+        showToast(
+          `Salesforce sync failed: ${pushResult.errorMessage}`,
+          TOAST_VARIANT.ERROR,
+        );
+      } else {
+        showToast(
+          'Organization profile synced to Salesforce successfully.',
+          TOAST_VARIANT.SUCCESS,
+        );
+      }
     } catch (error) {
-      setWizardToast(extractApiErrorMessage(error, 'Salesforce push failed.'));
+      showToast(
+        extractApiErrorMessage(error, 'Salesforce sync failed.'),
+        TOAST_VARIANT.ERROR,
+      );
     } finally {
       setIsActionSubmitting(false);
     }
@@ -385,7 +394,7 @@ export function OrganizationWizardPage() {
               <AlertTriangle className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <p className="font-label text-label-lg text-on-error-subtle">
-                  Concurrency Conflict (409 Conflict)
+                  Profile Updated Elsewhere
                 </p>
                 <p className="font-body text-body-sm text-on-error-subtle">
                   {concurrencyConflictMessage}
@@ -408,13 +417,6 @@ export function OrganizationWizardPage() {
             className="mb-4 rounded-lg border border-error/40 bg-error-subtle p-md font-body text-body-sm text-on-error-subtle"
           >
             {loadErrorMessage}
-          </div>
-        ) : null}
-
-        {wizardToast ? (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-success/30 bg-success-subtle px-4 py-3 text-body-md font-medium text-on-success-subtle">
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-            <span>{wizardToast}</span>
           </div>
         ) : null}
 

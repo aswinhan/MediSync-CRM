@@ -1,5 +1,5 @@
 import { useFormContext, useWatch } from 'react-hook-form';
-import { AlertTriangle, FileSignature, Scale } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileSignature, Scale } from 'lucide-react';
 import {
   ConditionalPanel,
   CustomCheckbox,
@@ -183,31 +183,6 @@ export function Step4OrgDisclosures() {
           <StatusBadge variant={BADGE_VARIANT.INFO} label="9 Disclosures" />
         </div>
 
-        {/* 30-day Appeal Acknowledgement */}
-        <div className="rounded-lg border border-primary/30 bg-primary-subtle p-4">
-          <label className="flex cursor-pointer items-start gap-3 select-none">
-            <CustomCheckbox
-              className="mt-0.5"
-              {...register('appealNoticeAcknowledged')}
-            />
-            <div>
-              <p className="font-body text-body-sm font-semibold text-on-surface">
-                30-Day Credentialing Appeal Rights Acknowledgement *
-              </p>
-              <p className="mt-0.5 font-body text-label-sm text-on-primary-subtle">
-                I acknowledge that the organization has reviewed MDHHS Region 4
-                PIHP appeal procedures and retains the right to appeal any
-                adverse credentialing decision within 30 calendar days.
-              </p>
-            </div>
-          </label>
-          {errors.appealNoticeAcknowledged?.message ? (
-            <p className="mt-2 font-body text-label-sm font-medium text-error">
-              {errors.appealNoticeAcknowledged.message}
-            </p>
-          ) : null}
-        </div>
-
         {/* Q1 - Q3: Three-option (Yes / No / N/A) where Yes OR N/A reveals explanation */}
         <div className="space-y-3.5">
           {THREE_OPTION_DISCLOSURES.map((questionSpec) => {
@@ -362,42 +337,79 @@ export function Step4OrgDisclosures() {
         </div>
       </div>
 
-      {/* Authorized e-Signature */}
-      <div className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
-        <div className="flex items-start gap-3 border-b border-border-subtle pb-3">
+      {/* Acknowledgements & Applicant Attestation */}
+      <section className="rounded-lg border border-border-subtle bg-surface p-4 xl:p-5 space-y-4">
+        <header className="flex items-start gap-3 border-b border-border-subtle pb-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-on-primary-subtle">
             <FileSignature className="size-5" aria-hidden="true" />
           </div>
           <div>
             <h3 className="font-headline text-headline-md text-on-surface">
-              Authorized Signatory e-Signature
+              Acknowledgements &amp; Applicant Attestation
             </h3>
             <p className="font-body text-body-sm text-on-surface-muted">
-              By signing below, the authorized representative attests that all
-              organizational details and disclosures are true and complete.
+              Review the MDHHS adverse decision appeal notice and sign to attest
+              that all organizational details and disclosures are true and complete.
             </p>
           </div>
-        </div>
+        </header>
 
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-          <div className="md:col-span-2">
-            <FormInput
-              label="Authorized Representative Typed e-Signature"
-              required
-              placeholder="e.g., Dr. Marcus Vance, Chief Executive Officer"
-              errorMessage={errors.authorizedESignature?.message}
-              {...register('authorizedESignature')}
-            />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          {/* Left Column: Bordered/tinted acknowledgement checkbox container */}
+          <div className="rounded-lg border border-primary/25 bg-primary-subtle/50 p-3.5 flex flex-col gap-xs">
+            <label className="flex cursor-pointer items-start gap-2.5 select-none">
+              <CustomCheckbox
+                className="mt-0.5"
+                {...register('appealNoticeAcknowledged')}
+              />
+              <span className="font-body text-body-sm text-on-surface leading-relaxed">
+                Please acknowledge: If denied credentialing, provider shall be
+                informed in writing of the reason for the adverse credentialing
+                decision, and each provider is afforded an appeal process by
+                written notification within 30 days.{' '}
+                <span className="text-error">*</span>
+              </span>
+            </label>
+            {errors.appealNoticeAcknowledged?.message ? (
+              <p role="alert" className="font-body text-body-sm text-error">
+                {errors.appealNoticeAcknowledged.message}
+              </p>
+            ) : null}
           </div>
-          <FormDatePicker
-            label="Attestation Date"
-            required
-            placeholder="YYYY-MM-DD"
-            errorMessage={errors.eSignatureDateIso?.message}
-            {...register('eSignatureDateIso')}
-          />
+
+          {/* Right Column: Applicant e-Signature * + Attestation Date + compact pill badge */}
+          <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <FormInput
+                  label="Applicant e-Signature"
+                  required
+                  placeholder="e.g., Dr. Marcus Vance, Chief Executive Officer"
+                  errorMessage={errors.authorizedESignature?.message}
+                  {...register('authorizedESignature')}
+                />
+              </div>
+              <FormDatePicker
+                label="Attestation Date"
+                required
+                placeholder="MM/DD/YYYY"
+                errorMessage={errors.eSignatureDateIso?.message}
+                {...register('eSignatureDateIso')}
+              />
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle border border-border-subtle text-on-surface-muted font-label text-label-sm w-fit">
+              <CheckCircle2
+                className="size-3.5 text-primary shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Signed timestamp auto-recorded for MDHHS 180-day rule
+              </span>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

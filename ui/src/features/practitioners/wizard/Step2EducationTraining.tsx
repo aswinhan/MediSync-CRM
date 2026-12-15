@@ -202,7 +202,7 @@ export function Step2EducationTraining() {
                     <FormDatePicker
                       label="Graduation Date"
                       required
-                      placeholder="YYYY-MM-DD"
+                      placeholder="MM/DD/YYYY"
                       errorMessage={
                         errors.educationRecords?.[recordIndex]?.graduationDate
                           ?.message
@@ -405,7 +405,7 @@ export function Step2EducationTraining() {
                       <FormDatePicker
                         label="Training Start Date"
                         required
-                        placeholder="YYYY-MM-DD"
+                        placeholder="MM/DD/YYYY"
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.startDate
                             ?.message
@@ -418,7 +418,7 @@ export function Step2EducationTraining() {
                       <FormDatePicker
                         label="Training End Date"
                         required
-                        placeholder="YYYY-MM-DD"
+                        placeholder="MM/DD/YYYY"
                         errorMessage={
                           errors.trainingRecords?.[recordIndex]?.endDate
                             ?.message
@@ -617,7 +617,7 @@ export function Step2EducationTraining() {
                       <FormDatePicker
                         label="Start Date of Affiliation"
                         required
-                        placeholder="YYYY-MM-DD"
+                        placeholder="MM/DD/YYYY"
                         errorMessage={
                           errors.hospitalAffiliations?.[recordIndex]?.startDate
                             ?.message
@@ -631,7 +631,7 @@ export function Step2EducationTraining() {
                         <FormDatePicker
                           label="End Date of Affiliation"
                           required
-                          placeholder="YYYY-MM-DD"
+                          placeholder="MM/DD/YYYY"
                           errorMessage={
                             errors.hospitalAffiliations?.[recordIndex]?.endDate
                               ?.message

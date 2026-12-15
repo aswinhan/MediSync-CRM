@@ -35,7 +35,7 @@ export function PullFromSalesforceModal({
     const trimmedId = salesforceId.trim();
     if (trimmedId.length < 10) {
       setValidationError(
-        'Enter a valid 15- or 18-character Salesforce Credentialing_Profile__c ID.',
+        'Enter a valid 15- or 18-character Salesforce Profile ID.',
       );
       return;
     }
@@ -83,11 +83,7 @@ export function PullFromSalesforceModal({
         </header>
 
         <p className="font-body text-body-sm text-on-surface-muted">
-          Enter an existing Salesforce{' '}
-          <span className="mono-id text-label-sm text-on-surface">
-            Credentialing_Profile__c
-          </span>{' '}
-          ID to import its latest CVO and PSV records into MediSync.
+          Enter an existing Salesforce Profile ID to import its latest CVO and PSV records into MediSync.
         </p>
 
         <div className="flex flex-col gap-xs">

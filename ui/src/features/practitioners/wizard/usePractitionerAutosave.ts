@@ -99,7 +99,7 @@ export function usePractitionerAutosave({
             onEditLocked(
               extractApiErrorMessage(
                 error,
-                'PSV and CVO records are currently edit-locked during an active Salesforce CRM transaction.',
+                'This profile is temporarily locked while an update is in review.',
               ),
             );
             return false;
