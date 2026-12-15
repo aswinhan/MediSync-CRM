@@ -948,6 +948,154 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         summaryAfter.Value.SyncedToday.Should().Be(2);
     }
 
+    [TestMethod]
+    public async Task PractitionerComposite_Should_Map_AutoComputed_LicenseStatus_CulturalCompetencyDetails_And_McbapVerification()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        var practitionerId = Guid.NewGuid();
+        var baseSnapshot = CreatePractitionerSnapshot(
+            practitionerId,
+            isAmendment: false,
+            educationCount: 1,
+            licenseCount: 0);
+
+        var customDoc = baseSnapshot.ProfileDocument with
+        {
+            LicensesAndCertifications =
+            [
+                new LicenseCertificationDto(
+                    LicenseCertificationTypeCode.License,
+                    "Social Worker",
+                    null, null, null, null,
+                    "LIC-ACTIVE",
+                    new DateOnly(2024, 1, 1),
+                    new DateOnly(2029, 12, 31),
+                    "MI",
+                    "Expired", // Stale value must be overridden to Active
+                    null),
+                new LicenseCertificationDto(
+                    LicenseCertificationTypeCode.Certification,
+                    null, null,
+                    "ABPN",
+                    null, null,
+                    "CERT-EXPIRED",
+                    null,
+                    new DateOnly(2020, 1, 1),
+                    "MI",
+                    "Active", // Stale value must be overridden to Expired
+                    null),
+            ],
+            ProfessionalBackground = baseSnapshot.ProfileDocument.ProfessionalBackground with
+            {
+                CulturalCompetencyTrained = "Yes",
+                CulturalCompetencyDetails = "MDHHS Cultural Humility 2026 Course",
+            },
+            PsvDetails = baseSnapshot.ProfileDocument.PsvDetails with
+            {
+                McbapVerification = true,
+            },
+        };
+
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(baseSnapshot with { ProfileDocument = customDoc }));
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>([]));
+        var auditApi = Substitute.For<IAuditModuleApi>();
+
+        using var provider = BuildServiceProvider(practitionerApi, Substitute.For<IOrganizationModuleApi>(), documentsApi, auditApi);
+        await using var scope = provider.CreateAsyncScope();
+
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var preflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+
+        preflight.IsSuccess.Should().BeTrue(
+            $"{preflight.Error.Code}: {preflight.Error.Description}");
+
+        using var parsed = JsonDocument.Parse(preflight.Value.CompositeRequestPreviewJson);
+        var subrequests = parsed.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
+
+        var updateProfileBody = subrequests
+            .Single(req => req.GetProperty("referenceId").GetString() == "updateCredentialingProfile")
+            .GetProperty("body");
+        updateProfileBody.GetProperty("Cultural_Competencies_Picklist__c").GetString().Should().Be("Yes");
+        updateProfileBody.GetProperty("Cultural_Competences__c").GetString().Should().Be("MDHHS Cultural Humility 2026 Course");
+
+        var plc1Body = subrequests
+            .Single(req => req.GetProperty("referenceId").GetString() == "PLC1")
+            .GetProperty("body");
+        plc1Body.GetProperty("Expiration_Date__c").GetString().Should().Be("2029-12-31");
+        plc1Body.GetProperty("LicenseCertification_Status__c").GetString().Should().Be("Active");
+
+        var plc2Body = subrequests
+            .Single(req => req.GetProperty("referenceId").GetString() == "PLC2")
+            .GetProperty("body");
+        plc2Body.GetProperty("Expiration_Date__c").GetString().Should().Be("2020-01-01");
+        plc2Body.GetProperty("LicenseCertification_Status__c").GetString().Should().Be("Expired");
+
+        var psvBody = subrequests
+            .Single(req => req.GetProperty("referenceId").GetString() == "newPSVRecord")
+            .GetProperty("body");
+        psvBody.GetProperty("MCBAP_Verification__c").GetBoolean().Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task PreflightPush_Should_Reject_Missing_Or_Invalid_Decrypted_TaxId()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        var practitionerId = Guid.NewGuid();
+        var badPracSnapshot = CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 0, licenseCount: 0) with
+        {
+            TaxIdDecrypted = "***-**-2043",
+        };
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(badPracSnapshot));
+
+        var organizationId = Guid.NewGuid();
+        var badOrgSnapshot = CreateOrganizationSnapshot(organizationId) with
+        {
+            DecryptedTaxId = "",
+        };
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        organizationApi.GetCanonicalSnapshotAsync(organizationId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(badOrgSnapshot));
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(Arg.Any<CredentialingEntityType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>([]));
+
+        using var provider = BuildServiceProvider(practitionerApi, organizationApi, documentsApi, Substitute.For<IAuditModuleApi>());
+        await using var scope = provider.CreateAsyncScope();
+
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+
+        var pracPreflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        pracPreflight.IsFailure.Should().BeTrue();
+        pracPreflight.Error.Code.Should().Be("Salesforce.InvalidTaxId");
+
+        var orgPreflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Organization,
+            organizationId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        orgPreflight.IsFailure.Should().BeTrue();
+        orgPreflight.Error.Code.Should().Be("Salesforce.InvalidTaxId");
+    }
+
     private void ConfigureStandardOAuthMock()
     {
         _mockServer

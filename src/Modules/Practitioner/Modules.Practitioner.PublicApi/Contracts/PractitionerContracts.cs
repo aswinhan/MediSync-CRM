@@ -39,7 +39,11 @@ public sealed record PractitionerDocumentReferenceDto(
     Guid? DocumentId,
     string? FileName,
     DateOnly? ExpirationDate,
-    string? Status);
+    string? Status,
+    long? SizeBytes = null)
+{
+    public long? FileSizeBytes => SizeBytes;
+}
 
 public sealed record SubmissionDetailsDto(
     DateOnly? SubmissionDate,
@@ -118,7 +122,8 @@ public sealed record ProfessionalBackgroundDto(
     string? MalpracticeExplanation,
     string? MalpracticeCarrier,
     string? MalpracticePolicyNumber,
-    string? MalpracticeCoverageAmount);
+    string? MalpracticeCoverageAmount,
+    string? CulturalCompetencyDetails = null);
 
 public sealed record WorkHistoryDto(
     bool FiveYearWorkHistory,
@@ -184,7 +189,9 @@ public sealed record PsvDetailsDto(
     bool MiPublicSexOffenderRegistryCheck,
     PractitionerDocumentReferenceDto? MiPsorDocumentRef,
     bool NationalSexOffenderRegistryCheck,
-    PractitionerDocumentReferenceDto? NationalPsorDocumentRef);
+    PractitionerDocumentReferenceDto? NationalPsorDocumentRef,
+    bool McbapVerification = false,
+    PractitionerDocumentReferenceDto? McbapDocumentRef = null);
 
 public sealed record PractitionerDocumentDto(
     SubmissionDetailsDto SubmissionDetails,

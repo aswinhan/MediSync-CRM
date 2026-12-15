@@ -652,6 +652,8 @@ export function Step5PractitionerPsv({
                 onFileRemove={() =>
                   updateSlotPdf(pathwayItem.fieldPath, null)
                 }
+                childItemKey={`psv-${pathwayItem.fieldPath}`}
+                documentSlotName={pathwayItem.label}
                 pdfLabel={`${pathwayItem.label} PDF`}
                 customBadgeLabel="1-of-6 Required"
               />
@@ -720,6 +722,7 @@ export function Step5PractitionerPsv({
                   updateSlotPdf(rowItem.fieldPath, nextFile)
                 }
                 onFileRemove={() => updateSlotPdf(rowItem.fieldPath, null)}
+                childItemKey={`psv-${rowItem.fieldPath}`}
                 pdfLabel={`${rowItem.label} Proof PDF`}
                 requirementTag="Required"
                 errorMessage={

@@ -137,10 +137,10 @@ public sealed class DocumentsValidationAndHydrationTests
     }
 
     [TestMethod]
-    public void All_19_UcDocumentTypes_Should_Map_To_Clean_Mdhhs_ApiNames()
+    public void All_20_UcDocumentTypes_Should_Map_To_Clean_Mdhhs_ApiNames()
     {
         var allValues = Enum.GetValues<UcDocumentType>();
-        allValues.Should().HaveCount(19);
+        allValues.Should().HaveCount(20);
 
         foreach (var documentType in allValues)
         {
@@ -149,6 +149,7 @@ public sealed class DocumentsValidationAndHydrationTests
 
         UcDocumentType.WorkersCompensation.ToSalesforceApiName().Should().Be("Workers' Compensation");
         UcDocumentType.CyberLiabilityIfApplicable.ToSalesforceApiName().Should().Be("Cyber Liability (If Applicable)");
+        UcDocumentType.McbapVerification.ToSalesforceApiName().Should().Be("MCBAP Verification");
     }
 
     [TestMethod]
@@ -230,7 +231,8 @@ public sealed class DocumentsValidationAndHydrationTests
             CancellationToken.None);
 
         replaceResult.IsSuccess.Should().BeTrue();
-        replaceResult.Value.FileName.Should().Be("lara-renewed-2029.pdf");
+        replaceResult.Value.FileName.Should().Be("a20BZ000001PRAC_LARA_License.pdf");
+        replaceResult.Value.FileSizeBytes.Should().Be(v2Bytes.Length);
         replaceResult.Value.ExpirationDate.Should().Be(new DateOnly(2029, 6, 30));
         replaceResult.Value.SyncStatus.Should().Be(DocumentSyncStatusCode.PendingSync);
         replaceResult.Value.DocumentCategory.Should().Be(DocumentCategoryCode.CvoApplication);
@@ -251,7 +253,9 @@ public sealed class DocumentsValidationAndHydrationTests
         reloadedPractitioner.ProfileDocument.LicensesAndCertifications[0].DocumentRef!.DocumentId
             .Should().Be(replaceResult.Value.DocumentId);
         reloadedPractitioner.ProfileDocument.LicensesAndCertifications[0].DocumentRef!.FileName
-            .Should().Be("lara-renewed-2029.pdf");
+            .Should().Be("a20BZ000001PRAC_LARA_License.pdf");
+        reloadedPractitioner.ProfileDocument.LicensesAndCertifications[0].DocumentRef!.SizeBytes
+            .Should().Be(v2Bytes.Length);
         reloadedPractitioner.LastPublishedSnapshot.Should().NotBeNull();
 
         await auditApi.Received().RecordEventAsync(
@@ -343,7 +347,9 @@ public sealed class DocumentsValidationAndHydrationTests
         reloadedOrg.ProfileDocument.OrganizationDocuments.W9.DocumentRef!.DocumentId
             .Should().Be(replaceResult.Value.DocumentId);
         reloadedOrg.ProfileDocument.OrganizationDocuments.W9.DocumentRef!.FileName
-            .Should().Be("org-w9-2029.pdf");
+            .Should().Be("001BZ000001ORG_W9.pdf");
+        reloadedOrg.ProfileDocument.OrganizationDocuments.W9.DocumentRef!.SizeBytes
+            .Should().Be(v2Bytes.Length);
     }
 
     [TestMethod]
@@ -562,5 +568,309 @@ public sealed class DocumentsValidationAndHydrationTests
             hostEnvironment);
 
         return (service, docsDb, auditApi, pracDb, orgDb);
+    }
+
+    [TestMethod]
+    public async Task UploadPdfAsync_Should_Apply_Standardized_Naming_With_SalesforceProfileId_And_Fallback_To_InternalId()
+    {
+        var (service, _, _, practitionerDb, _) = CreateDocumentsServiceWithRealOwners();
+        var linkedPractitionerId = Guid.NewGuid();
+        var unlinkedPractitionerId = Guid.NewGuid();
+        var actor = new DocumentActorContext(
+            Guid.NewGuid(),
+            "aswin@medisync.local",
+            "CredentialingSpecialist",
+            "10.0.0.10",
+            "corr-naming");
+
+        var linkedDocModel = new PractitionerProfileDocument
+        {
+            SubmissionDetails = new SubmissionDetailsSection
+            {
+                SalesforceProfileId = "a20cs00000MftThAAJ",
+            },
+            PractitionerIdentity = new PractitionerIdentitySection
+            {
+                FirstName = "Ebony",
+                LastName = "Reynolds",
+            },
+        };
+        var linkedEntity = PractitionerProfileEntity.CreateDraft(
+            linkedPractitionerId,
+            linkedDocModel,
+            "enc-tax",
+            "2043",
+            "hash-tax");
+        practitionerDb.PractitionerProfiles.Add(linkedEntity);
+        await practitionerDb.SaveChangesAsync();
+
+        // 1. Linked Salesforce Profile ID + custom license slot name
+        await using (var stream = new MemoryStream(SamplePdfBytes))
+        {
+            var licenseUpload = await service.UploadPdfAsync(
+                CredentialingEntityType.Practitioner,
+                linkedPractitionerId,
+                UcDocumentTypeCode.LaraLicense,
+                "license-1",
+                new DateOnly(2028, 12, 31),
+                "My Scanned License (2026).pdf",
+                SamplePdfBytes.Length,
+                stream,
+                actor,
+                CancellationToken.None,
+                DocumentCategoryCode.CvoApplication,
+                documentSlotName: "License Social Worker");
+
+            licenseUpload.IsSuccess.Should().BeTrue();
+            licenseUpload.Value.FileName.Should().Be("a20cs00000MftThAAJ_License_Social_Worker.pdf");
+            licenseUpload.Value.FileSizeBytes.Should().Be(SamplePdfBytes.Length);
+        }
+
+        // 2. Linked Salesforce Profile ID + canonical UC document type
+        await using (var stream = new MemoryStream(SamplePdfBytes))
+        {
+            var workHistoryUpload = await service.UploadPdfAsync(
+                CredentialingEntityType.Practitioner,
+                linkedPractitionerId,
+                UcDocumentTypeCode.FiveYearWorkHistory,
+                "five-year-work-history",
+                null,
+                "resume_final_v3.pdf",
+                SamplePdfBytes.Length,
+                stream,
+                actor,
+                CancellationToken.None,
+                DocumentCategoryCode.CvoApplication);
+
+            workHistoryUpload.IsSuccess.Should().BeTrue();
+            workHistoryUpload.Value.FileName.Should().Be("a20cs00000MftThAAJ_Five_Year_Work_History.pdf");
+        }
+
+        // 3. Hydrated Base64 documents use standardized filename for both Title and PathOnClient
+        var hydrated = await service.GetHydratedBase64DocumentsAsync(
+            CredentialingEntityType.Practitioner,
+            linkedPractitionerId,
+            CancellationToken.None);
+        hydrated.IsSuccess.Should().BeTrue();
+        hydrated.Value.Should().HaveCount(2);
+        hydrated.Value.Should().Contain(item =>
+            item.Title == "a20cs00000MftThAAJ_License_Social_Worker.pdf" &&
+            item.PathOnClient == "a20cs00000MftThAAJ_License_Social_Worker.pdf");
+        hydrated.Value.Should().Contain(item =>
+            item.Title == "a20cs00000MftThAAJ_Five_Year_Work_History.pdf" &&
+            item.PathOnClient == "a20cs00000MftThAAJ_Five_Year_Work_History.pdf");
+
+        // 4. Unlinked profile falls back to internal profile GUID
+        await using (var stream = new MemoryStream(SamplePdfBytes))
+        {
+            var fallbackUpload = await service.UploadPdfAsync(
+                CredentialingEntityType.Practitioner,
+                unlinkedPractitionerId,
+                UcDocumentTypeCode.McbapVerification,
+                "psv-mcbap",
+                null,
+                "mcbap_lookup.pdf",
+                SamplePdfBytes.Length,
+                stream,
+                actor,
+                CancellationToken.None,
+                DocumentCategoryCode.PsvVerification);
+
+            fallbackUpload.IsSuccess.Should().BeTrue();
+            fallbackUpload.Value.FileName.Should().Be($"{unlinkedPractitionerId:D}_MCBAP_Verification.pdf");
+        }
+    }
+
+    [TestMethod]
+    public async Task UploadPdfAsync_Should_Allow_Reusing_Same_Source_Pdf_Across_Multiple_Psv_Slots()
+    {
+        var (service, _, _, practitionerDb, _) = CreateDocumentsServiceWithRealOwners();
+        var practitionerId = Guid.NewGuid();
+        var actor = new DocumentActorContext(
+            Guid.NewGuid(),
+            "aswin@medisync.local",
+            "CredentialingSpecialist",
+            "10.0.0.10",
+            "corr-multislot");
+
+        var docModel = new PractitionerProfileDocument
+        {
+            SubmissionDetails = new SubmissionDetailsSection
+            {
+                SalesforceProfileId = "a20cs00000MftThAAJ",
+            },
+            PractitionerIdentity = new PractitionerIdentitySection
+            {
+                FirstName = "Ebony",
+                LastName = "Reynolds",
+            },
+        };
+        practitionerDb.PractitionerProfiles.Add(PractitionerProfileEntity.CreateDraft(
+            practitionerId, docModel, "enc-tax", "2043", "hash-tax"));
+        await practitionerDb.SaveChangesAsync();
+
+        var sharedArgusBytes = Encoding.ASCII.GetBytes("%PDF-1.7\n%Argus-Search 50-State Criminal Report\n%%EOF");
+
+        await using var s1 = new MemoryStream(sharedArgusBytes);
+        var ichat = await service.UploadPdfAsync(
+            CredentialingEntityType.Practitioner,
+            practitionerId,
+            UcDocumentTypeCode.IchatBackgroundCheck,
+            "psv-ichat",
+            null,
+            "Argus-Search-50-State-Criminal.pdf",
+            sharedArgusBytes.Length,
+            s1,
+            actor,
+            CancellationToken.None,
+            DocumentCategoryCode.PsvVerification);
+
+        await using var s2 = new MemoryStream(sharedArgusBytes);
+        var miPsor = await service.UploadPdfAsync(
+            CredentialingEntityType.Practitioner,
+            practitionerId,
+            UcDocumentTypeCode.MiPublicSexOffenderRegistryCheck,
+            "psv-miPsorCheck",
+            null,
+            "Argus-Search-50-State-Criminal.pdf",
+            sharedArgusBytes.Length,
+            s2,
+            actor,
+            CancellationToken.None,
+            DocumentCategoryCode.PsvVerification);
+
+        await using var s3 = new MemoryStream(sharedArgusBytes);
+        var natPsor = await service.UploadPdfAsync(
+            CredentialingEntityType.Practitioner,
+            practitionerId,
+            UcDocumentTypeCode.NationalSexOffenderRegistryCheck,
+            "psv-nationalPsorCheck",
+            null,
+            "Argus-Search-50-State-Criminal.pdf",
+            sharedArgusBytes.Length,
+            s3,
+            actor,
+            CancellationToken.None,
+            DocumentCategoryCode.PsvVerification);
+
+        ichat.IsSuccess.Should().BeTrue();
+        miPsor.IsSuccess.Should().BeTrue();
+        natPsor.IsSuccess.Should().BeTrue();
+
+        ichat.Value.FileName.Should().Be("a20cs00000MftThAAJ_Ichat_Background_Check.pdf");
+        miPsor.Value.FileName.Should().Be("a20cs00000MftThAAJ_MI_Public_Sex_Offender_Registry_Check.pdf");
+        natPsor.Value.FileName.Should().Be("a20cs00000MftThAAJ_National_Sex_Offender_Registry_Check.pdf");
+
+        // All 3 share the same SHA-256 hash but remain distinct, active, non-superseded documents
+        ichat.Value.Sha256Hash.Should().Be(miPsor.Value.Sha256Hash).And.Be(natPsor.Value.Sha256Hash);
+        ichat.Value.DocumentId.Should().NotBe(miPsor.Value.DocumentId).And.NotBe(natPsor.Value.DocumentId);
+
+        var activeDocs = await service.GetDocumentsByEntityAsync(
+            CredentialingEntityType.Practitioner,
+            practitionerId,
+            CancellationToken.None);
+        activeDocs.IsSuccess.Should().BeTrue();
+        activeDocs.Value.Should().HaveCount(3);
+        activeDocs.Value.Should().OnlyContain(doc => !doc.IsSuperseded && doc.FileSizeBytes == sharedArgusBytes.Length);
+    }
+
+    [TestMethod]
+    public async Task PractitionerGetById_Should_Hydrate_FileSizeBytes_For_Reloaded_Documents()
+    {
+        var pracDb = new PractitionerDbContext(new DbContextOptionsBuilder<PractitionerDbContext>()
+            .UseInMemoryDatabase($"prac-filesize-{Guid.NewGuid():N}")
+            .Options);
+        var dataProtectionProvider = new EphemeralDataProtectionProvider();
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        var docsApi = Substitute.For<IDocumentsModuleApi>();
+
+        var practitionerId = Guid.NewGuid();
+        var licenseDocId = Guid.NewGuid();
+        var psvDocId = Guid.NewGuid();
+
+        docsApi.GetDocumentsByEntityAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<DocumentReferenceDto>>(
+            [
+                new DocumentReferenceDto(
+                    licenseDocId,
+                    CredentialingEntityType.Practitioner,
+                    practitionerId,
+                    "license-1",
+                    UcDocumentTypeCode.LaraLicense,
+                    "LARA License",
+                    "a20cs00000MftThAAJ_License_Social_Worker.pdf",
+                    148200,
+                    new string('a', 64),
+                    new DateOnly(2028, 12, 31),
+                    DocumentStatusCode.Active,
+                    false,
+                    null,
+                    DateTime.UtcNow),
+                new DocumentReferenceDto(
+                    psvDocId,
+                    CredentialingEntityType.Practitioner,
+                    practitionerId,
+                    "psv-ichat",
+                    UcDocumentTypeCode.IchatBackgroundCheck,
+                    "ICHAT Background Check",
+                    "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+                    291540,
+                    new string('b', 64),
+                    null,
+                    DocumentStatusCode.Active,
+                    false,
+                    null,
+                    DateTime.UtcNow,
+                    DocumentCategoryCode.PsvVerification),
+            ]));
+
+        // Simulate legacy/existing persisted profile whose DocumentRef had SizeBytes = null
+        var docModel = new PractitionerProfileDocument
+        {
+            PractitionerIdentity = new PractitionerIdentitySection { FirstName = "Ebony", LastName = "Reynolds" },
+            LicensesAndCertifications =
+            [
+                new LicenseCertificationItem
+                {
+                    LicenseCertificationType = LicenseCertificationType.License,
+                    LaraLicenseType = "Social Worker",
+                    DocumentRef = new PractitionerDocumentReference
+                    {
+                        DocumentId = licenseDocId,
+                        FileName = "a20cs00000MftThAAJ_License_Social_Worker.pdf",
+                        SizeBytes = null,
+                    },
+                },
+            ],
+            PsvDetails = new PsvDetailsSection
+            {
+                IchatBackgroundCheck = true,
+                IchatDocumentRef = new PractitionerDocumentReference
+                {
+                    DocumentId = psvDocId,
+                    FileName = "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+                    SizeBytes = null,
+                },
+            },
+        };
+        pracDb.PractitionerProfiles.Add(PractitionerProfileEntity.CreateDraft(
+            practitionerId, docModel, "enc-tax", "2043", "hash-tax"));
+        await pracDb.SaveChangesAsync();
+
+        var service = new PractitionerWorkflowAndApiService(
+            pracDb,
+            new TaxIdProtector(dataProtectionProvider, new ConfigurationBuilder().Build()),
+            auditApi,
+            docsApi,
+            new SystemDateTimeProvider(),
+            new PatchPractitionerDraftValidator(),
+            new CompletePractitionerValidator());
+
+        var detail = await service.GetByIdAsync(practitionerId, CancellationToken.None);
+        detail.IsSuccess.Should().BeTrue();
+        detail.Value.ProfileDocument.LicensesAndCertifications[0].DocumentRef!.SizeBytes.Should().Be(148200);
+        detail.Value.ProfileDocument.LicensesAndCertifications[0].DocumentRef!.FileSizeBytes.Should().Be(148200);
+        detail.Value.ProfileDocument.PsvDetails.IchatDocumentRef!.SizeBytes.Should().Be(291540);
+        detail.Value.ProfileDocument.PsvDetails.IchatDocumentRef!.FileSizeBytes.Should().Be(291540);
     }
 }

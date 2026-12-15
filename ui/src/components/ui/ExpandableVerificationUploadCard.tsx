@@ -25,6 +25,7 @@ export interface ExpandableVerificationUploadCardProps {
   /** Category assigned to the uploaded PDF. PSV cards default to PSV verification. */
   documentCategory?: 'CvoApplication' | 'PsvVerification';
   childItemKey?: string;
+  documentSlotName?: string;
   /** Label shown inside the inset PdfDropzone */
   pdfLabel?: string;
   /** Badge rendered on the right of the header row */
@@ -59,6 +60,7 @@ export function ExpandableVerificationUploadCard({
   onExpirationDateChange,
   documentCategory = 'PsvVerification',
   childItemKey,
+  documentSlotName,
   pdfLabel = 'Supporting Verification PDF',
   requirementTag = 'Optional',
   customBadgeLabel,
@@ -133,6 +135,7 @@ export function ExpandableVerificationUploadCard({
             expirationDate={expirationDate}
             documentCategory={documentCategory}
             childItemKey={childItemKey}
+            documentSlotName={documentSlotName}
             onFileSelect={onFileSelect}
             onFileRemove={onFileRemove}
             onExpirationDateChange={onExpirationDateChange}

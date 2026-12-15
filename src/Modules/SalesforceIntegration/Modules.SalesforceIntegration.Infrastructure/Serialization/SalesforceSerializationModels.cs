@@ -136,6 +136,10 @@ public sealed class SalesforceCredentialingProfileSObject : SalesforceSObjectPay
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CulturalCompetences { get; set; }
 
+    [JsonPropertyName("Cultural_Competencies_Picklist__c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CulturalCompetenciesPicklist { get; set; }
+
     [JsonPropertyName("MalpracticeInsurance_Coverage_Expiration__c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MalpracticeInsuranceCoverageExpiration { get; set; }
@@ -511,6 +515,9 @@ public sealed class SalesforcePrimarySourceVerificationSObject : SalesforceSObje
 
     [JsonPropertyName("AOA_Verification__c")]
     public bool AoaVerification { get; set; }
+
+    [JsonPropertyName("MCBAP_Verification__c")]
+    public bool McbapVerification { get; set; }
 
     [JsonPropertyName("MI_Public_Sex_Offender_Registry_Check__c")]
     public bool MiPublicSexOffenderRegistryCheck { get; set; }

@@ -160,7 +160,8 @@ public sealed class PractitionerProfileEntity
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        PractitionerProfileDocument? frozenPublishedSnapshot)
+        PractitionerProfileDocument? frozenPublishedSnapshot,
+        long? newSizeBytes = null)
     {
         if (ProfileStatus == PractitionerProfileStatus.Published)
         {
@@ -172,14 +173,23 @@ public sealed class PractitionerProfileEntity
 
         foreach (var license in ProfileDocument.LicensesAndCertifications)
         {
-            if (TryUpdateDocRef(license.DocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus))
+            if (TryUpdateDocRef(license.DocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes))
             {
                 if (newExpirationDate.HasValue)
                 {
                     license.ExpirationDate = newExpirationDate;
                 }
 
-                license.Status = newStatus;
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var computedStatus = license.ExpirationDate.HasValue && license.ExpirationDate.Value < today
+                    ? "Expired"
+                    : "Active";
+                license.Status = computedStatus;
+                if (license.DocumentRef is not null)
+                {
+                    license.DocumentRef.Status = computedStatus;
+                }
+
                 updatedAnySlot = true;
             }
         }
@@ -190,7 +200,8 @@ public sealed class PractitionerProfileEntity
                 newDocumentId,
                 newFileName,
                 newExpirationDate,
-                newStatus))
+                newStatus,
+                newSizeBytes))
         {
             if (newExpirationDate.HasValue)
             {
@@ -206,7 +217,8 @@ public sealed class PractitionerProfileEntity
                 newDocumentId,
                 newFileName,
                 newExpirationDate,
-                newStatus))
+                newStatus,
+                newSizeBytes))
         {
             if (newExpirationDate.HasValue)
             {
@@ -216,21 +228,22 @@ public sealed class PractitionerProfileEntity
             updatedAnySlot = true;
         }
 
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.WorkHistory.FiveYearWorkHistoryDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.IchatDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.WorkforceDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MedicareOptOutDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.LaraDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.OfficialTranscriptDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.DegreeVerificationDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.EcfmgDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.AmaDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.AoaDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MdhhsSanctionedDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.OigDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.SamGovDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MiPsorDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.NationalPsorDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.WorkHistory.FiveYearWorkHistoryDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.IchatDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.WorkforceDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MedicareOptOutDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.LaraDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.OfficialTranscriptDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.DegreeVerificationDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.EcfmgDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.AmaDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.AoaDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.McbapDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MdhhsSanctionedDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.OigDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.SamGovDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MiPsorDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.NationalPsorDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
 
         var computedNearest = ComputeNearestDocumentExpiration();
         NearestDocumentExpiryUtc = (computedNearest, nearestExpirationDate) switch
@@ -249,7 +262,8 @@ public sealed class PractitionerProfileEntity
         Guid newDocumentId,
         string newFileName,
         DateOnly? newExpirationDate,
-        string newStatus)
+        string newStatus,
+        long? newSizeBytes = null)
     {
         if (docRef is null || docRef.DocumentId != priorDocumentId)
         {
@@ -260,6 +274,10 @@ public sealed class PractitionerProfileEntity
         docRef.FileName = newFileName;
         docRef.ExpirationDate = newExpirationDate;
         docRef.Status = newStatus;
+        if (newSizeBytes is > 0)
+        {
+            docRef.SizeBytes = newSizeBytes;
+        }
         return true;
     }
 

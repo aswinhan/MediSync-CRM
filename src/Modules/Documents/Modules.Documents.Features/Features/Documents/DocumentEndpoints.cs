@@ -73,6 +73,7 @@ public sealed class UploadDocumentEndpoint : IApiEndpoint
                     [FromForm] DocumentCategoryCode? documentCategory,
                     [FromForm] string? childItemKey,
                     [FromForm] DateOnly? expirationDate,
+                    [FromForm] string? documentSlotName,
                     IDocumentWorkflowService workflowService,
                     CancellationToken cancellationToken) =>
                 {
@@ -90,7 +91,8 @@ public sealed class UploadDocumentEndpoint : IApiEndpoint
                         fileStream,
                         actorContext,
                         cancellationToken,
-                        documentCategory);
+                        documentCategory,
+                        documentSlotName);
 
                     return uploadResult.ToHttpResult(createdDocument =>
                         TypedResults.Created(

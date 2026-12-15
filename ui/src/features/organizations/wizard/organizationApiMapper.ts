@@ -54,10 +54,11 @@ function fromDocRef(
   if (!ref || !ref.fileName) {
     return null;
   }
+  const resolvedSize = ref.fileSizeBytes ?? ref.sizeBytes ?? 0;
   return {
     fileName: ref.fileName,
-    fileSizeBytes: ref.sizeBytes ?? 0,
-    sizeBytes: ref.sizeBytes,
+    fileSizeBytes: resolvedSize,
+    sizeBytes: resolvedSize > 0 ? resolvedSize : undefined,
     sha256Hash: ref.sha256Hash,
     documentCategory: ref.documentCategory,
     documentId: ref.documentId ?? undefined,
@@ -194,6 +195,14 @@ export function mapBackendOrganizationToFormValues(
   const disc = doc.organizationDisclosuresAndAttestation;
   const psv = doc.organizationPsvDetails;
 
+  const serverTaxIdRaw = org.taxIdRaw?.trim() ?? '';
+  const isMaskedServerTaxId = serverTaxIdRaw.includes('*');
+  const savedMaskedTaxId = isMaskedServerTaxId
+    ? serverTaxIdRaw
+    : detail.taxIdLast4
+      ? `**-***${detail.taxIdLast4}`
+      : '';
+
   return {
     ...defaults,
     recordId: detail.id,
@@ -207,8 +216,8 @@ export function mapBackendOrganizationToFormValues(
       doc.submissionDetails.salesforceProfileId ??
       org.salesforceProfileId ??
       '',
-    taxId:
-      org.taxIdRaw ?? (detail.taxIdLast4 ? `**-***${detail.taxIdLast4}` : ''),
+    taxId: !isMaskedServerTaxId && !savedMaskedTaxId ? serverTaxIdRaw : '',
+    savedMaskedTaxId,
     orgNpi: org.organizationNpi ?? detail.organizationNpi ?? '',
     groupAffiliation: org.groupAffiliation ?? '',
     website: org.website ?? '',
@@ -430,7 +439,10 @@ export function mapFormValuesToBackendOrganizationDoc(
     organizationDetails: {
       legalOrganizationName: toNullableString(values.legalOrganizationName),
       salesforceProfileId: toNullableString(values.salesforceProfileId),
-      taxIdRaw: toNullableString(values.taxId),
+      taxIdRaw:
+        values.taxId.trim() && !values.taxId.includes('*')
+          ? toNullableString(values.taxId.replace(/\D/g, ''))
+          : null,
       organizationNpi: toNullableString(values.orgNpi),
       groupAffiliation: toNullableString(values.groupAffiliation),
       website: toNullableString(values.website),

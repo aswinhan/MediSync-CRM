@@ -68,6 +68,9 @@ public enum UcDocumentType
 
     [UcDocumentTypeMapping("Cyber Liability (If Applicable)", "Cyber Liability Insurance (If Applicable)")]
     CyberLiabilityIfApplicable = 18,
+
+    [UcDocumentTypeMapping("MCBAP Verification", "MCBAP Verification")]
+    McbapVerification = 19,
 }
 
 public static class UcDocumentTypeExtensions

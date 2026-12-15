@@ -214,7 +214,8 @@ public sealed class DocumentsWorkflowAndApiService(
         Stream contentStream,
         DocumentActorContext actorContext,
         CancellationToken cancellationToken,
-        DocumentCategoryCode? documentCategory = null)
+        DocumentCategoryCode? documentCategory = null,
+        string? documentSlotName = null)
     {
         var domainOwnerType = (OwnerEntityType)ownerEntityType;
         var domainDocType = (UcDocumentType)ucDocumentType;
@@ -235,6 +236,18 @@ public sealed class DocumentsWorkflowAndApiService(
         {
             return binaryResult.Error;
         }
+
+        var credentialingProfileId = await ResolveCredentialingProfileIdAsync(
+            domainOwnerType,
+            ownerEntityId,
+            cancellationToken);
+
+        var standardizedFileName = DocumentFileNameBuilder.BuildStandardizedFileName(
+            credentialingProfileId,
+            ownerEntityId,
+            domainDocType,
+            documentSlotName,
+            normalizedChildKey);
 
         var priorActiveDocuments = await dbContext.CredentialingDocuments
             .Where(document =>
@@ -257,7 +270,7 @@ public sealed class DocumentsWorkflowAndApiService(
             ownerEntityId,
             normalizedChildKey,
             domainDocType,
-            binaryResult.Value.SanitizedFileName,
+            standardizedFileName,
             binaryResult.Value.TotalBytesRead,
             binaryResult.Value.Sha256Hex,
             binaryResult.Value.BlobPath,
@@ -285,7 +298,7 @@ public sealed class DocumentsWorkflowAndApiService(
                 auditAction,
                 domainOwnerType.ToString(),
                 ownerEntityId,
-                binaryResult.Value.SanitizedFileName,
+                standardizedFileName,
                 priorActiveDocuments.Count > 0
                     ? $"Replaced {domainDocType.ToSalesforceApiName()} PDF (superseded {priorActiveDocuments[0].Id:D})"
                     : $"Uploaded {domainDocType.ToSalesforceApiName()} PDF",
@@ -368,13 +381,25 @@ public sealed class DocumentsWorkflowAndApiService(
             priorDocument.MarkSuperseded(replacementDocumentId);
         }
 
+        var credentialingProfileId = await ResolveCredentialingProfileIdAsync(
+            priorDocument.OwnerEntityType,
+            priorDocument.OwnerEntityId,
+            cancellationToken);
+
+        var standardizedFileName = DocumentFileNameBuilder.BuildReplacementFileName(
+            credentialingProfileId,
+            priorDocument.OwnerEntityId,
+            priorDocument.UcDocumentType,
+            priorDocument.FileName,
+            priorDocument.ChildItemKey);
+
         var newDocument = CredentialingDocumentEntity.Create(
             replacementDocumentId,
             priorDocument.OwnerEntityType,
             priorDocument.OwnerEntityId,
             priorDocument.ChildItemKey,
             priorDocument.UcDocumentType,
-            binaryResult.Value.SanitizedFileName,
+            standardizedFileName,
             binaryResult.Value.TotalBytesRead,
             binaryResult.Value.Sha256Hex,
             binaryResult.Value.BlobPath,
@@ -409,7 +434,8 @@ public sealed class DocumentsWorkflowAndApiService(
             newDocument.ExpirationDate,
             newDocument.DocumentStatus.ToString(),
             nearestResult.IsSuccess ? nearestResult.Value : effectiveExpiration,
-            cancellationToken);
+            cancellationToken,
+            newDocument.SizeBytes);
 
         if (ownerSyncResult.IsFailure)
         {
@@ -760,6 +786,20 @@ public sealed class DocumentsWorkflowAndApiService(
             blobPath));
     }
 
+    private async Task<string?> ResolveCredentialingProfileIdAsync(
+        OwnerEntityType ownerEntityType,
+        Guid ownerEntityId,
+        CancellationToken cancellationToken)
+    {
+        var result = ownerEntityType == OwnerEntityType.Practitioner
+            ? await practitionerModuleApi.GetSalesforceProfileIdAsync(ownerEntityId, cancellationToken)
+            : await organizationModuleApi.GetSalesforceProfileIdAsync(ownerEntityId, cancellationToken);
+
+        return result is { IsSuccess: true } && !string.IsNullOrWhiteSpace(result.Value)
+            ? result.Value.Trim()
+            : null;
+    }
+
     private Task<Result> SyncOwnerDocumentReplacementAsync(
         OwnerEntityType ownerEntityType,
         Guid ownerEntityId,
@@ -769,7 +809,8 @@ public sealed class DocumentsWorkflowAndApiService(
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        long? newSizeBytes = null) =>
         ownerEntityType == OwnerEntityType.Practitioner
             ? practitionerModuleApi.SyncReplacedDocumentAsync(
                 ownerEntityId,
@@ -779,7 +820,8 @@ public sealed class DocumentsWorkflowAndApiService(
                 newExpirationDate,
                 newStatus,
                 nearestExpirationDate,
-                cancellationToken)
+                cancellationToken,
+                newSizeBytes)
             : organizationModuleApi.SyncReplacedDocumentAsync(
                 ownerEntityId,
                 priorDocumentId,
@@ -788,7 +830,8 @@ public sealed class DocumentsWorkflowAndApiService(
                 newExpirationDate,
                 newStatus,
                 nearestExpirationDate,
-                cancellationToken);
+                cancellationToken,
+                newSizeBytes);
 
     private static DocumentReferenceDto MapToReferenceDto(CredentialingDocumentEntity document) =>
         DocumentsModuleApi.MapToReferenceDto(document);

@@ -66,6 +66,14 @@ export function Step1OrgIdentityContacts() {
     control,
     name: 'salesforceProfileId',
   });
+  const savedMaskedTaxId = useWatch({
+    control,
+    name: 'savedMaskedTaxId',
+  });
+  const currentTaxIdInput = useWatch({
+    control,
+    name: 'taxId',
+  });
 
   const {
     fields: contactFields,
@@ -174,8 +182,21 @@ export function Step1OrgIdentityContacts() {
             required
             isMonospace
             isTabular
-            placeholder="38-1234567"
-            helperText="Exactly 9 numeric digits (dashes optional)."
+            maxLength={11}
+            placeholder={savedMaskedTaxId || '38-1234567'}
+            rightAdornment={
+              savedMaskedTaxId && !currentTaxIdInput?.trim() ? (
+                <StatusBadge
+                  variant={BADGE_VARIANT.VERIFIED}
+                  label="Encrypted & Saved"
+                />
+              ) : undefined
+            }
+            helperText={
+              savedMaskedTaxId && !currentTaxIdInput?.trim()
+                ? `Saved on file (${savedMaskedTaxId}). Leave blank to keep existing encrypted Tax ID, or enter 9 digits to replace.`
+                : 'Exactly 9 numeric digits (dashes optional).'
+            }
             errorMessage={errors.taxId?.message}
             {...register('taxId')}
           />

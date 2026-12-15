@@ -46,7 +46,8 @@ public interface IDocumentWorkflowService
         Stream contentStream,
         DocumentActorContext actorContext,
         CancellationToken cancellationToken,
-        DocumentCategoryCode? documentCategory = null);
+        DocumentCategoryCode? documentCategory = null,
+        string? documentSlotName = null);
 
     Task<Result<DocumentReferenceDto>> ReplaceDocumentAsync(
         Guid documentId,

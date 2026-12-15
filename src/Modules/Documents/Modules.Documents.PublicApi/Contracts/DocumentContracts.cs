@@ -46,6 +46,7 @@ public enum UcDocumentTypeCode
     CommercialLiability = 16,
     WorkersCompensation = 17,
     CyberLiabilityIfApplicable = 18,
+    McbapVerification = 19,
 }
 
 public sealed record DocumentReferenceDto(
@@ -67,7 +68,10 @@ public sealed record DocumentReferenceDto(
     DocumentSyncStatusCode SyncStatus = DocumentSyncStatusCode.PendingSync,
     string? SalesforceContentVersionId = null,
     Guid UploadedByUserId = default,
-    string UploadedByEmail = "");
+    string UploadedByEmail = "")
+{
+    public long FileSizeBytes => SizeBytes;
+}
 
 public sealed record DocumentVaultSummaryDto(
     int TotalActivePdfs,
@@ -96,7 +100,10 @@ public sealed record DocumentVaultRowDto(
     string UploadedByEmail,
     bool IsSuperseded,
     Guid? SupersededById,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc)
+{
+    public long FileSizeBytes => SizeBytes;
+}
 
 public sealed record DocumentsVaultQuery(
     string? Search = null,

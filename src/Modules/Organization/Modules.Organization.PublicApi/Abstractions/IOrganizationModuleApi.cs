@@ -21,6 +21,10 @@ public interface IOrganizationModuleApi
         IEnumerable<Guid> organizationIds,
         CancellationToken cancellationToken);
 
+    Task<Result<string?>> GetSalesforceProfileIdAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken);
+
     Task<Result> SyncReplacedDocumentAsync(
         Guid organizationId,
         Guid priorDocumentId,
@@ -29,7 +33,8 @@ public interface IOrganizationModuleApi
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        long? newSizeBytes = null);
 
     Task<Result<IReadOnlyList<OrganizationSyncQueueCandidateDto>>> GetSyncQueueCandidatesAsync(
         CancellationToken cancellationToken);

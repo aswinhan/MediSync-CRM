@@ -50,6 +50,14 @@ export function Step1IdentityAddresses({
     control,
     name: 'salesforceProfileId',
   });
+  const savedMaskedTaxId = useWatch({
+    control,
+    name: 'savedMaskedTaxId',
+  });
+  const currentTaxIdInput = useWatch({
+    control,
+    name: 'taxId',
+  });
 
   useEffect(() => {
     if (!isSameAsOffice) {
@@ -156,11 +164,22 @@ export function Step1IdentityAddresses({
             label="Tax ID #"
             required
             inputMode="numeric"
-            maxLength={9}
+            maxLength={11}
             isMonospace
             isTabular
-            placeholder="9-digit SSN or EIN"
-            helperText="9-digit SSN or EIN (encrypted at rest)."
+            placeholder={savedMaskedTaxId || '9-digit SSN or EIN'}
+            helperText={
+              savedMaskedTaxId && !currentTaxIdInput?.trim()
+                ? `Encrypted & Saved (${savedMaskedTaxId}) — leave blank to keep existing or enter a new 9-digit Tax ID.`
+                : '9-digit SSN or EIN (hyphens optional, encrypted at rest).'
+            }
+            rightAdornment={
+              savedMaskedTaxId && !currentTaxIdInput?.trim() ? (
+                <span className="inline-flex items-center rounded-full bg-success-subtle text-on-success-subtle px-2 py-0.5 font-label text-micro/tight whitespace-nowrap">
+                  Encrypted &amp; Saved
+                </span>
+              ) : undefined
+            }
             errorMessage={errors.taxId?.message}
             {...register('taxId')}
           />

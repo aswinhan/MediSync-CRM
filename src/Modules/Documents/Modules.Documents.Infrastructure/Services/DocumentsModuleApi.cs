@@ -79,7 +79,7 @@ public sealed class DocumentsModuleApi(
             hydratedList.Add(new HydratedBase64DocumentDto(
                 document.Id,
                 document.UcDocumentType.ToSalesforceApiName(),
-                Path.GetFileNameWithoutExtension(document.FileName),
+                document.FileName,
                 document.FileName,
                 base64Data,
                 rawBytes.LongLength,

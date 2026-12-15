@@ -157,6 +157,14 @@ public sealed class SalesforceCompositeEngine(
                 [Error.Validation("salesforceProfileId", "Link the profile to its Salesforce record before pushing.")]);
         }
 
+        if (CountDigits(snapshot.TaxIdDecrypted) != 9)
+        {
+            return Error.Validation(
+                "Salesforce.InvalidTaxId",
+                "A valid 9-digit Tax ID # is required before pushing to Salesforce.",
+                [Error.Validation("taxId", "Tax ID # must be exactly 9 numeric digits.")]);
+        }
+
         const string profileRefToken = "@{thisCredentialingProfile.Id}";
 
         var isAmendment = snapshot.ProfileStatus == PractitionerProfileStatusCode.AmendmentDraft ||
@@ -188,7 +196,10 @@ public sealed class SalesforceCompositeEngine(
             CaqhId = doc.PractitionerIdentity.CaqhId,
             Email = doc.PractitionerIdentity.PrimaryEmail,
             Phone = doc.PractitionerIdentity.PhoneNumber,
-            CulturalCompetences = doc.ProfessionalBackground.CulturalCompetencyTrained,
+            CulturalCompetenciesPicklist = doc.ProfessionalBackground.CulturalCompetencyTrained,
+            CulturalCompetences = !string.IsNullOrWhiteSpace(doc.ProfessionalBackground.CulturalCompetencyDetails)
+                ? doc.ProfessionalBackground.CulturalCompetencyDetails
+                : doc.ProfessionalBackground.CulturalCompetencyTrained,
             MalpracticeInsuranceCoverageExpiration = doc.ProfessionalBackground.MalpracticeExpirationDate?.ToString("yyyy-MM-dd"),
             ExplanationHistoryOfLossOfLicense = doc.DisclosuresAndAttestations.HistoryOfLossOfLicenseExplanation,
             ExplanationLackOfPresentIllegalDrug = doc.DisclosuresAndAttestations.LackOfPresentIllegalDrugUseExplanation,
@@ -297,9 +308,15 @@ public sealed class SalesforceCompositeEngine(
                 }));
         }
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         for (var index = 0; index < doc.LicensesAndCertifications.Count; index++)
         {
             var license = doc.LicensesAndCertifications[index];
+            var effectiveExpirationDate = license.ExpirationDate ?? license.DocumentRef?.ExpirationDate;
+            var computedLicenseStatus = effectiveExpirationDate.HasValue && effectiveExpirationDate.Value < today
+                ? "Expired"
+                : "Active";
+
             childOperations.Add((
                 $"PLC{index + 1}",
                 "Practitioner_Licenses_Certifications__c",
@@ -317,9 +334,9 @@ public sealed class SalesforceCompositeEngine(
                     LicenseNumber = license.LicenseNumber,
                     IssueDate = license.IssueDate?.ToString("yyyy-MM-dd"),
                     IssuingState = license.IssuingState,
-                    ExpirationDate = license.ExpirationDate?.ToString("yyyy-MM-dd"),
-                    Status = license.Status,
-                    LicenseCertificationStatus = license.Status,
+                    ExpirationDate = effectiveExpirationDate?.ToString("yyyy-MM-dd"),
+                    Status = computedLicenseStatus,
+                    LicenseCertificationStatus = computedLicenseStatus,
                     FileUploaded = license.DocumentRef?.DocumentId.HasValue == true,
                 }));
         }
@@ -345,6 +362,7 @@ public sealed class SalesforceCompositeEngine(
             Ecfmg = doc.PsvDetails.Ecfmg,
             AmaVerification = doc.PsvDetails.AmaVerification,
             AoaVerification = doc.PsvDetails.AoaVerification,
+            McbapVerification = doc.PsvDetails.McbapVerification,
             MiPublicSexOffenderRegistryCheck = doc.PsvDetails.MiPublicSexOffenderRegistryCheck,
             NationalSexOffenderRegistryCheck = doc.PsvDetails.NationalSexOffenderRegistryCheck,
             AttachmentsFinalized = totalRawPdfBytes <= MaxInlinePayloadBytes,
@@ -415,6 +433,14 @@ public sealed class SalesforceCompositeEngine(
                 "Salesforce.ProfileIdRequired",
                 "A Salesforce Credentialing_Profile__c ID is required before building the production Composite request.",
                 [Error.Validation("salesforceProfileId", "Link the profile to its Salesforce record before pushing.")]);
+        }
+
+        if (CountDigits(snapshot.DecryptedTaxId) != 9)
+        {
+            return Error.Validation(
+                "Salesforce.InvalidTaxId",
+                "A valid 9-digit Tax ID # is required before pushing to Salesforce.",
+                [Error.Validation("taxId", "Tax ID # must be exactly 9 numeric digits.")]);
         }
 
         const string profileRefToken = "@{thisCredentialingProfile.Id}";
@@ -1468,6 +1494,9 @@ public sealed class SalesforceCompositeEngine(
 
         return map;
     }
+
+    private static int CountDigits(string? rawValue) =>
+        string.IsNullOrWhiteSpace(rawValue) ? 0 : rawValue.Count(char.IsDigit);
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : value[..maxLength];

@@ -19,6 +19,10 @@ public interface IPractitionerModuleApi
         IEnumerable<Guid> practitionerIds,
         CancellationToken cancellationToken);
 
+    Task<Result<string?>> GetSalesforceProfileIdAsync(
+        Guid practitionerId,
+        CancellationToken cancellationToken);
+
     Task<Result> SyncReplacedDocumentAsync(
         Guid practitionerId,
         Guid priorDocumentId,
@@ -27,7 +31,8 @@ public interface IPractitionerModuleApi
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        long? newSizeBytes = null);
 
     Task<Result<IReadOnlyList<PractitionerSyncQueueCandidateDto>>> GetSyncQueueCandidatesAsync(
         CancellationToken cancellationToken);

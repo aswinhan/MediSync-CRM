@@ -135,7 +135,7 @@ export function Step6OrgReviewSync({
       stepNumber: 1,
       title: '1. Organization Identity & Contacts',
       summary: `${currentValues.legalOrganizationName || 'Unnamed Organization'} • EIN ${
-        currentValues.taxId || '—'
+        currentValues.taxId || currentValues.savedMaskedTaxId || '—'
       } • ${currentValues.contacts.length} contact(s)`,
     },
     {

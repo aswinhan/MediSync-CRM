@@ -99,6 +99,7 @@ export const organizationDraftSchema = z.object({
   legalOrganizationName: z.string(),
   salesforceProfileId: z.string(),
   taxId: z.string(),
+  savedMaskedTaxId: z.string(),
   orgNpi: z.string(),
   groupAffiliation: z.string(),
   website: z.string(),
@@ -251,7 +252,12 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
         'Legal Organization Name is required.',
       );
     }
-    if (values.taxId.replace(/\D/g, '').length !== 9) {
+    const cleanTaxId = values.taxId.replace(/\D/g, '');
+    const hasSavedMaskedTaxId = Boolean(values.savedMaskedTaxId.trim());
+    if (
+      !(cleanTaxId.length === 0 && hasSavedMaskedTaxId) &&
+      cleanTaxId.length !== 9
+    ) {
       addOrgIssue(
         context,
         ['taxId'],
@@ -771,6 +777,7 @@ export function createDefaultOrganizationValues(
       legalOrganizationName: existingSummary.organizationName,
       salesforceProfileId: existingSummary.salesforceProfileId ?? '',
       taxId: existingSummary.einClear.replace(/\D/g, ''),
+      savedMaskedTaxId: '',
       orgNpi: existingSummary.orgNpi,
       groupAffiliation: '',
       website: 'https://greatlakesbhn.org',
@@ -996,6 +1003,7 @@ export function createDefaultOrganizationValues(
     legalOrganizationName: '',
     salesforceProfileId: '',
     taxId: '',
+    savedMaskedTaxId: '',
     orgNpi: '',
     groupAffiliation: '',
     website: '',
@@ -1118,7 +1126,8 @@ export function computeOrganizationStepCompletion(
 ): { completedStepsCount: number; stepCompletionFlags: readonly boolean[] } {
   const step1Done = Boolean(
     values.legalOrganizationName.trim() &&
-      values.taxId.replace(/\D/g, '').length === 9 &&
+      (Boolean(values.savedMaskedTaxId.trim()) ||
+        values.taxId.replace(/\D/g, '').length === 9) &&
       values.officeAddress.street1.trim() &&
       values.contacts.length > 0,
   );

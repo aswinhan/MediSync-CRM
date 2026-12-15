@@ -242,7 +242,11 @@ public sealed record OrganizationDocumentReferenceDto(
     Guid DocumentId,
     string? FileName,
     DateOnly? ExpirationDate,
-    string? Status);
+    string? Status,
+    long? SizeBytes = null)
+{
+    public long? FileSizeBytes => SizeBytes;
+}
 
 public sealed record CreateOrganizationDraftRequest(
     OrganizationDocumentDto ProfileDocument);

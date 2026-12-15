@@ -170,6 +170,11 @@ export function PractitionerWizardPage() {
         currentEtagRef.current = nextEtag;
       }
       formMethods.setValue('recordId', detail.id, { shouldDirty: false });
+      if (detail.taxIdLast4) {
+        formMethods.setValue('savedMaskedTaxId', `***-**-${detail.taxIdLast4}`, {
+          shouldDirty: false,
+        });
+      }
       formMethods.reset(formMethods.getValues(), { keepValues: true });
     },
     [formMethods],

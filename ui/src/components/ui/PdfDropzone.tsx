@@ -35,6 +35,7 @@ export interface PdfDropzoneProps {
   onPreviewRequest?: (file: AttachedPdfFile) => void;
   documentCategory?: 'CvoApplication' | 'PsvVerification';
   childItemKey?: string;
+  documentSlotName?: string;
   errorMessage?: string;
   disabled?: boolean;
   className?: string;
@@ -53,6 +54,7 @@ export function PdfDropzone({
   onPreviewRequest,
   documentCategory,
   childItemKey,
+  documentSlotName,
   errorMessage,
   disabled = false,
   className = '',
@@ -66,10 +68,15 @@ export function PdfDropzone({
   const uploadScope = useDocumentUploadScope();
 
   const computedStatus = deriveDocumentStatus(attachedFile, expirationDate);
+  const badgeLabel =
+    !onExpirationDateChange && attachedFile !== null
+      ? 'Uploaded'
+      : computedStatus;
   const effectiveError = errorMessage || localValidationError;
 
   function resolveDocumentType(): string {
     const normalized = label.toLowerCase();
+    if (normalized.includes('mcbap')) return 'McbapVerification';
     if (normalized.includes('malpractice')) return 'CurrentMalpracticeInsuranceCoverage';
     if (normalized.includes('certificate of liability')) return 'CertificateOfLiability';
     if (normalized.includes('professional liability')) return 'ProfessionalLiability';
@@ -87,8 +94,16 @@ export function PdfDropzone({
     if (normalized.includes('sam.gov') || normalized.includes('sam gov')) return 'SamGovCheck';
     if (normalized.includes('mi public') || normalized.includes('mi psor')) return 'MiPublicSexOffenderRegistryCheck';
     if (normalized.includes('national sex')) return 'NationalSexOffenderRegistryCheck';
-    if (normalized.includes('transcript') || normalized.includes('degree')) return 'OfficialTranscriptFromAccreditedSchool';
-    if (normalized.includes('lara') || normalized.includes('license')) return 'LaraLicense';
+    if (
+      normalized.includes('transcript') ||
+      normalized.includes('degree') ||
+      normalized.includes('ecfmg') ||
+      normalized.includes('ama') ||
+      normalized.includes('aoa')
+    ) {
+      return 'OfficialTranscriptFromAccreditedSchool';
+    }
+    if (normalized.includes('lara') || normalized.includes('license') || normalized.includes('certification')) return 'LaraLicense';
     if (normalized.includes('work history') || normalized.includes('resume')) return 'FiveYearWorkHistory';
     return 'CertificateOfLiability';
   }
@@ -138,15 +153,26 @@ export function PdfDropzone({
       formData.append('ownerEntityId', uploadScope.ownerEntityId);
       formData.append('ucDocumentType', resolveDocumentType());
       formData.append('documentCategory', documentCategory ?? 'CvoApplication');
-      formData.append('childItemKey', childItemKey ?? label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+      formData.append(
+        'childItemKey',
+        childItemKey ??
+          (documentSlotName ?? label)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, ''),
+      );
+      if (documentSlotName) {
+        formData.append('documentSlotName', documentSlotName);
+      }
       if (expirationDate) formData.append('expirationDate', expirationDate);
       const reference = (await moduleApi.uploadDocument(formData)).data;
+      const resolvedSizeBytes = reference.fileSizeBytes ?? reference.sizeBytes ?? candidateFile.size;
       onFileSelect({
         ...localFile,
         documentId: reference.documentId,
         fileName: reference.fileName,
-        fileSizeBytes: reference.sizeBytes,
-        sizeBytes: reference.sizeBytes,
+        fileSizeBytes: resolvedSizeBytes,
+        sizeBytes: resolvedSizeBytes,
         sha256Hash: reference.sha256Hash,
         documentCategory: reference.documentCategory,
         childItemKey: reference.childItemKey,
@@ -231,7 +257,7 @@ export function PdfDropzone({
 
         <StatusBadge
           variant={badgeVariant}
-          label={computedStatus}
+          label={badgeLabel}
           showDot={attachedFile !== null}
         />
       </div>

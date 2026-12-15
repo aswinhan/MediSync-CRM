@@ -170,7 +170,17 @@ public sealed class PractitionerWorkflowAndApiService(
                 $"Practitioner '{practitionerId}' was not found.");
         }
 
-        return Result.Success(entity.ToDetailDto());
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null;
+        var docsResult = await documentsModuleApi.GetDocumentsByEntityAsync(
+            CredentialingEntityType.Practitioner,
+            practitionerId,
+            cancellationToken);
+        if (docsResult is { IsSuccess: true } && docsResult.Value.Count > 0)
+        {
+            documentSizesById = docsResult.Value.ToDictionary(doc => doc.DocumentId, doc => doc.SizeBytes);
+        }
+
+        return Result.Success(entity.ToDetailDto(documentSizesById));
     }
 
     public async Task<Result<PractitionerDetailDto>> CreateDraftAsync(
@@ -178,9 +188,13 @@ public sealed class PractitionerWorkflowAndApiService(
         PractitionerActorContext actorContext,
         CancellationToken cancellationToken)
     {
-        var domainDocument = request.ProfileDocument.ToDomainDocument();
-        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
-            request.ProfileDocument.PractitionerIdentity.TaxIdRaw);
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
+        var domainDocument = request.ProfileDocument.ToDomainDocument(today);
+        var rawTaxId = request.ProfileDocument.PractitionerIdentity.TaxIdRaw;
+        var (encryptedTaxId, last4, taxIdHash) = !string.IsNullOrWhiteSpace(rawTaxId) &&
+            !rawTaxId.Contains('*', StringComparison.Ordinal)
+                ? taxIdProtector.Protect(rawTaxId)
+                : (string.Empty, string.Empty, string.Empty);
 
         var entity = PractitionerProfileEntity.CreateDraft(
             Guid.NewGuid(),
@@ -251,7 +265,8 @@ public sealed class PractitionerWorkflowAndApiService(
         }
 
         var previousJson = JsonSerializer.Serialize(entity.ProfileDocument);
-        var updatedDomainDocument = request.ProfileDocument.ToDomainDocument();
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
+        var updatedDomainDocument = request.ProfileDocument.ToDomainDocument(today);
 
         string? encryptedTaxId = null;
         string? last4 = null;
@@ -681,6 +696,26 @@ public sealed class PractitionerWorkflowAndApiService(
         return Result.Success<IReadOnlyDictionary<Guid, string>>(namesById);
     }
 
+    public async Task<Result<string?>> GetSalesforceProfileIdAsync(
+        Guid practitionerId,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.PractitionerProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Success<string?>(null);
+        }
+
+        var sfProfileId = !string.IsNullOrWhiteSpace(entity.SalesforceProfileId)
+            ? entity.SalesforceProfileId.Trim()
+            : entity.ProfileDocument.SubmissionDetails.SalesforceProfileId?.Trim();
+
+        return Result.Success(string.IsNullOrWhiteSpace(sfProfileId) ? null : sfProfileId);
+    }
+
     public async Task<Result> SyncReplacedDocumentAsync(
         Guid practitionerId,
         Guid priorDocumentId,
@@ -689,7 +724,8 @@ public sealed class PractitionerWorkflowAndApiService(
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? newSizeBytes = null)
     {
         var entity = await dbContext.PractitionerProfiles
             .SingleOrDefaultAsync(profile => profile.Id == practitionerId, cancellationToken);
@@ -722,7 +758,8 @@ public sealed class PractitionerWorkflowAndApiService(
             newExpirationDate,
             newStatus,
             nearestExpirationDate,
-            frozenSnapshot);
+            frozenSnapshot,
+            newSizeBytes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();

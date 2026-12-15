@@ -190,6 +190,8 @@ public sealed class OrganizationDocumentSlot
     public DateOnly? ExpirationDate { get; set; }
 
     public string? Status { get; set; }
+
+    public long? SizeBytes { get; set; }
 }
 
 public sealed class OrganizationDisclosuresSection
@@ -303,4 +305,6 @@ public sealed class OrganizationDocumentReference
     public DateOnly? ExpirationDate { get; set; }
 
     public string? Status { get; set; }
+
+    public long? SizeBytes { get; set; }
 }

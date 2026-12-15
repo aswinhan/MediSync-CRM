@@ -2,8 +2,12 @@ namespace Modules.Practitioner.Infrastructure.Services;
 
 internal static class PractitionerMappingExtensions
 {
-    public static PractitionerProfileDocument ToDomainDocument(this PractitionerDocumentDto dto) =>
-        new()
+    public static PractitionerProfileDocument ToDomainDocument(
+        this PractitionerDocumentDto dto,
+        DateOnly? today = null)
+    {
+        var effectiveToday = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        return new()
         {
             SubmissionDetails = new SubmissionDetailsSection
             {
@@ -53,20 +57,32 @@ internal static class PractitionerMappingExtensions
                 EndDate = item.IsCurrentAffiliation ? null : item.EndDate,
                 IsCurrentAffiliation = item.IsCurrentAffiliation,
             }).ToList(),
-            LicensesAndCertifications = dto.LicensesAndCertifications.Select(item => new LicenseCertificationItem
+            LicensesAndCertifications = dto.LicensesAndCertifications.Select(item =>
             {
-                LicenseCertificationType = (LicenseCertificationType)item.LicenseCertificationType,
-                LaraLicenseType = item.LaraLicenseType,
-                OtherLicenseType = item.OtherLicenseType,
-                BoardCertification = item.BoardCertification,
-                OtherBoardCertification = item.OtherBoardCertification,
-                NursingCertification = item.NursingCertification,
-                LicenseNumber = item.LicenseNumber,
-                IssueDate = item.IssueDate,
-                ExpirationDate = item.ExpirationDate,
-                IssuingState = item.IssuingState,
-                Status = item.Status,
-                DocumentRef = item.DocumentRef.ToDomainDocumentRef(),
+                var effectiveExpirationDate = item.ExpirationDate ?? item.DocumentRef?.ExpirationDate;
+                var computedStatus = ComputeLicenseStatus(effectiveExpirationDate, effectiveToday);
+                var docRef = item.DocumentRef.ToDomainDocumentRef();
+                if (docRef is not null)
+                {
+                    docRef.ExpirationDate = effectiveExpirationDate;
+                    docRef.Status = computedStatus;
+                }
+
+                return new LicenseCertificationItem
+                {
+                    LicenseCertificationType = (LicenseCertificationType)item.LicenseCertificationType,
+                    LaraLicenseType = item.LaraLicenseType,
+                    OtherLicenseType = item.OtherLicenseType,
+                    BoardCertification = item.BoardCertification,
+                    OtherBoardCertification = item.OtherBoardCertification,
+                    NursingCertification = item.NursingCertification,
+                    LicenseNumber = item.LicenseNumber,
+                    IssueDate = item.IssueDate,
+                    ExpirationDate = effectiveExpirationDate,
+                    IssuingState = item.IssuingState,
+                    Status = computedStatus,
+                    DocumentRef = docRef,
+                };
             }).ToList(),
             ProfessionalBackground = new ProfessionalBackgroundSection
             {
@@ -74,6 +90,7 @@ internal static class PractitionerMappingExtensions
                 OtherSpecialty = dto.ProfessionalBackground.OtherSpecialty,
                 LanguagesSpoken = dto.ProfessionalBackground.LanguagesSpoken.ToList(),
                 CulturalCompetencyTrained = dto.ProfessionalBackground.CulturalCompetencyTrained,
+                CulturalCompetencyDetails = dto.ProfessionalBackground.CulturalCompetencyDetails?.Trim(),
                 CertificateOfLiability = dto.ProfessionalBackground.CertificateOfLiability,
                 CertificateOfLiabilityExpirationDate = dto.ProfessionalBackground.CertificateOfLiabilityExpirationDate,
                 CertificateOfLiabilityDocumentRef = dto.ProfessionalBackground.CertificateOfLiabilityDocumentRef.ToDomainDocumentRef(),
@@ -114,6 +131,15 @@ internal static class PractitionerMappingExtensions
             },
             PsvDetails = dto.PsvDetails.ToDomainPsvDetails(),
         };
+    }
+
+    public static string ComputeLicenseStatus(DateOnly? expirationDate, DateOnly? today = null)
+    {
+        var effectiveToday = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        return expirationDate.HasValue && expirationDate.Value < effectiveToday
+            ? "Expired"
+            : "Active";
+    }
 
     public static PsvDetailsSection ToDomainPsvDetails(this PsvDetailsDto dto) =>
         new()
@@ -147,6 +173,8 @@ internal static class PractitionerMappingExtensions
             AmaDocumentRef = dto.AmaDocumentRef.ToDomainDocumentRef(),
             AoaVerification = dto.AoaVerification,
             AoaDocumentRef = dto.AoaDocumentRef.ToDomainDocumentRef(),
+            McbapVerification = dto.McbapVerification,
+            McbapDocumentRef = dto.McbapDocumentRef.ToDomainDocumentRef(),
             MdhhsSanctionedProviderCheck = dto.MdhhsSanctionedProviderCheck,
             MdhhsSanctionedDocumentRef = dto.MdhhsSanctionedDocumentRef.ToDomainDocumentRef(),
             OfficeOfInspectorGeneralCheck = dto.OfficeOfInspectorGeneralCheck,
@@ -161,7 +189,8 @@ internal static class PractitionerMappingExtensions
 
     public static PractitionerDocumentDto ToContractDto(
         this PractitionerProfileDocument document,
-        string? maskedTaxId = null) =>
+        string? maskedTaxId = null,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
         new(
             new SubmissionDetailsDto(
                 document.SubmissionDetails.SubmissionDate,
@@ -204,19 +233,24 @@ internal static class PractitionerMappingExtensions
                 item.StartDate,
                 item.EndDate,
                 item.IsCurrentAffiliation)).ToArray(),
-            document.LicensesAndCertifications.Select(item => new LicenseCertificationDto(
-                (LicenseCertificationTypeCode)item.LicenseCertificationType,
-                item.LaraLicenseType,
-                item.OtherLicenseType,
-                item.BoardCertification,
-                item.OtherBoardCertification,
-                item.NursingCertification,
-                item.LicenseNumber,
-                item.IssueDate,
-                item.ExpirationDate,
-                item.IssuingState,
-                item.Status,
-                item.DocumentRef.ToContractDocumentRef())).ToArray(),
+            document.LicensesAndCertifications.Select(item =>
+            {
+                var effectiveExpirationDate = item.ExpirationDate ?? item.DocumentRef?.ExpirationDate;
+                var computedStatus = ComputeLicenseStatus(effectiveExpirationDate);
+                return new LicenseCertificationDto(
+                    (LicenseCertificationTypeCode)item.LicenseCertificationType,
+                    item.LaraLicenseType,
+                    item.OtherLicenseType,
+                    item.BoardCertification,
+                    item.OtherBoardCertification,
+                    item.NursingCertification,
+                    item.LicenseNumber,
+                    item.IssueDate,
+                    effectiveExpirationDate,
+                    item.IssuingState,
+                    computedStatus,
+                    item.DocumentRef.ToContractDocumentRef(documentSizesById));
+            }).ToArray(),
             new ProfessionalBackgroundDto(
                 document.ProfessionalBackground.Specialties.ToArray(),
                 document.ProfessionalBackground.OtherSpecialty,
@@ -224,17 +258,18 @@ internal static class PractitionerMappingExtensions
                 document.ProfessionalBackground.CulturalCompetencyTrained,
                 document.ProfessionalBackground.CertificateOfLiability,
                 document.ProfessionalBackground.CertificateOfLiabilityExpirationDate,
-                document.ProfessionalBackground.CertificateOfLiabilityDocumentRef.ToContractDocumentRef(),
+                document.ProfessionalBackground.CertificateOfLiabilityDocumentRef.ToContractDocumentRef(documentSizesById),
                 document.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage,
                 document.ProfessionalBackground.MalpracticeExpirationDate,
-                document.ProfessionalBackground.MalpracticeDocumentRef.ToContractDocumentRef(),
+                document.ProfessionalBackground.MalpracticeDocumentRef.ToContractDocumentRef(documentSizesById),
                 document.ProfessionalBackground.MalpracticeExplanation,
                 document.ProfessionalBackground.MalpracticeCarrier,
                 document.ProfessionalBackground.MalpracticePolicyNumber,
-                document.ProfessionalBackground.MalpracticeCoverageAmount),
+                document.ProfessionalBackground.MalpracticeCoverageAmount,
+                document.ProfessionalBackground.CulturalCompetencyDetails),
             new WorkHistoryDto(
                 document.WorkHistory.FiveYearWorkHistory,
-                document.WorkHistory.FiveYearWorkHistoryDocumentRef.ToContractDocumentRef(),
+                document.WorkHistory.FiveYearWorkHistoryDocumentRef.ToContractDocumentRef(documentSizesById),
                 document.WorkHistory.SixMonthEmploymentGap,
                 document.WorkHistory.GapStartDate,
                 document.WorkHistory.GapEndDate,
@@ -255,9 +290,11 @@ internal static class PractitionerMappingExtensions
                 document.DisclosuresAndAttestations.CredentialingAcknowledgement,
                 document.DisclosuresAndAttestations.AttestationSignature,
                 document.DisclosuresAndAttestations.AttestationSignedAtUtc),
-            document.PsvDetails.ToContractPsvDetails());
+            document.PsvDetails.ToContractPsvDetails(documentSizesById));
 
-    public static PsvDetailsDto ToContractPsvDetails(this PsvDetailsSection section) =>
+    public static PsvDetailsDto ToContractPsvDetails(
+        this PsvDetailsSection section,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
         new(
             section.PsvId,
             section.PsvType,
@@ -270,34 +307,36 @@ internal static class PractitionerMappingExtensions
             section.VerifierAccreditingOrganization,
             section.OtherAccreditingOrganization,
             section.IchatBackgroundCheck,
-            section.IchatDocumentRef.ToContractDocumentRef(),
+            section.IchatDocumentRef.ToContractDocumentRef(documentSizesById),
             section.WorkforceBackgroundCheck,
-            section.WorkforceDocumentRef.ToContractDocumentRef(),
+            section.WorkforceDocumentRef.ToContractDocumentRef(documentSizesById),
             section.MedicareOptOut,
-            section.MedicareOptOutDocumentRef.ToContractDocumentRef(),
+            section.MedicareOptOutDocumentRef.ToContractDocumentRef(documentSizesById),
             section.LaraUploaded,
             section.LaraLicenseType,
-            section.LaraDocumentRef.ToContractDocumentRef(),
+            section.LaraDocumentRef.ToContractDocumentRef(documentSizesById),
             section.OfficialTranscript,
-            section.OfficialTranscriptDocumentRef.ToContractDocumentRef(),
+            section.OfficialTranscriptDocumentRef.ToContractDocumentRef(documentSizesById),
             section.DegreeVerification,
-            section.DegreeVerificationDocumentRef.ToContractDocumentRef(),
+            section.DegreeVerificationDocumentRef.ToContractDocumentRef(documentSizesById),
             section.Ecfmg,
-            section.EcfmgDocumentRef.ToContractDocumentRef(),
+            section.EcfmgDocumentRef.ToContractDocumentRef(documentSizesById),
             section.AmaVerification,
-            section.AmaDocumentRef.ToContractDocumentRef(),
+            section.AmaDocumentRef.ToContractDocumentRef(documentSizesById),
             section.AoaVerification,
-            section.AoaDocumentRef.ToContractDocumentRef(),
+            section.AoaDocumentRef.ToContractDocumentRef(documentSizesById),
             section.MdhhsSanctionedProviderCheck,
-            section.MdhhsSanctionedDocumentRef.ToContractDocumentRef(),
+            section.MdhhsSanctionedDocumentRef.ToContractDocumentRef(documentSizesById),
             section.OfficeOfInspectorGeneralCheck,
-            section.OigDocumentRef.ToContractDocumentRef(),
+            section.OigDocumentRef.ToContractDocumentRef(documentSizesById),
             section.SamGovCheck,
-            section.SamGovDocumentRef.ToContractDocumentRef(),
+            section.SamGovDocumentRef.ToContractDocumentRef(documentSizesById),
             section.MiPublicSexOffenderRegistryCheck,
-            section.MiPsorDocumentRef.ToContractDocumentRef(),
+            section.MiPsorDocumentRef.ToContractDocumentRef(documentSizesById),
             section.NationalSexOffenderRegistryCheck,
-            section.NationalPsorDocumentRef.ToContractDocumentRef());
+            section.NationalPsorDocumentRef.ToContractDocumentRef(documentSizesById),
+            section.McbapVerification,
+            section.McbapDocumentRef.ToContractDocumentRef(documentSizesById));
 
     public static PractitionerSummaryDto ToSummaryDto(this PractitionerProfileEntity entity) =>
         new(
@@ -319,7 +358,9 @@ internal static class PractitionerMappingExtensions
             entity.UpdatedAtUtc,
             Convert.ToBase64String(entity.RowVersion));
 
-    public static PractitionerDetailDto ToDetailDto(this PractitionerProfileEntity entity) =>
+    public static PractitionerDetailDto ToDetailDto(
+        this PractitionerProfileEntity entity,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
         new(
             entity.Id,
             entity.SalesforceProfileId,
@@ -332,8 +373,8 @@ internal static class PractitionerMappingExtensions
             entity.CompletionPercentage,
             entity.NearestDocumentExpiryUtc,
             Convert.ToBase64String(entity.RowVersion),
-            entity.ProfileDocument.ToContractDto(),
-            entity.LastPublishedSnapshot?.ToContractDto(),
+            entity.ProfileDocument.ToContractDto(documentSizesById: documentSizesById),
+            entity.LastPublishedSnapshot?.ToContractDto(documentSizesById: documentSizesById),
             entity.CreatedAtUtc,
             entity.UpdatedAtUtc);
 
@@ -366,14 +407,32 @@ internal static class PractitionerMappingExtensions
                 FileName = dto.FileName,
                 ExpirationDate = dto.ExpirationDate,
                 Status = dto.Status,
+                SizeBytes = dto.SizeBytes is > 0 ? dto.SizeBytes : null,
             };
 
-    private static PractitionerDocumentReferenceDto? ToContractDocumentRef(this PractitionerDocumentReference? entity) =>
-        entity is null
-            ? null
-            : new PractitionerDocumentReferenceDto(
-                entity.DocumentId,
-                entity.FileName,
-                entity.ExpirationDate,
-                entity.Status);
+    private static PractitionerDocumentReferenceDto? ToContractDocumentRef(
+        this PractitionerDocumentReference? entity,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null)
+    {
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var resolvedSizeBytes = entity.SizeBytes is > 0
+            ? entity.SizeBytes
+            : entity.DocumentId.HasValue &&
+              documentSizesById is not null &&
+              documentSizesById.TryGetValue(entity.DocumentId.Value, out var hydratedSize) &&
+              hydratedSize > 0
+                ? hydratedSize
+                : entity.SizeBytes;
+
+        return new PractitionerDocumentReferenceDto(
+            entity.DocumentId,
+            entity.FileName,
+            entity.ExpirationDate,
+            entity.Status,
+            resolvedSizeBytes);
+    }
 }

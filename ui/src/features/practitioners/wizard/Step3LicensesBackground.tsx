@@ -9,7 +9,6 @@ import { Check, Plus, Search, Trash2 } from 'lucide-react';
 import {
   ConditionalPanel,
   ExpandableVerificationUploadCard,
-  FormDatePicker,
   FormInput,
   FormSelect,
   PdfDropzone,
@@ -27,6 +26,7 @@ import {
   LICENSE_BRANCH_TYPE,
   LICENSE_STATUS_OPTION,
   YES_NO_CHOICE,
+  computeLicenseStatusFromExpiration,
   createEmptyLicenseRecord,
   type LicenseBranchType,
   type PractitionerWizardFormValues,
@@ -175,7 +175,6 @@ export function Step3LicensesBackground() {
   const boardCertificationOptions = masterData.options(PICKLIST_CATEGORIES.boardCertification);
   const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
   const languageOptions = masterData.options(PICKLIST_CATEGORIES.languageSpoken);
-  const licenseStatusOptions = masterData.options(PICKLIST_CATEGORIES.licenseStatus);
 
   const {
     fields: licenseFields,
@@ -266,8 +265,9 @@ export function Step3LicensesBackground() {
             const currentLicense = watchedLicenses?.[licenseIndex];
             const activeBranch =
               currentLicense?.branchType ?? LICENSE_BRANCH_TYPE.LICENSE;
-            const currentStatus =
-              currentLicense?.status ?? LICENSE_STATUS_OPTION.ACTIVE;
+            const currentStatus = computeLicenseStatusFromExpiration(
+              currentLicense?.expirationDate ?? '',
+            );
             const isOtherLara = currentLicense?.laraLicenseType === 'Other';
             const isOtherBoard =
               currentLicense?.boardCertification === 'Other';
@@ -464,52 +464,65 @@ export function Step3LicensesBackground() {
                   />
                 )}
 
-                {/* Expiration Date + Status + PDF Dropzone */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-                  <FormDatePicker
-                    label="Expiration Date"
-                    required
-                    placeholder="YYYY-MM-DD"
-                    errorMessage={
-                      errors.licenses?.[licenseIndex]?.expirationDate?.message
-                    }
-                    {...register(`licenses.${licenseIndex}.expirationDate`)}
-                  />
-
-                  <FormSelect
-                    label="License / Certification Status"
-                    required
-                    options={licenseStatusOptions}
-                    errorMessage={
-                      errors.licenses?.[licenseIndex]?.status?.message
-                    }
-                    {...register(`licenses.${licenseIndex}.status`)}
-                  />
-                </div>
-
+                {/* License PDF Dropzone with Single Expiration Date & Auto-Computed Status */}
                 <Controller
                   control={control}
                   name={`licenses.${licenseIndex}.pdfDocument`}
-                  render={({ field, fieldState }) => (
-                    <PdfDropzone
-                      label="Upload License / Certificate PDF"
-                      childItemKey={`license-${licenseIndex + 1}`}
-                      required
-                      attachedFile={field.value}
-                      expirationDate={currentLicense?.expirationDate ?? ''}
-                      onFileSelect={(nextFile) => field.onChange(nextFile)}
-                      onFileRemove={() => field.onChange(null)}
-                      onExpirationDateChange={(nextDate) =>
-                        setValue(
-                          `licenses.${licenseIndex}.expirationDate`,
-                          nextDate,
-                          { shouldDirty: true },
-                        )
-                      }
-                      errorMessage={fieldState.error?.message}
-                      className="bg-surface"
-                    />
-                  )}
+                  render={({ field, fieldState }) => {
+                    const specificLicenseName =
+                      activeBranch === LICENSE_BRANCH_TYPE.LICENSE
+                        ? (currentLicense?.laraLicenseType === 'Other'
+                            ? currentLicense?.otherLaraLicenseType
+                            : currentLicense?.laraLicenseType
+                          )?.trim()
+                        : activeBranch === LICENSE_BRANCH_TYPE.CERTIFICATION
+                          ? (currentLicense?.boardCertification === 'Other'
+                              ? currentLicense?.otherBoardCertification
+                              : currentLicense?.boardCertification
+                            )?.trim()
+                          : currentLicense?.nursingCertification?.trim();
+
+                    const slotPrefix =
+                      activeBranch === LICENSE_BRANCH_TYPE.CERTIFICATION
+                        ? 'Certification'
+                        : activeBranch === LICENSE_BRANCH_TYPE.NURSING
+                          ? 'Nursing_Certification'
+                          : 'License';
+
+                    const computedSlotName = specificLicenseName
+                      ? `${slotPrefix}_${specificLicenseName}`
+                      : `${slotPrefix}_${licenseIndex + 1}`;
+
+                    return (
+                      <PdfDropzone
+                        label="Upload License / Certificate PDF"
+                        childItemKey={`license-${licenseIndex + 1}`}
+                        documentSlotName={computedSlotName}
+                        required
+                        attachedFile={field.value}
+                        expirationDate={currentLicense?.expirationDate ?? ''}
+                        onFileSelect={(nextFile) => field.onChange(nextFile)}
+                        onFileRemove={() => field.onChange(null)}
+                        onExpirationDateChange={(nextDate) => {
+                          setValue(
+                            `licenses.${licenseIndex}.expirationDate`,
+                            nextDate,
+                            { shouldDirty: true, shouldValidate: true },
+                          );
+                          setValue(
+                            `licenses.${licenseIndex}.status`,
+                            computeLicenseStatusFromExpiration(nextDate),
+                            { shouldDirty: true },
+                          );
+                        }}
+                        errorMessage={
+                          fieldState.error?.message ??
+                          errors.licenses?.[licenseIndex]?.expirationDate?.message
+                        }
+                        className="bg-surface"
+                      />
+                    );
+                  }}
                 />
               </div>
             );

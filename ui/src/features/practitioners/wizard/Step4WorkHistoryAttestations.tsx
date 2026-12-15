@@ -97,7 +97,6 @@ export function Step4WorkHistoryAttestations() {
     control,
     name: 'disciplinaryActionHistory',
   });
-  const submissionDate = useWatch({ control, name: 'submissionDate' });
 
   const answerLookup: Record<
     DisclosureQuestionConfig['answerField'],
@@ -173,10 +172,8 @@ export function Step4WorkHistoryAttestations() {
                 label="Upload 5-Year Work History / Resume PDF"
                 required
                 attachedFile={field.value}
-                expirationDate={submissionDate || '2028-12-31'}
                 onFileSelect={(nextFile) => field.onChange(nextFile)}
                 onFileRemove={() => field.onChange(null)}
-                onExpirationDateChange={() => {}}
                 errorMessage={fieldState.error?.message}
               />
             )}

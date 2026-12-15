@@ -416,7 +416,7 @@ public sealed class OrganizationValidationTests
                 false, null, false, null, false, null, false, null, null,
                 false, false, false, false));
 
-    private static OrganizationDocumentDto CreateValidStrictDocument() =>
+    internal static OrganizationDocumentDto CreateValidStrictDocument() =>
         new(
             new OrganizationSubmissionDetailsDto(new DateOnly(2026, 12, 8), "aswin@medisync.local", "a21BZ000001orgABCYAU"),
             new OrganizationDetailsSectionDto(

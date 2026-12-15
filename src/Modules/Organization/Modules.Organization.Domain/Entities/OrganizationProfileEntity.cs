@@ -169,7 +169,8 @@ public sealed class OrganizationProfileEntity
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        OrganizationProfileDocument? frozenPublishedSnapshot)
+        OrganizationProfileDocument? frozenPublishedSnapshot,
+        long? newSizeBytes = null)
     {
         if (ProfileStatus == OrganizationProfileStatus.Published)
         {
@@ -181,7 +182,7 @@ public sealed class OrganizationProfileEntity
 
         foreach (var location in ProfileDocument.ServiceLocations)
         {
-            if (TryUpdateDocRef(location.FacilityLicenseDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus))
+            if (TryUpdateDocRef(location.FacilityLicenseDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes))
             {
                 if (newExpirationDate.HasValue)
                 {
@@ -199,7 +200,8 @@ public sealed class OrganizationProfileEntity
                 newDocumentId,
                 newFileName,
                 newExpirationDate,
-                newStatus))
+                newStatus,
+                newSizeBytes))
         {
             if (newExpirationDate.HasValue)
             {
@@ -211,17 +213,17 @@ public sealed class OrganizationProfileEntity
         }
 
         var docs = ProfileDocument.OrganizationDocuments;
-        updatedAnySlot |= TryUpdateSlot(docs.W9, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateSlot(docs.DisclosureForm, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateSlot(docs.ProfessionalLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateSlot(docs.CommercialLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateSlot(docs.WorkersCompensation, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateSlot(docs.CyberLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateSlot(docs.W9, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateSlot(docs.DisclosureForm, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateSlot(docs.ProfessionalLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateSlot(docs.CommercialLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateSlot(docs.WorkersCompensation, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateSlot(docs.CyberLiability, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
 
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.MdhhsSanctionedDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.OigDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.SamGovDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.LaraDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.MdhhsSanctionedDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.OigDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.SamGovDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
+        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.OrganizationPsvDetails.LaraDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
 
         var computedNearest = ComputeNearestDocumentExpiration();
         NearestDocumentExpiryUtc = (computedNearest, nearestExpirationDate) switch
@@ -240,9 +242,10 @@ public sealed class OrganizationProfileEntity
         Guid newDocumentId,
         string newFileName,
         DateOnly? newExpirationDate,
-        string newStatus)
+        string newStatus,
+        long? newSizeBytes = null)
     {
-        if (!TryUpdateDocRef(slot.DocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus))
+        if (!TryUpdateDocRef(slot.DocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes))
         {
             return false;
         }
@@ -262,7 +265,8 @@ public sealed class OrganizationProfileEntity
         Guid newDocumentId,
         string newFileName,
         DateOnly? newExpirationDate,
-        string newStatus)
+        string newStatus,
+        long? newSizeBytes = null)
     {
         if (docRef is null || docRef.DocumentId != priorDocumentId)
         {
@@ -273,6 +277,10 @@ public sealed class OrganizationProfileEntity
         docRef.FileName = newFileName;
         docRef.ExpirationDate = newExpirationDate;
         docRef.Status = newStatus;
+        if (newSizeBytes is > 0)
+        {
+            docRef.SizeBytes = newSizeBytes;
+        }
         return true;
     }
 

@@ -9,6 +9,8 @@ public sealed class PractitionerDocumentReference
     public DateOnly? ExpirationDate { get; set; }
 
     public string? Status { get; set; }
+
+    public long? SizeBytes { get; set; }
 }
 
 public sealed class SubmissionDetailsSection
@@ -140,6 +142,8 @@ public sealed class ProfessionalBackgroundSection
 
     public string? CulturalCompetencyTrained { get; set; }
 
+    public string? CulturalCompetencyDetails { get; set; }
+
     public bool CertificateOfLiability { get; set; }
 
     public DateOnly? CertificateOfLiabilityExpirationDate { get; set; }
@@ -268,6 +272,10 @@ public sealed class PsvDetailsSection
     public bool AoaVerification { get; set; }
 
     public PractitionerDocumentReference? AoaDocumentRef { get; set; }
+
+    public bool McbapVerification { get; set; }
+
+    public PractitionerDocumentReference? McbapDocumentRef { get; set; }
 
     public bool MdhhsSanctionedProviderCheck { get; set; }
 

@@ -10,6 +10,7 @@ import {
   type BackendPsvDetailsDto,
 } from '../../../services/credentialingApi';
 import {
+  computeLicenseStatusFromExpiration,
   createEmptyPractitionerDraft,
   LICENSE_BRANCH_TYPE,
   LICENSE_STATUS_OPTION,
@@ -51,10 +52,11 @@ function fromDocRef(
   if (!ref || !ref.fileName) {
     return null;
   }
+  const resolvedSize = ref.fileSizeBytes ?? ref.sizeBytes ?? 0;
   return {
     fileName: ref.fileName,
-    fileSizeBytes: ref.sizeBytes ?? 0,
-    sizeBytes: ref.sizeBytes,
+    fileSizeBytes: resolvedSize,
+    sizeBytes: resolvedSize > 0 ? resolvedSize : undefined,
     sha256Hash: ref.sha256Hash,
     documentCategory: ref.documentCategory,
     documentId: ref.documentId ?? undefined,
@@ -201,6 +203,13 @@ export function mapBackendPractitionerToFormValues(
 
   const submissionDate = fromBackendDate(doc.submissionDetails.submissionDate);
   const psvDeadline = fromBackendDate(psv.psvExpirationDate) || defaults.psvSubscriptionDeadline;
+  const serverTaxIdRaw = identity.taxIdRaw?.trim() ?? '';
+  const isMaskedServerTaxId = serverTaxIdRaw.includes('*');
+  const savedMaskedTaxId = isMaskedServerTaxId
+    ? serverTaxIdRaw
+    : detail.taxIdLast4
+      ? `***-**-${detail.taxIdLast4}`
+      : '';
 
   return {
     ...defaults,
@@ -218,9 +227,8 @@ export function mapBackendPractitionerToFormValues(
     formerLastName: identity.preferredName ?? '',
     email: identity.primaryEmail ?? doc.submissionDetails.submittedByEmail ?? '',
     dateOfBirth: fromBackendDate(identity.dateOfBirth),
-    taxId:
-      identity.taxIdRaw ??
-      (detail.taxIdLast4 ? `***-**-${detail.taxIdLast4}` : ''),
+    taxId: !isMaskedServerTaxId && !savedMaskedTaxId ? serverTaxIdRaw : '',
+    savedMaskedTaxId,
     npi: identity.individualNpi ?? detail.npiNumber ?? '',
     medicareProvider: Boolean(identity.isMedicareProvider),
     medicareNumber: identity.medicareNumber ?? '',
@@ -273,17 +281,22 @@ export function mapBackendPractitionerToFormValues(
 
     licenses:
       doc.licensesAndCertifications.length > 0
-        ? doc.licensesAndCertifications.map((item) => ({
-            branchType: fromBackendLicenseType(item.licenseCertificationType),
-            laraLicenseType: item.laraLicenseType ?? '',
-            otherLaraLicenseType: item.otherLicenseType ?? '',
-            boardCertification: item.boardCertification ?? '',
-            otherBoardCertification: item.otherBoardCertification ?? '',
-            nursingCertification: item.nursingCertification ?? '',
-            expirationDate: fromBackendDate(item.expirationDate),
-            status: toLicenseStatus(item.status),
-            pdfDocument: fromDocRef(item.documentRef),
-          }))
+        ? doc.licensesAndCertifications.map((item) => {
+            const expirationDate = fromBackendDate(
+              item.expirationDate ?? item.documentRef?.expirationDate,
+            );
+            return {
+              branchType: fromBackendLicenseType(item.licenseCertificationType),
+              laraLicenseType: item.laraLicenseType ?? '',
+              otherLaraLicenseType: item.otherLicenseType ?? '',
+              boardCertification: item.boardCertification ?? '',
+              otherBoardCertification: item.otherBoardCertification ?? '',
+              nursingCertification: item.nursingCertification ?? '',
+              expirationDate,
+              status: computeLicenseStatusFromExpiration(expirationDate),
+              pdfDocument: fromDocRef(item.documentRef),
+            };
+          })
         : defaults.licenses,
     specialties: bg.specialties ?? [],
     otherSpecialty: bg.otherSpecialty ?? '',
@@ -293,7 +306,7 @@ export function mapBackendPractitionerToFormValues(
       bg.culturalCompetencyTrained,
       YES_NO_CHOICE.NO,
     ),
-    culturalCompetencyDetails: '',
+    culturalCompetencyDetails: bg.culturalCompetencyDetails ?? '',
     certificateOfLiabilityChecked: Boolean(bg.certificateOfLiability),
     coiExpirationDate: fromBackendDate(bg.certificateOfLiabilityExpirationDate),
     coiPdf: fromDocRef(bg.certificateOfLiabilityDocumentRef),
@@ -400,7 +413,10 @@ export function mapBackendPractitionerToFormValues(
       checked: Boolean(psv.aoaVerification),
       pdfDocument: fromDocRef(psv.aoaDocumentRef),
     },
-    mcbapVerification: { checked: false, pdfDocument: null },
+    mcbapVerification: {
+      checked: Boolean(psv.mcbapVerification),
+      pdfDocument: fromDocRef(psv.mcbapDocumentRef),
+    },
     mdhhsSanctionedCheck: {
       checked: Boolean(psv.mdhhsSanctionedProviderCheck),
       pdfDocument: fromDocRef(psv.mdhhsSanctionedDocumentRef),
@@ -467,6 +483,8 @@ export function mapFormValuesToBackendPractitionerPsv(
     amaDocumentRef: toDocRef(values.amaVerification.pdfDocument),
     aoaVerification: values.aoaVerification.checked,
     aoaDocumentRef: toDocRef(values.aoaVerification.pdfDocument),
+    mcbapVerification: values.mcbapVerification.checked,
+    mcbapDocumentRef: toDocRef(values.mcbapVerification.pdfDocument),
     mdhhsSanctionedProviderCheck: values.mdhhsSanctionedCheck.checked,
     mdhhsSanctionedDocumentRef: toDocRef(
       values.mdhhsSanctionedCheck.pdfDocument,
@@ -501,7 +519,10 @@ export function mapFormValuesToBackendPractitionerDoc(
       lastName: toNullableString(values.lastName),
       preferredName: toNullableString(values.formerLastName),
       dateOfBirth: toNullableDate(values.dateOfBirth),
-      taxIdRaw: toNullableString(values.taxId),
+      taxIdRaw:
+        values.taxId.trim() && !values.taxId.includes('*')
+          ? values.taxId.replace(/\D/g, '') || null
+          : null,
       individualNpi: toNullableString(values.npi),
       isMedicareProvider: values.medicareProvider,
       medicareNumber: toNullableString(values.medicareNumber),
@@ -554,30 +575,38 @@ export function mapFormValuesToBackendPractitionerDoc(
           isCurrentAffiliation: item.isCurrent,
         }))
       : [],
-    licensesAndCertifications: values.licenses.map((item) => ({
-      licenseCertificationType: toBackendLicenseTypeCode(item.branchType),
-      laraLicenseType: toNullableString(item.laraLicenseType),
-      otherLicenseType: toNullableString(item.otherLaraLicenseType),
-      boardCertification: toNullableString(item.boardCertification),
-      otherBoardCertification: toNullableString(item.otherBoardCertification),
-      nursingCertification: toNullableString(item.nursingCertification),
-      licenseNumber: null,
-      issueDate: null,
-      expirationDate: toNullableDate(item.expirationDate),
-      issuingState: 'MI',
-      status: item.status,
-      documentRef: toDocRef(
-        item.pdfDocument,
+    licensesAndCertifications: values.licenses.map((item) => {
+      const computedStatus = computeLicenseStatusFromExpiration(
         item.expirationDate,
-        item.status,
-      ),
-    })),
+      );
+      return {
+        licenseCertificationType: toBackendLicenseTypeCode(item.branchType),
+        laraLicenseType: toNullableString(item.laraLicenseType),
+        otherLicenseType: toNullableString(item.otherLaraLicenseType),
+        boardCertification: toNullableString(item.boardCertification),
+        otherBoardCertification: toNullableString(item.otherBoardCertification),
+        nursingCertification: toNullableString(item.nursingCertification),
+        licenseNumber: null,
+        issueDate: null,
+        expirationDate: toNullableDate(item.expirationDate),
+        issuingState: 'MI',
+        status: computedStatus,
+        documentRef: toDocRef(
+          item.pdfDocument,
+          item.expirationDate,
+          computedStatus,
+        ),
+      };
+    }),
     professionalBackground: {
       specialties: values.specialties,
       otherSpecialty: toNullableString(values.otherSpecialty),
       languagesSpoken: values.languagesSpoken,
       culturalCompetencyTrained: toYesNoTitle(
         values.culturalCompetencyTrained,
+      ),
+      culturalCompetencyDetails: toNullableString(
+        values.culturalCompetencyDetails,
       ),
       certificateOfLiability: values.certificateOfLiabilityChecked,
       certificateOfLiabilityExpirationDate: toNullableDate(

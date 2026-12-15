@@ -32,7 +32,8 @@ export interface BackendDocumentReferenceDto {
   fileName: string | null;
   expirationDate: string | null;
   status: string | null;
-  sizeBytes?: number;
+  sizeBytes?: number | null;
+  fileSizeBytes?: number | null;
   sha256Hash?: string;
   documentCategory?: string | number;
 }
@@ -130,6 +131,7 @@ export interface BackendProfessionalBackgroundDto {
   otherSpecialty: string | null;
   languagesSpoken: string[];
   culturalCompetencyTrained: string | null;
+  culturalCompetencyDetails?: string | null;
   certificateOfLiability: boolean;
   certificateOfLiabilityExpirationDate: string | null;
   certificateOfLiabilityDocumentRef: BackendDocumentReferenceDto | null;
@@ -199,6 +201,8 @@ export interface BackendPsvDetailsDto {
   amaDocumentRef: BackendDocumentReferenceDto | null;
   aoaVerification: boolean;
   aoaDocumentRef: BackendDocumentReferenceDto | null;
+  mcbapVerification?: boolean;
+  mcbapDocumentRef?: BackendDocumentReferenceDto | null;
   mdhhsSanctionedProviderCheck: boolean;
   mdhhsSanctionedDocumentRef: BackendDocumentReferenceDto | null;
   officeOfInspectorGeneralCheck: boolean;

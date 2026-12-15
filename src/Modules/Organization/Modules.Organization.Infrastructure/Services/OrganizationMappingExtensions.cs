@@ -20,7 +20,9 @@ public static class OrganizationMappingExtensions
             entity.CreatedAtUtc,
             entity.UpdatedAtUtc);
 
-    public static OrganizationDetailDto ToDetailDto(this OrganizationProfileEntity entity)
+    public static OrganizationDetailDto ToDetailDto(
+        this OrganizationProfileEntity entity,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null)
     {
         var maskedTaxDisplay = string.IsNullOrWhiteSpace(entity.TaxIdLast4)
             ? string.Empty
@@ -42,8 +44,8 @@ public static class OrganizationMappingExtensions
             entity.CompletionPercentage,
             entity.NearestDocumentExpiryUtc,
             Convert.ToBase64String(entity.RowVersion),
-            entity.ProfileDocument.ToContractDto(maskedTaxDisplay),
-            entity.LastPublishedSnapshot?.ToContractDto(maskedTaxDisplay),
+            entity.ProfileDocument.ToContractDto(maskedTaxDisplay, documentSizesById),
+            entity.LastPublishedSnapshot?.ToContractDto(maskedTaxDisplay, documentSizesById),
             entity.CreatedAtUtc,
             entity.UpdatedAtUtc);
     }
@@ -215,7 +217,8 @@ public static class OrganizationMappingExtensions
 
     public static OrganizationDocumentDto ToContractDto(
         this OrganizationProfileDocument doc,
-        string taxIdDisplayValue) =>
+        string taxIdDisplayValue,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
         new(
             new OrganizationSubmissionDetailsDto(
                 doc.SubmissionDetails.SubmissionDate,
@@ -266,7 +269,7 @@ public static class OrganizationMappingExtensions
                 location.FacilityLicenseNumber,
                 location.FacilityLicenseExpiration,
                 location.FacilityLicenseStatus,
-                location.FacilityLicenseDocumentRef.ToContractDocumentRef(),
+                location.FacilityLicenseDocumentRef.ToContractDocumentRef(documentSizesById),
                 location.DirectServices.Select(service => new DirectServiceDto(
                     service.ServiceListingId,
                     service.ServiceName,
@@ -284,15 +287,15 @@ public static class OrganizationMappingExtensions
                 doc.AccreditationInfo.ProofOfAccreditation,
                 doc.AccreditationInfo.ProofOfAccreditationExpiration,
                 doc.AccreditationInfo.ProofOfAccreditationStatus,
-                doc.AccreditationInfo.ProofOfAccreditationDocumentRef.ToContractDocumentRef()),
+                doc.AccreditationInfo.ProofOfAccreditationDocumentRef.ToContractDocumentRef(documentSizesById)),
             new OrganizationDocumentsSectionDto(
-                doc.OrganizationDocuments.W9.ToContractSlot(),
-                doc.OrganizationDocuments.DisclosureForm.ToContractSlot(),
-                doc.OrganizationDocuments.ProfessionalLiability.ToContractSlot(),
-                doc.OrganizationDocuments.CommercialLiability.ToContractSlot(),
-                doc.OrganizationDocuments.WorkersCompensation.ToContractSlot(),
+                doc.OrganizationDocuments.W9.ToContractSlot(documentSizesById),
+                doc.OrganizationDocuments.DisclosureForm.ToContractSlot(documentSizesById),
+                doc.OrganizationDocuments.ProfessionalLiability.ToContractSlot(documentSizesById),
+                doc.OrganizationDocuments.CommercialLiability.ToContractSlot(documentSizesById),
+                doc.OrganizationDocuments.WorkersCompensation.ToContractSlot(documentSizesById),
                 doc.OrganizationDocuments.CyberLiabilityApplicable,
-                doc.OrganizationDocuments.CyberLiability.ToContractSlot()),
+                doc.OrganizationDocuments.CyberLiability.ToContractSlot(documentSizesById)),
             new OrganizationDisclosuresSectionDto(
                 doc.OrganizationDisclosuresAndAttestation.AppealNoticeAcknowledged,
                 (ThreeOptionDisclosureChoice)doc.OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaims,
@@ -331,14 +334,14 @@ public static class OrganizationMappingExtensions
                 doc.OrganizationPsvDetails.VerifierAccreditingOrganization,
                 doc.OrganizationPsvDetails.OtherAccreditingOrganization,
                 doc.OrganizationPsvDetails.MdhhsSanctionedProviderCheck,
-                doc.OrganizationPsvDetails.MdhhsSanctionedDocumentRef.ToContractDocumentRef(),
+                doc.OrganizationPsvDetails.MdhhsSanctionedDocumentRef.ToContractDocumentRef(documentSizesById),
                 doc.OrganizationPsvDetails.OfficeOfInspectorGeneralCheck,
-                doc.OrganizationPsvDetails.OigDocumentRef.ToContractDocumentRef(),
+                doc.OrganizationPsvDetails.OigDocumentRef.ToContractDocumentRef(documentSizesById),
                 doc.OrganizationPsvDetails.SamGovCheck,
-                doc.OrganizationPsvDetails.SamGovDocumentRef.ToContractDocumentRef(),
+                doc.OrganizationPsvDetails.SamGovDocumentRef.ToContractDocumentRef(documentSizesById),
                 doc.OrganizationPsvDetails.LaraUploaded,
                 doc.OrganizationPsvDetails.LaraLicenseType,
-                doc.OrganizationPsvDetails.LaraDocumentRef.ToContractDocumentRef(),
+                doc.OrganizationPsvDetails.LaraDocumentRef.ToContractDocumentRef(documentSizesById),
                 doc.OrganizationPsvDetails.ProofOfAccreditationVerified,
                 doc.OrganizationPsvDetails.DisciplinaryStatusChecked,
                 doc.OrganizationPsvDetails.OrgLiabilityClaimsVerified,
@@ -352,9 +355,11 @@ public static class OrganizationMappingExtensions
             Status = slot.Status?.Trim(),
         };
 
-    private static OrganizationDocumentSlotDto ToContractSlot(this OrganizationDocumentSlot slot) =>
+    private static OrganizationDocumentSlotDto ToContractSlot(
+        this OrganizationDocumentSlot slot,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
         new(
-            slot.DocumentRef.ToContractDocumentRef(),
+            slot.DocumentRef.ToContractDocumentRef(documentSizesById),
             slot.ExpirationDate,
             slot.Status);
 
@@ -368,15 +373,31 @@ public static class OrganizationMappingExtensions
                 FileName = dto.FileName?.Trim(),
                 ExpirationDate = dto.ExpirationDate,
                 Status = dto.Status?.Trim(),
+                SizeBytes = dto.SizeBytes is > 0 ? dto.SizeBytes : null,
             };
 
     private static OrganizationDocumentReferenceDto? ToContractDocumentRef(
-        this OrganizationDocumentReference? entity) =>
-        entity is null
-            ? null
-            : new OrganizationDocumentReferenceDto(
-                entity.DocumentId,
-                entity.FileName,
-                entity.ExpirationDate,
-                entity.Status);
+        this OrganizationDocumentReference? entity,
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null)
+    {
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var resolvedSizeBytes = entity.SizeBytes is > 0
+            ? entity.SizeBytes
+            : documentSizesById is not null &&
+              documentSizesById.TryGetValue(entity.DocumentId, out var hydratedSize) &&
+              hydratedSize > 0
+                ? hydratedSize
+                : entity.SizeBytes;
+
+        return new OrganizationDocumentReferenceDto(
+            entity.DocumentId,
+            entity.FileName,
+            entity.ExpirationDate,
+            entity.Status,
+            resolvedSizeBytes);
+    }
 }

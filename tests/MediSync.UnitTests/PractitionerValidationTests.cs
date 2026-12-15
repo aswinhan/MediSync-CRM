@@ -368,10 +368,10 @@ public sealed class PractitionerValidationTests
         psvResult.Error.Type.Should().Be(ErrorType.Locked);
     }
 
-    private static PractitionerDocumentReferenceDto SampleDocRef() =>
+    internal static PractitionerDocumentReferenceDto SampleDocRef() =>
         new(Guid.NewGuid(), "evidence.pdf", new DateOnly(2028, 12, 31), "Active");
 
-    private static PractitionerDocumentDto CreateValidStrictDocument() =>
+    internal static PractitionerDocumentDto CreateValidStrictDocument() =>
         new(
             new SubmissionDetailsDto(new DateOnly(2026, 12, 8), "aswin@medisync.local", "a20BZ000001sABCYAU"),
             new PractitionerIdentityDto(

@@ -30,6 +30,19 @@ export const LICENSE_STATUS_OPTION = {
 export type LicenseStatusOption =
   (typeof LICENSE_STATUS_OPTION)[keyof typeof LICENSE_STATUS_OPTION];
 
+export function computeLicenseStatusFromExpiration(
+  expirationDate: string,
+): LicenseStatusOption {
+  const trimmed = expirationDate.trim().slice(0, 10);
+  if (!trimmed) {
+    return LICENSE_STATUS_OPTION.ACTIVE;
+  }
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return trimmed >= todayIso
+    ? LICENSE_STATUS_OPTION.ACTIVE
+    : LICENSE_STATUS_OPTION.EXPIRED;
+}
+
 export const PSV_STATUS_DROPDOWN = {
   IN_PROGRESS: 'In-Progress',
   COMPLETE: 'Complete',
@@ -139,6 +152,7 @@ export const practitionerDraftSchema = z.object({
   email: z.string(),
   dateOfBirth: z.string(),
   taxId: z.string(),
+  savedMaskedTaxId: z.string(),
   npi: z.string(),
   medicareProvider: z.boolean(),
   medicareNumber: z.string(),
@@ -273,7 +287,16 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
       addRequiredIssue(context, ['dateOfBirth'], 'Date of Birth is required.');
     }
     const cleanTaxId = values.taxId.replace(/\D/g, '');
-    if (cleanTaxId.length !== 9) {
+    const hasSavedMaskedTaxId = Boolean(values.savedMaskedTaxId.trim());
+    if (cleanTaxId.length === 0) {
+      if (!hasSavedMaskedTaxId) {
+        addRequiredIssue(
+          context,
+          ['taxId'],
+          'Tax ID # must be exactly 9 digits (SSN or EIN).',
+        );
+      }
+    } else if (cleanTaxId.length !== 9) {
       addRequiredIssue(
         context,
         ['taxId'],
@@ -855,6 +878,7 @@ export function createDefaultPractitionerValues(
       email: existingSummary.email,
       dateOfBirth: '1984-05-19',
       taxId: existingSummary.taxIdClear.replace(/\D/g, ''),
+      savedMaskedTaxId: '',
       npi: existingSummary.npi,
       medicareProvider: true,
       medicareNumber: '1094827561',
@@ -1074,6 +1098,7 @@ export function createDefaultPractitionerValues(
     email: '',
     dateOfBirth: '',
     taxId: '',
+    savedMaskedTaxId: '',
     npi: '',
     medicareProvider: false,
     medicareNumber: '',

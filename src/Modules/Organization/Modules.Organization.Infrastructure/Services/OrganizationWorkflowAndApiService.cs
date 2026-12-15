@@ -175,7 +175,17 @@ public sealed class OrganizationWorkflowAndApiService(
                 $"Organization '{organizationId}' was not found.");
         }
 
-        return Result.Success(entity.ToDetailDto());
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null;
+        var docsResult = await documentsModuleApi.GetDocumentsByEntityAsync(
+            CredentialingEntityType.Organization,
+            organizationId,
+            cancellationToken);
+        if (docsResult is { IsSuccess: true } && docsResult.Value.Count > 0)
+        {
+            documentSizesById = docsResult.Value.ToDictionary(doc => doc.DocumentId, doc => doc.SizeBytes);
+        }
+
+        return Result.Success(entity.ToDetailDto(documentSizesById));
     }
 
     public async Task<Result<OrganizationDetailDto>> CreateDraftAsync(
@@ -184,8 +194,11 @@ public sealed class OrganizationWorkflowAndApiService(
         CancellationToken cancellationToken)
     {
         var domainDocument = request.ProfileDocument.ToDomainDocument();
-        var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
-            request.ProfileDocument.OrganizationDetails.TaxIdRaw);
+        var rawTaxId = request.ProfileDocument.OrganizationDetails.TaxIdRaw;
+        var (encryptedTaxId, last4, taxIdHash) = !string.IsNullOrWhiteSpace(rawTaxId) &&
+            !rawTaxId.Contains('*', StringComparison.Ordinal)
+                ? taxIdProtector.Protect(rawTaxId)
+                : (string.Empty, string.Empty, string.Empty);
 
         var entity = OrganizationProfileEntity.CreateDraft(
             Guid.NewGuid(),
@@ -689,6 +702,28 @@ public sealed class OrganizationWorkflowAndApiService(
         return Result.Success<IReadOnlyDictionary<Guid, string>>(namesById);
     }
 
+    public async Task<Result<string?>> GetSalesforceProfileIdAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var entity = await dbContext.OrganizationProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
+
+        if (entity is null)
+        {
+            return Result.Success<string?>(null);
+        }
+
+        var sfProfileId = !string.IsNullOrWhiteSpace(entity.SalesforceProfileId)
+            ? entity.SalesforceProfileId.Trim()
+            : !string.IsNullOrWhiteSpace(entity.ProfileDocument.SubmissionDetails.SalesforceProfileId)
+                ? entity.ProfileDocument.SubmissionDetails.SalesforceProfileId.Trim()
+                : entity.ProfileDocument.OrganizationDetails.SalesforceProfileId?.Trim();
+
+        return Result.Success(string.IsNullOrWhiteSpace(sfProfileId) ? null : sfProfileId);
+    }
+
     public async Task<Result> SyncReplacedDocumentAsync(
         Guid organizationId,
         Guid priorDocumentId,
@@ -697,7 +732,8 @@ public sealed class OrganizationWorkflowAndApiService(
         DateOnly? newExpirationDate,
         string newStatus,
         DateOnly? nearestExpirationDate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? newSizeBytes = null)
     {
         var entity = await dbContext.OrganizationProfiles
             .SingleOrDefaultAsync(profile => profile.Id == organizationId, cancellationToken);
@@ -730,7 +766,8 @@ public sealed class OrganizationWorkflowAndApiService(
             newExpirationDate,
             newStatus,
             nearestExpirationDate,
-            frozenSnapshot);
+            frozenSnapshot,
+            newSizeBytes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();
