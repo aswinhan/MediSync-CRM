@@ -101,10 +101,6 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
             .Must(contacts => contacts is not null && contacts.Count > 0)
             .WithMessage("At least one Credentialing Contact is required.");
 
-        RuleFor(document => document.CredentialingContacts)
-            .Must(contacts => contacts is not null && contacts.Any(contact => contact.IsPrimary))
-            .WithMessage("At least one Credentialing Contact must be marked Primary Contact.");
-
         RuleForEach(document => document.CredentialingContacts)
             .ChildRules(contact =>
             {
@@ -176,11 +172,6 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
                             });
                     });
 
-                location.RuleFor(item => item.FacilityLicenseDocumentRef)
-                    .Must(HasValidDocumentRef)
-                    .When(item => item.LicensedFacility && item.FacilityLicenseConfirmed)
-                    .WithMessage("Facility License PDF evidence is required.");
-
                 location.RuleForEach(item => item.DirectServices)
                     .ChildRules(service =>
                     {
@@ -247,14 +238,17 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
                     .NotNull()
                     .WithMessage("Accreditation End Date is required.");
 
+                RuleFor(document => document.AccreditationInfo.ProofOfAccreditationExpiration)
+                    .NotNull()
+                    .When(document => document.AccreditationInfo.ProofOfAccreditation ||
+                        document.AccreditationInfo.IsOrganizationAccredited ||
+                        document.OrganizationDetails.IsOrganizationAccredited)
+                    .WithMessage("Proof of Accreditation Expiration Date is required.");
+
                 When(
                     document => document.AccreditationInfo.ProofOfAccreditation,
                     () =>
                     {
-                        RuleFor(document => document.AccreditationInfo.ProofOfAccreditationExpiration)
-                            .NotNull()
-                            .WithMessage("Proof of Accreditation Expiration Date is required.");
-
                         RuleFor(document => document.AccreditationInfo.ProofOfAccreditationStatus)
                             .NotEmpty()
                             .WithMessage("Proof of Accreditation Status is required.");
@@ -356,10 +350,6 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
                 == YesNoDisclosureChoice.Yes)
             .WithMessage("Explanation for SUD Malpractice Claims History is required when Yes is selected.");
 
-        RuleFor(document => document.OrganizationDisclosuresAndAttestation.CredentialingAcknowledgement)
-            .Equal(true)
-            .WithMessage("Credentialing Attestation Acknowledgement checkbox must be checked.");
-
         RuleFor(document => document.OrganizationDisclosuresAndAttestation.AttestationSignature)
             .NotEmpty()
             .WithMessage("Authorized e-Signature is required.");
@@ -370,10 +360,6 @@ public sealed class CompleteOrganizationValidator : AbstractValidator<Organizati
         RuleFor(document => document.OrganizationPsvDetails.PsvRecordStatus)
             .Equal(OrganizationPsvStatusCode.Complete)
             .WithMessage("Organization PSV status must be Complete.");
-
-        RuleFor(document => document.OrganizationPsvDetails.PrimarySourceVerifier)
-            .NotEmpty()
-            .WithMessage("Primary Source Verifier is required.");
 
         RuleFor(document => document.OrganizationPsvDetails.VerifierAccreditingOrganization)
             .NotEmpty()

@@ -29,17 +29,22 @@ import {
   type OrganizationWizardFormValues,
 } from './organizationSchema';
 
-export function Step1OrgIdentityContacts() {
+export interface Step1OrgIdentityContactsProps {
+  onPullSalesforcePrefill?: (salesforceId: string) => void;
+}
+
+export function Step1OrgIdentityContacts({
+  onPullSalesforcePrefill,
+}: Step1OrgIdentityContactsProps = {}) {
   const {
     register,
     control,
-    getValues,
     setValue,
     formState: { errors },
   } = useFormContext<OrganizationWizardFormValues>();
   const masterData = useMasterData();
   const languageOptions = masterData.options(PICKLIST_CATEGORIES.languageSpoken);
-  const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
+  const specialtyOptions = masterData.optionsForSubCategory(PICKLIST_CATEGORIES.specialty, 'Organization');
   const contactRoleOptions = masterData.options(PICKLIST_CATEGORIES.contactPersonRole);
   const stateOptions = masterData.options(PICKLIST_CATEGORIES.usState);
   const yesNoOptions: Array<{ value: 'yes' | 'no'; label: string }> = [];
@@ -87,30 +92,16 @@ export function Step1OrgIdentityContacts() {
   const showOtherSpecialty =
     Boolean(hasSpecialtyKnownFor) &&
     Array.isArray(specialties) &&
-    specialties.includes('Other');
+    specialties.includes('Other (Specify)');
 
   const handlePullSalesforceProfile = () => {
-    const profileIdValue = (getValues('salesforceProfileId') || '').trim();
+    const profileIdValue = (salesforceProfileId || '').trim();
     if (!profileIdValue) {
       setPullNotice('Enter a Salesforce Account/Profile ID first to pull.');
       return;
     }
-    if (!getValues('legalOrganizationName').trim()) {
-      setValue(
-        'legalOrganizationName',
-        'Detroit Community Behavioral Network',
-        { shouldDirty: true },
-      );
-    }
-    if (!getValues('taxId').trim()) {
-      setValue('taxId', '38-4120987', { shouldDirty: true });
-    }
-    if (!getValues('orgNpi').trim()) {
-      setValue('orgNpi', '1780912345', { shouldDirty: true });
-    }
-    setPullNotice(
-      `Pulled latest Salesforce metadata for ${profileIdValue} into editable fields.`,
-    );
+    setPullNotice(null);
+    onPullSalesforcePrefill?.(profileIdValue);
   };
 
   return (

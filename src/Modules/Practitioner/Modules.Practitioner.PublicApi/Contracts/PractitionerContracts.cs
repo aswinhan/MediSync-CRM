@@ -54,14 +54,12 @@ public sealed record PractitionerIdentityDto(
     string FirstName,
     string? MiddleName,
     string LastName,
-    string? PreferredName,
+    string? FormerLastName,
     DateOnly? DateOfBirth,
     string? TaxIdRaw,
     string? IndividualNpi,
     bool IsMedicareProvider,
-    string? MedicareNumber,
-    string? CaqhId,
-    string? PhoneNumber);
+    string? MedicareNumber);
 
 public sealed record AddressDetailsDto(
     string? Street1,
@@ -78,7 +76,7 @@ public sealed record EducationRecordDto(
     DateOnly? GraduationDate);
 
 public sealed record PostGraduateTrainingDto(
-    string? ProgramName,
+    string? HospitalAddress,
     string? InstitutionName,
     string? TrainingType,
     string? Specialty,
@@ -100,9 +98,7 @@ public sealed record LicenseCertificationDto(
     string? BoardCertification,
     string? OtherBoardCertification,
     string? NursingCertification,
-    DateOnly? IssueDate,
     DateOnly? ExpirationDate,
-    string? IssuingState,
     string? Status,
     PractitionerDocumentReferenceDto? DocumentRef);
 
@@ -118,9 +114,6 @@ public sealed record ProfessionalBackgroundDto(
     DateOnly? MalpracticeExpirationDate,
     PractitionerDocumentReferenceDto? MalpracticeDocumentRef,
     string? MalpracticeExplanation,
-    string? MalpracticeCarrier,
-    string? MalpracticePolicyNumber,
-    string? MalpracticeCoverageAmount,
     string? CulturalCompetencyDetails = null);
 
 public sealed record WorkHistoryDto(
@@ -144,7 +137,6 @@ public sealed record DisclosuresAndAttestationsDto(
     string? HistoryOfLossOrLimitationsOfPrivileges,
     string? HistoryOfLossOrLimitationsOfPrivilegesExplanation,
     bool AppealNoticeAcknowledged,
-    bool CredentialingAcknowledgement,
     string? AttestationSignature,
     DateTime? AttestationSignedAtUtc);
 
@@ -189,7 +181,8 @@ public sealed record PsvDetailsDto(
     bool NationalSexOffenderRegistryCheck,
     PractitionerDocumentReferenceDto? NationalPsorDocumentRef,
     bool McbapVerification = false,
-    PractitionerDocumentReferenceDto? McbapDocumentRef = null);
+    PractitionerDocumentReferenceDto? McbapDocumentRef = null,
+    bool MedicareBaseEnrollment = false);
 
 public sealed record PractitionerDocumentDto(
     SubmissionDetailsDto SubmissionDetails,

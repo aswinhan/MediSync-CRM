@@ -20,13 +20,11 @@ internal static class PractitionerMappingExtensions
                 FirstName = dto.PractitionerIdentity.FirstName,
                 MiddleName = dto.PractitionerIdentity.MiddleName,
                 LastName = dto.PractitionerIdentity.LastName,
-                PreferredName = dto.PractitionerIdentity.PreferredName,
+                FormerLastName = dto.PractitionerIdentity.FormerLastName,
                 DateOfBirth = dto.PractitionerIdentity.DateOfBirth,
                 IndividualNpi = dto.PractitionerIdentity.IndividualNpi,
                 IsMedicareProvider = dto.PractitionerIdentity.IsMedicareProvider,
                 MedicareNumber = dto.PractitionerIdentity.MedicareNumber,
-                CaqhId = dto.PractitionerIdentity.CaqhId,
-                PhoneNumber = dto.PractitionerIdentity.PhoneNumber,
             },
             OfficeAddress = dto.OfficeAddress.ToDomainAddress(),
             HomeAddress = dto.HomeAddress.ToDomainAddress(),
@@ -40,7 +38,7 @@ internal static class PractitionerMappingExtensions
             }).ToList(),
             PostGraduateMedicalTrainingRecords = dto.PostGraduateMedicalTrainingRecords.Select(item => new PostGraduateTrainingItem
             {
-                ProgramName = item.ProgramName,
+                HospitalAddress = item.HospitalAddress,
                 InstitutionName = item.InstitutionName,
                 TrainingType = item.TrainingType,
                 Specialty = item.Specialty,
@@ -75,9 +73,7 @@ internal static class PractitionerMappingExtensions
                     BoardCertification = item.BoardCertification,
                     OtherBoardCertification = item.OtherBoardCertification,
                     NursingCertification = item.NursingCertification,
-                    IssueDate = item.IssueDate,
                     ExpirationDate = effectiveExpirationDate,
-                    IssuingState = item.IssuingState,
                     Status = computedStatus,
                     DocumentRef = docRef,
                 };
@@ -96,9 +92,6 @@ internal static class PractitionerMappingExtensions
                 MalpracticeExpirationDate = dto.ProfessionalBackground.MalpracticeExpirationDate,
                 MalpracticeDocumentRef = dto.ProfessionalBackground.MalpracticeDocumentRef.ToDomainDocumentRef(),
                 MalpracticeExplanation = dto.ProfessionalBackground.MalpracticeExplanation,
-                MalpracticeCarrier = dto.ProfessionalBackground.MalpracticeCarrier,
-                MalpracticePolicyNumber = dto.ProfessionalBackground.MalpracticePolicyNumber,
-                MalpracticeCoverageAmount = dto.ProfessionalBackground.MalpracticeCoverageAmount,
             },
             WorkHistory = new WorkHistorySection
             {
@@ -123,7 +116,6 @@ internal static class PractitionerMappingExtensions
                 HistoryOfLossOrLimitationsOfPrivileges = dto.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges,
                 HistoryOfLossOrLimitationsOfPrivilegesExplanation = dto.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivilegesExplanation,
                 AppealNoticeAcknowledged = dto.DisclosuresAndAttestations.AppealNoticeAcknowledged,
-                CredentialingAcknowledgement = dto.DisclosuresAndAttestations.CredentialingAcknowledgement,
                 AttestationSignature = dto.DisclosuresAndAttestations.AttestationSignature,
                 AttestationSignedAtUtc = dto.DisclosuresAndAttestations.AttestationSignedAtUtc,
             },
@@ -156,6 +148,7 @@ internal static class PractitionerMappingExtensions
             IchatDocumentRef = dto.IchatDocumentRef.ToDomainDocumentRef(),
             WorkforceBackgroundCheck = dto.WorkforceBackgroundCheck,
             WorkforceDocumentRef = dto.WorkforceDocumentRef.ToDomainDocumentRef(),
+            MedicareBaseEnrollment = dto.MedicareBaseEnrollment,
             MedicareOptOut = dto.MedicareOptOut,
             MedicareOptOutDocumentRef = dto.MedicareOptOutDocumentRef.ToDomainDocumentRef(),
             LaraUploaded = dto.LaraUploaded,
@@ -198,16 +191,14 @@ internal static class PractitionerMappingExtensions
                 document.PractitionerIdentity.FirstName,
                 document.PractitionerIdentity.MiddleName,
                 document.PractitionerIdentity.LastName,
-                document.PractitionerIdentity.PreferredName,
+                document.PractitionerIdentity.FormerLastName,
                 document.PractitionerIdentity.DateOfBirth,
                 maskedTaxId ?? (string.IsNullOrWhiteSpace(document.PractitionerIdentity.TaxIdLast4)
                     ? null
                     : $"***-**-{document.PractitionerIdentity.TaxIdLast4}"),
                 document.PractitionerIdentity.IndividualNpi,
                 document.PractitionerIdentity.IsMedicareProvider,
-                document.PractitionerIdentity.MedicareNumber,
-                document.PractitionerIdentity.CaqhId,
-                document.PractitionerIdentity.PhoneNumber),
+                document.PractitionerIdentity.MedicareNumber),
             document.OfficeAddress.ToContractAddress(),
             document.HomeAddress.ToContractAddress(),
             document.SameAsOfficeAddress,
@@ -217,7 +208,7 @@ internal static class PractitionerMappingExtensions
                 item.CollegeAddress,
                 item.GraduationDate)).ToArray(),
             document.PostGraduateMedicalTrainingRecords.Select(item => new PostGraduateTrainingDto(
-                item.ProgramName,
+                item.HospitalAddress,
                 item.InstitutionName,
                 item.TrainingType,
                 item.Specialty,
@@ -241,9 +232,7 @@ internal static class PractitionerMappingExtensions
                     item.BoardCertification,
                     item.OtherBoardCertification,
                     item.NursingCertification,
-                    item.IssueDate,
                     effectiveExpirationDate,
-                    item.IssuingState,
                     computedStatus,
                     item.DocumentRef.ToContractDocumentRef(documentSizesById));
             }).ToArray(),
@@ -259,9 +248,6 @@ internal static class PractitionerMappingExtensions
                 document.ProfessionalBackground.MalpracticeExpirationDate,
                 document.ProfessionalBackground.MalpracticeDocumentRef.ToContractDocumentRef(documentSizesById),
                 document.ProfessionalBackground.MalpracticeExplanation,
-                document.ProfessionalBackground.MalpracticeCarrier,
-                document.ProfessionalBackground.MalpracticePolicyNumber,
-                document.ProfessionalBackground.MalpracticeCoverageAmount,
                 document.ProfessionalBackground.CulturalCompetencyDetails),
             new WorkHistoryDto(
                 document.WorkHistory.FiveYearWorkHistory,
@@ -283,7 +269,6 @@ internal static class PractitionerMappingExtensions
                 document.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges,
                 document.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivilegesExplanation,
                 document.DisclosuresAndAttestations.AppealNoticeAcknowledged,
-                document.DisclosuresAndAttestations.CredentialingAcknowledgement,
                 document.DisclosuresAndAttestations.AttestationSignature,
                 document.DisclosuresAndAttestations.AttestationSignedAtUtc),
             document.PsvDetails.ToContractPsvDetails(documentSizesById));
@@ -332,7 +317,8 @@ internal static class PractitionerMappingExtensions
             section.NationalSexOffenderRegistryCheck,
             section.NationalPsorDocumentRef.ToContractDocumentRef(documentSizesById),
             section.McbapVerification,
-            section.McbapDocumentRef.ToContractDocumentRef(documentSizesById));
+            section.McbapDocumentRef.ToContractDocumentRef(documentSizesById),
+            section.MedicareBaseEnrollment);
 
     public static PractitionerSummaryDto ToSummaryDto(this PractitionerProfileEntity entity) =>
         new(

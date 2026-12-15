@@ -225,7 +225,7 @@ export function mapBackendPractitionerToFormValues(
     firstName: identity.firstName ?? '',
     middleInitial: identity.middleName ?? '',
     lastName: identity.lastName ?? '',
-    formerLastName: identity.preferredName ?? '',
+    formerLastName: identity.formerLastName ?? '',
     dateOfBirth: fromBackendDate(identity.dateOfBirth),
     taxId: !isMaskedServerTaxId && !savedMaskedTaxId ? serverTaxIdRaw : '',
     savedMaskedTaxId,
@@ -265,7 +265,7 @@ export function mapBackendPractitionerToFormValues(
       trainingType: item.trainingType ?? '',
       specialty: item.specialty ?? '',
       hospitalName: item.institutionName ?? '',
-      hospitalAddress: item.programName ?? '',
+      hospitalAddress: item.hospitalAddress ?? '',
       startDate: fromBackendDate(item.startDate),
       endDate: fromBackendDate(item.endDate),
     })),
@@ -382,8 +382,7 @@ export function mapBackendPractitionerToFormValues(
       checked: Boolean(psv.workforceBackgroundCheck),
       pdfDocument: fromDocRef(psv.workforceDocumentRef),
     },
-    medicareBaseEnrollment: false,
-    medicareBaseEnrollmentPdf: null,
+    medicareBaseEnrollment: Boolean(psv.medicareBaseEnrollment),
     medicareOptOut: {
       checked: Boolean(psv.medicareOptOut),
       pdfDocument: fromDocRef(psv.medicareOptOutDocumentRef),
@@ -464,6 +463,7 @@ export function mapFormValuesToBackendPractitionerPsv(
     workforceDocumentRef: toDocRef(
       values.workforceBackgroundCheck.pdfDocument,
     ),
+    medicareBaseEnrollment: values.medicareBaseEnrollment,
     medicareOptOut: values.medicareOptOut.checked,
     medicareOptOutDocumentRef: toDocRef(values.medicareOptOut.pdfDocument),
     laraUploaded: values.laraLicenseVerified.checked,
@@ -517,7 +517,7 @@ export function mapFormValuesToBackendPractitionerDoc(
       firstName: toNullableString(values.firstName),
       middleName: toNullableString(values.middleInitial),
       lastName: toNullableString(values.lastName),
-      preferredName: toNullableString(values.formerLastName),
+      formerLastName: toNullableString(values.formerLastName),
       dateOfBirth: toNullableDate(values.dateOfBirth),
       taxIdRaw:
         values.taxId.trim() && !values.taxId.includes('*')
@@ -526,8 +526,6 @@ export function mapFormValuesToBackendPractitionerDoc(
       individualNpi: toNullableString(values.npi),
       isMedicareProvider: values.medicareProvider,
       medicareNumber: toNullableString(values.medicareNumber),
-      caqhId: null,
-      phoneNumber: null,
     },
     officeAddress: {
       street1: toNullableString(values.officeAddress.street1),
@@ -556,7 +554,7 @@ export function mapFormValuesToBackendPractitionerDoc(
       : [],
     postGraduateMedicalTrainingRecords: values.hasPostGradTraining
       ? values.trainingRecords.map((item) => ({
-          programName: toNullableString(item.hospitalAddress),
+          hospitalAddress: toNullableString(item.hospitalAddress),
           institutionName: toNullableString(item.hospitalName),
           trainingType: toNullableString(item.trainingType),
           specialty: toNullableString(item.specialty),
@@ -585,9 +583,7 @@ export function mapFormValuesToBackendPractitionerDoc(
         boardCertification: toNullableString(item.boardCertification),
         otherBoardCertification: toNullableString(item.otherBoardCertification),
         nursingCertification: toNullableString(item.nursingCertification),
-        issueDate: null,
         expirationDate: toNullableDate(item.expirationDate),
-        issuingState: 'MI',
         status: computedStatus,
         documentRef: toDocRef(
           item.pdfDocument,
@@ -627,9 +623,6 @@ export function mapFormValuesToBackendPractitionerDoc(
         values.malpracticeStatus,
       ),
       malpracticeExplanation: toNullableString(values.malpracticeNoExplanation),
-      malpracticeCarrier: null,
-      malpracticePolicyNumber: null,
-      malpracticeCoverageAmount: null,
     },
     workHistory: {
       fiveYearWorkHistory: values.fiveYearWorkHistoryConfirmed,
@@ -666,7 +659,6 @@ export function mapFormValuesToBackendPractitionerDoc(
         values.disciplinaryActionExplanation,
       ),
       appealNoticeAcknowledged: values.appealNoticeAcknowledged,
-      credentialingAcknowledgement: values.appealNoticeAcknowledged,
       attestationSignature: toNullableString(values.applicantESignature),
       attestationSignedAtUtc: values.applicantESignature.trim()
         ? `${values.eSignatureDateIso || getTodayIsoLocal()}T00:00:00Z`

@@ -356,7 +356,7 @@ public sealed class PractitionerProfileEntity
         }
 
         if (ProfileDocument.WorkHistory.FiveYearWorkHistory &&
-            ProfileDocument.DisclosuresAndAttestations.CredentialingAcknowledgement &&
+            ProfileDocument.DisclosuresAndAttestations.AppealNoticeAcknowledged &&
             !string.IsNullOrWhiteSpace(ProfileDocument.DisclosuresAndAttestations.AttestationSignature))
         {
             completedSections++;

@@ -29,7 +29,7 @@ export function Step2EducationTraining() {
   const masterData = useMasterData();
   const degreeOptions = masterData.options(PICKLIST_CATEGORIES.degree);
   const trainingTypeOptions = masterData.options(PICKLIST_CATEGORIES.medicalTrainingType);
-  const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
+  const specialtyOptions = masterData.optionsForSubCategory(PICKLIST_CATEGORIES.specialty, 'Practitioner');
 
   const hasEducationRecords = useWatch({
     control,

@@ -143,7 +143,6 @@ public sealed class OrganizationProfileEntity
         {
             SalesforceProfileId = salesforceProfileId.Trim();
             ProfileDocument.SubmissionDetails.SalesforceProfileId = SalesforceProfileId;
-            ProfileDocument.OrganizationDetails.SalesforceProfileId = SalesforceProfileId;
         }
 
         if (syncStatus == OrganizationSyncStatus.Synced)
@@ -179,20 +178,6 @@ public sealed class OrganizationProfileEntity
         }
 
         var updatedAnySlot = false;
-
-        foreach (var location in ProfileDocument.ServiceLocations)
-        {
-            if (TryUpdateDocRef(location.FacilityLicenseDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes))
-            {
-                if (newExpirationDate.HasValue)
-                {
-                    location.FacilityLicenseExpiration = newExpirationDate;
-                }
-
-                location.FacilityLicenseStatus = newStatus;
-                updatedAnySlot = true;
-            }
-        }
 
         if (TryUpdateDocRef(
                 ProfileDocument.AccreditationInfo.ProofOfAccreditationDocumentRef,
@@ -314,8 +299,7 @@ public sealed class OrganizationProfileEntity
         var rawNpi = ProfileDocument.OrganizationDetails.OrganizationNpi?.Trim();
         OrganizationNpi = string.IsNullOrWhiteSpace(rawNpi) ? null : rawNpi;
 
-        var rawSfId = ProfileDocument.OrganizationDetails.SalesforceProfileId?.Trim()
-            ?? ProfileDocument.SubmissionDetails.SalesforceProfileId?.Trim();
+        var rawSfId = ProfileDocument.SubmissionDetails.SalesforceProfileId?.Trim();
         if (!string.IsNullOrWhiteSpace(rawSfId))
         {
             SalesforceProfileId = rawSfId;
@@ -406,7 +390,7 @@ public sealed class OrganizationProfileEntity
             completedSections++;
         }
 
-        if (ProfileDocument.OrganizationDisclosuresAndAttestation.CredentialingAcknowledgement &&
+        if (ProfileDocument.OrganizationDisclosuresAndAttestation.AppealNoticeAcknowledged &&
             !string.IsNullOrWhiteSpace(ProfileDocument.OrganizationDisclosuresAndAttestation.AttestationSignature))
         {
             completedSections++;
@@ -436,11 +420,6 @@ public sealed class OrganizationProfileEntity
             if (location.FacilityLicenseExpiration.HasValue)
             {
                 candidates.Add(location.FacilityLicenseExpiration.Value);
-            }
-
-            if (location.FacilityLicenseDocumentRef?.ExpirationDate is { } facilityDocDate)
-            {
-                candidates.Add(facilityDocDate);
             }
 
             foreach (var service in location.DirectServices)

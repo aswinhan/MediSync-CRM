@@ -173,7 +173,7 @@ export function Step3LicensesBackground() {
   const licenseCertificationTypeOptions = masterData.options(PICKLIST_CATEGORIES.licenseCertificationType);
   const laraLicenseTypeOptions = masterData.options(PICKLIST_CATEGORIES.laraLicenseType);
   const boardCertificationOptions = masterData.options(PICKLIST_CATEGORIES.boardCertification);
-  const specialtyOptions = masterData.options(PICKLIST_CATEGORIES.specialty);
+  const specialtyOptions = masterData.optionsForSubCategory(PICKLIST_CATEGORIES.specialty, 'Practitioner');
   const languageOptions = masterData.options(PICKLIST_CATEGORIES.languageSpoken);
 
   const {

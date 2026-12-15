@@ -25,8 +25,21 @@ export function useMasterData() {
     [query.data],
   );
 
+  const itemsByCategory = useMemo(
+    () => new Map((query.data ?? []).map((group) => [group.category, group.items])),
+    [query.data],
+  );
+
   return {
     ...query,
     options: (category: string) => optionsByCategory.get(category) ?? [],
+    optionsForSubCategory: (category: string, subCategory: string) =>
+      (itemsByCategory.get(category) ?? [])
+        .filter((item) => item.subCategoryOrOrg?.toLowerCase() === subCategory.toLowerCase())
+        .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }))
+        .map((item) => ({
+          value: item.code,
+          label: item.label,
+        })),
   };
 }

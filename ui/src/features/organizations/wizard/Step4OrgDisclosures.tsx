@@ -3,7 +3,6 @@ import { AlertTriangle, CheckCircle2, FileSignature, Scale } from 'lucide-react'
 import {
   ConditionalPanel,
   CustomCheckbox,
-  FormDatePicker,
   FormInput,
   StatusBadge,
 } from '../../../components/ui';
@@ -377,26 +376,15 @@ export function Step4OrgDisclosures() {
             ) : null}
           </div>
 
-          {/* Right Column: Applicant e-Signature * + Attestation Date + compact pill badge */}
+          {/* Right Column: Applicant e-Signature * + compact pill badge */}
           <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <FormInput
-                  label="Applicant e-Signature"
-                  required
-                  placeholder="e.g., Dr. Marcus Vance, Chief Executive Officer"
-                  errorMessage={errors.authorizedESignature?.message}
-                  {...register('authorizedESignature')}
-                />
-              </div>
-              <FormDatePicker
-                label="Attestation Date"
-                required
-                placeholder="MM/DD/YYYY"
-                errorMessage={errors.eSignatureDateIso?.message}
-                {...register('eSignatureDateIso')}
-              />
-            </div>
+            <FormInput
+              label="Applicant e-Signature"
+              required
+              placeholder="e.g., Dr. Marcus Vance, Chief Executive Officer"
+              errorMessage={errors.authorizedESignature?.message}
+              {...register('authorizedESignature')}
+            />
 
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle border border-border-subtle text-on-surface-muted font-label text-label-sm w-fit">
               <CheckCircle2

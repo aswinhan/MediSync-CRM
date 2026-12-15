@@ -1394,8 +1394,8 @@
     },
     {
         "Category":  "LaraLicenseType",
-        "Code":  "PA",
-        "Label":  "PA",
+        "Code":  "Physician Assistant (PA)",
+        "Label":  "Physician Assistant (PA)",
         "SubCategoryOrOrg":  null,
         "SortOrder":  15
     },
@@ -1429,8 +1429,8 @@
     },
     {
         "Category":  "LaraLicenseType",
-        "Code":  "NP",
-        "Label":  "NP",
+        "Code":  "Nurse Practitioner (NP)",
+        "Label":  "Nurse Practitioner (NP)",
         "SubCategoryOrOrg":  null,
         "SortOrder":  20
     },
@@ -2912,104 +2912,6 @@
         "SortOrder":  3
     },
     {
-        "Category":  "Specialty",
-        "Code":  "EMDR",
-        "Label":  "EMDR",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  0
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Child Psych",
-        "Label":  "Child Psych",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  1
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Adult Psych",
-        "Label":  "Adult Psych",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  2
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Co-occuring (MH \u0026 SUD)",
-        "Label":  "Co-occuring (MH \u0026 SUD)",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  2
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "infant Mental Health",
-        "Label":  "infant Mental Health",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  3
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Eating Disorders",
-        "Label":  "Eating Disorders",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  4
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Eye Movement Desensitization and Reprocessing (EMDR)",
-        "Label":  "Eye Movement Desensitization and Reprocessing (EMDR)",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  4
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Prolonged Exposure Therapy",
-        "Label":  "Prolonged Exposure Therapy",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  5
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Co-occurring ()MH \u0026 SUD) (Co-occurring ()MH \u0026 SUD))",
-        "Label":  "Co-occurring ()MH \u0026 SUD) (Co-occurring ()MH \u0026 SUD))",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  6
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Other (Specify)",
-        "Label":  "Other (Specify)",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  7
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Women\u0027s Specialty (SUD)",
-        "Label":  "Women\u0027s Specialty (SUD)",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  7
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "SUD Detox",
-        "Label":  "SUD Detox",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  8
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Opiod/Methadone Treatment Program (OTP)",
-        "Label":  "Opiod/Methadone Treatment Program (OTP)",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  9
-    },
-    {
-        "Category":  "Specialty",
-        "Code":  "Other",
-        "Label":  "Other",
-        "SubCategoryOrOrg":  null,
-        "SortOrder":  10
-    },
-    {
         "Category":  "VerifierAccreditingOrg",
         "Code":  "COA",
         "Label":  "COA",
@@ -3512,5 +3414,138 @@
         "Label":  "PsyD — Doctor of Psychology",
         "SubCategoryOrOrg":  null,
         "SortOrder":  11
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Adult Psych",
+        "Label":  "Adult Psych",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  0
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Child Psych",
+        "Label":  "Child Psych",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  1
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Co-occuring (MH \u0026 SUD)",
+        "Label":  "Co-occuring (MH \u0026 SUD)",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  2
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Eating Disorders",
+        "Label":  "Eating Disorders",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  3
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Eye Movement Desensitization and Reprocessing (EMDR)",
+        "Label":  "Eye Movement Desensitization and Reprocessing (EMDR)",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  4
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Infant Mental Health",
+        "Label":  "Infant Mental Health",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  5
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Prolonged Exposure Therapy",
+        "Label":  "Prolonged Exposure Therapy",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  6
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Women\u0027s Specialty (SUD)",
+        "Label":  "Women\u0027s Specialty (SUD)",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  7
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "SUD Detox",
+        "Label":  "SUD Detox",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  8
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Opiod/Methadone Treatment Program (OTP)",
+        "Label":  "Opiod/Methadone Treatment Program (OTP)",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  9
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Other",
+        "Label":  "Other",
+        "SubCategoryOrOrg":  "Practitioner",
+        "SortOrder":  10
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "EMDR",
+        "Label":  "EMDR",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  11
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Child Psych",
+        "Label":  "Child Psych",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  12
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Adult Psych",
+        "Label":  "Adult Psych",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  13
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Infant Mental Health",
+        "Label":  "Infant Mental Health",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  14
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Eating Disorders",
+        "Label":  "Eating Disorders",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  15
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Prolonged Exposure Therapy",
+        "Label":  "Prolonged Exposure Therapy",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  16
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Co-occurring (MH \u0026 SUD)",
+        "Label":  "Co-occurring (MH \u0026 SUD)",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  17
+    },
+    {
+        "Category":  "Specialty",
+        "Code":  "Other (Specify)",
+        "Label":  "Other (Specify)",
+        "SubCategoryOrOrg":  "Organization",
+        "SortOrder":  18
     }
 ]

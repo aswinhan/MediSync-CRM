@@ -12,6 +12,9 @@ public sealed class PatchPractitionerDraftValidator : AbstractValidator<PatchPra
             RuleFor(request => request.ProfileDocument.PractitionerIdentity.FirstName)
                 .MaximumLength(100);
 
+            RuleFor(request => request.ProfileDocument.PractitionerIdentity.MiddleName)
+                .MaximumLength(1);
+
             RuleFor(request => request.ProfileDocument.PractitionerIdentity.LastName)
                 .MaximumLength(100);
 
@@ -47,6 +50,10 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         RuleFor(document => document.PractitionerIdentity.FirstName)
             .NotEmpty()
             .MaximumLength(100);
+
+        RuleFor(document => document.PractitionerIdentity.MiddleName)
+            .MaximumLength(1)
+            .When(document => !string.IsNullOrEmpty(document.PractitionerIdentity.MiddleName));
 
         RuleFor(document => document.PractitionerIdentity.LastName)
             .NotEmpty()
@@ -139,7 +146,7 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         RuleForEach(document => document.PostGraduateMedicalTrainingRecords)
             .ChildRules(training =>
             {
-                training.RuleFor(item => item.ProgramName).NotEmpty();
+                training.RuleFor(item => item.HospitalAddress).NotEmpty();
                 training.RuleFor(item => item.InstitutionName).NotEmpty();
                 training.RuleFor(item => item.TrainingType).NotEmpty();
                 training.RuleFor(item => item.Specialty).NotEmpty();
@@ -181,6 +188,12 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
             {
                 license.RuleFor(item => item.LicenseCertificationType).IsInEnum();
                 license.RuleFor(item => item.ExpirationDate).NotNull();
+                license.RuleFor(item => item.Status)
+                    .NotEmpty()
+                    .WithMessage("License / Certification status is required.");
+                license.RuleFor(item => item.DocumentRef)
+                    .Must(HasAttachedPdf)
+                    .WithMessage("License / Certification PDF must be attached.");
 
                 license.When(
                     item => item.LicenseCertificationType == LicenseCertificationTypeCode.License,
@@ -225,12 +238,6 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                         license.RuleFor(item => item.NursingCertification)
                             .NotEmpty()
                             .WithMessage("A Nursing Certification from the MDHHS catalog is required.");
-                        license.RuleFor(item => item.Status)
-                            .NotEmpty()
-                            .WithMessage("Nursing Certification status is required.");
-                        license.RuleFor(item => item.DocumentRef)
-                            .Must(HasAttachedPdf)
-                            .WithMessage("Nursing Certification PDF must be attached.");
                     });
             });
 
@@ -244,6 +251,17 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         RuleFor(document => document.ProfessionalBackground.CulturalCompetencyTrained)
             .NotEmpty()
             .WithMessage("Cultural competency response is required.");
+        When(
+            document => string.Equals(
+                document.ProfessionalBackground.CulturalCompetencyTrained,
+                "Yes",
+                StringComparison.OrdinalIgnoreCase),
+            () =>
+            {
+                RuleFor(document => document.ProfessionalBackground.CulturalCompetencyDetails)
+                    .NotEmpty()
+                    .WithMessage("Cultural competency training details are required when trained.");
+            });
         RuleFor(document => document.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage)
             .NotEmpty()
             .WithMessage("Current Malpractice Insurance Coverage response is required.");
@@ -410,10 +428,6 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
                     .WithMessage("Explanation is required when 'History of Loss or Limitations of Privileges' is 'Yes'.");
             });
 
-        RuleFor(document => document.DisclosuresAndAttestations.CredentialingAcknowledgement)
-            .Equal(true)
-            .WithMessage("Credentialing Acknowledgement must be checked.");
-
         RuleFor(document => document.DisclosuresAndAttestations.AttestationSignature)
             .NotEmpty()
             .WithMessage("Applicant typed Attestation e-Signature is required.");
@@ -422,9 +436,6 @@ public sealed class CompletePractitionerValidator : AbstractValidator<Practition
         RuleFor(document => document.PsvDetails.PsvRecordStatus)
             .Equal(PractitionerPsvStatusCode.Complete)
             .WithMessage("Practitioner PSV status must be Complete.");
-        RuleFor(document => document.PsvDetails.PrimarySourceVerifier)
-            .NotEmpty()
-            .WithMessage("Primary Source Verifier is required.");
         RuleFor(document => document.PsvDetails.VerifierAccreditingOrganization)
             .NotEmpty()
             .WithMessage("Verifier Accrediting Organization is required.");

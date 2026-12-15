@@ -249,6 +249,40 @@ export function OrganizationWizardPage() {
     navigate(ROUTE_PATH.ORGANIZATIONS);
   }
 
+  async function handlePullPrefill(salesforceId: string) {
+    const cleanId = salesforceId.trim();
+    if (!cleanId) return;
+    setIsActionSubmitting(true);
+    try {
+      const pullResult = await credentialingApi.pullFromSalesforce(
+        'Organization',
+        cleanId,
+      );
+      if (pullResult.localProfileId) {
+        const refreshed = await credentialingApi.getOrganization(
+          pullResult.localProfileId,
+        );
+        setActiveProfileId(refreshed.data.id);
+        applyBackendDetail(refreshed.data, refreshed.etag);
+        navigate(
+          `/organizations/${refreshed.data.id}/edit?step=${activeStepNumber}`,
+          { replace: true },
+        );
+      }
+      showToast(
+        `Imported ${pullResult.providerName ?? cleanId} from Salesforce.`,
+        TOAST_VARIANT.SUCCESS,
+      );
+    } catch (error) {
+      showToast(
+        extractApiErrorMessage(error, 'Could not import profile from Salesforce.'),
+        TOAST_VARIANT.ERROR,
+      );
+    } finally {
+      setIsActionSubmitting(false);
+    }
+  }
+
   async function handleMarkCompleted() {
     if (!activeProfileId) return;
     setIsActionSubmitting(true);
@@ -430,7 +464,11 @@ export function OrganizationWizardPage() {
             className="flex flex-col gap-6"
             noValidate
           >
-            {activeStepNumber === 1 ? <Step1OrgIdentityContacts /> : null}
+            {activeStepNumber === 1 ? (
+              <Step1OrgIdentityContacts
+                onPullSalesforcePrefill={(sfId) => void handlePullPrefill(sfId)}
+              />
+            ) : null}
             {activeStepNumber === 2 ? <Step2ServiceLocations /> : null}
             {activeStepNumber === 3 ? <Step3AccreditationDocs /> : null}
             {activeStepNumber === 4 ? <Step4OrgDisclosures /> : null}

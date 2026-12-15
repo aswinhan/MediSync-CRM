@@ -66,14 +66,12 @@ export interface BackendPractitionerIdentityDto {
   firstName: string | null;
   middleName: string | null;
   lastName: string | null;
-  preferredName: string | null;
+  formerLastName: string | null;
   dateOfBirth: string | null;
   taxIdRaw: string | null;
   individualNpi: string | null;
   isMedicareProvider: boolean;
   medicareNumber: string | null;
-  caqhId: string | null;
-  phoneNumber: string | null;
 }
 
 export interface BackendAddressDetailsDto {
@@ -93,7 +91,7 @@ export interface BackendEducationRecordDto {
 }
 
 export interface BackendPostGraduateTrainingDto {
-  programName: string | null;
+  hospitalAddress: string | null;
   institutionName: string | null;
   trainingType: string | null;
   specialty: string | null;
@@ -117,9 +115,7 @@ export interface BackendLicenseCertificationDto {
   boardCertification: string | null;
   otherBoardCertification: string | null;
   nursingCertification: string | null;
-  issueDate: string | null;
   expirationDate: string | null;
-  issuingState: string | null;
   status: string | null;
   documentRef: BackendDocumentReferenceDto | null;
 }
@@ -137,9 +133,6 @@ export interface BackendProfessionalBackgroundDto {
   malpracticeExpirationDate: string | null;
   malpracticeDocumentRef: BackendDocumentReferenceDto | null;
   malpracticeExplanation: string | null;
-  malpracticeCarrier: string | null;
-  malpracticePolicyNumber: string | null;
-  malpracticeCoverageAmount: string | null;
 }
 
 export interface BackendWorkHistoryDto {
@@ -164,7 +157,6 @@ export interface BackendDisclosuresAndAttestationsDto {
   historyOfLossOrLimitationsOfPrivileges: string | null;
   historyOfLossOrLimitationsOfPrivilegesExplanation: string | null;
   appealNoticeAcknowledged: boolean;
-  credentialingAcknowledgement: boolean;
   attestationSignature: string | null;
   attestationSignedAtUtc: string | null;
 }
@@ -184,6 +176,7 @@ export interface BackendPsvDetailsDto {
   ichatDocumentRef: BackendDocumentReferenceDto | null;
   workforceBackgroundCheck: boolean;
   workforceDocumentRef: BackendDocumentReferenceDto | null;
+  medicareBaseEnrollment?: boolean;
   medicareOptOut: boolean;
   medicareOptOutDocumentRef: BackendDocumentReferenceDto | null;
   laraUploaded: boolean;
@@ -265,9 +258,13 @@ export interface BackendOrganizationSummaryDto {
   updatedAtUtc: string | null;
 }
 
+export interface BackendOrganizationSubmissionDetailsDto {
+  submittedByEmail: string | null;
+  salesforceProfileId: string | null;
+}
+
 export interface BackendOrganizationDetailsSectionDto {
   legalOrganizationName: string | null;
-  salesforceProfileId: string | null;
   taxIdRaw: string | null;
   organizationNpi: string | null;
   groupAffiliation: string | null;
@@ -316,7 +313,6 @@ export interface BackendServiceLocationDto {
   facilityLicenseNumber: string | null;
   facilityLicenseExpiration: string | null;
   facilityLicenseStatus: string | null;
-  facilityLicenseDocumentRef: BackendDocumentReferenceDto | null;
   directServices: BackendDirectServiceDto[];
 }
 
@@ -369,9 +365,8 @@ export interface BackendOrganizationDisclosuresSectionDto {
   orgDefendantSudPayment50kExplanation: string | null;
   orgMalpracticeClaimsSud: number | string;
   orgMalpracticeClaimsSudExplanation: string | null;
-  credentialingAcknowledgement: boolean;
   attestationSignature: string | null;
-  attestationDate: string | null;
+  attestationSignedAtUtc?: string | null;
 }
 
 export interface BackendOrganizationPsvSectionDto {
@@ -404,7 +399,7 @@ export interface BackendOrganizationPsvSectionDto {
 }
 
 export interface BackendOrganizationDocumentDto {
-  submissionDetails: BackendSubmissionDetailsDto;
+  submissionDetails: BackendOrganizationSubmissionDetailsDto;
   organizationDetails: BackendOrganizationDetailsSectionDto;
   officeAddress: BackendAddressDetailsDto;
   credentialingContacts: BackendCredentialingContactDto[];

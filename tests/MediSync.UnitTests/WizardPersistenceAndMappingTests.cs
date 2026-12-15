@@ -49,9 +49,7 @@ public sealed class WizardPersistenceAndMappingTests
                     LicenseCertificationTypeCode.License,
                     "Social Worker",
                     null, null, null, null,
-                    new DateOnly(2020, 1, 1),
                     new DateOnly(2025, 12, 31),
-                    "MI",
                     "Active", // Stale manual value must be overwritten server-side
                     new PractitionerDocumentReferenceDto(Guid.NewGuid(), "expired.pdf", new DateOnly(2025, 12, 31), "Active")),
                 new LicenseCertificationDto(
@@ -59,9 +57,7 @@ public sealed class WizardPersistenceAndMappingTests
                     null, null,
                     "ABPN",
                     null, null,
-                    null,
                     null, // Falls back to DocumentRef.ExpirationDate
-                    "MI",
                     "Expired", // Stale manual value must be overwritten server-side
                     new PractitionerDocumentReferenceDto(Guid.NewGuid(), "active.pdf", today, "Expired")),
             ],

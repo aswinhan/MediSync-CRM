@@ -1,6 +1,5 @@
 import type { FieldPath } from 'react-hook-form';
 import type { AttachedPdfFile } from '../../../components/ui';
-import { getTodayIsoLocal } from '../../../utils/dateFormat';
 import {
   normalizeProfileStatusLabel,
   normalizePsvStatusLabel,
@@ -215,7 +214,6 @@ export function mapBackendOrganizationToFormValues(
     salesforceProfileId:
       detail.salesforceProfileId ??
       doc.submissionDetails.salesforceProfileId ??
-      org.salesforceProfileId ??
       '',
     taxId: !isMaskedServerTaxId && !savedMaskedTaxId ? serverTaxIdRaw : '',
     savedMaskedTaxId,
@@ -338,8 +336,6 @@ export function mapBackendOrganizationToFormValues(
     malpracticeClaimsHistoryExplanation:
       disc.orgMalpracticeClaimsSudExplanation ?? '',
     authorizedESignature: disc.attestationSignature ?? '',
-    eSignatureDateIso:
-      fromBackendDate(disc.attestationDate) || defaults.eSignatureDateIso,
 
     psvId: psv.psvId || defaults.psvId,
     psvType: psv.psvType || 'Cred',
@@ -375,15 +371,11 @@ export function mapBackendOrganizationToFormValues(
     psvLaraLicenseType: psv.laraLicenseType ?? '',
     psvLaraLicensePdf: fromDocRef(psv.laraDocumentRef),
     proofOfAccreditationVerified: Boolean(psv.proofOfAccreditationVerified),
-    proofOfAccreditationVerifiedPdf: null,
     disciplinaryStatusChecked: Boolean(psv.disciplinaryStatusChecked),
-    disciplinaryStatusCheckedPdf: null,
     orgLiabilityClaimsVerified: Boolean(psv.orgLiabilityClaimsVerified),
-    orgLiabilityClaimsVerifiedPdf: null,
     onSiteQualityAssessmentCompleted: Boolean(
       psv.onSiteQualityAssessmentCompleted,
     ),
-    onSiteQualityAssessmentPdf: null,
   };
 }
 
@@ -433,13 +425,11 @@ export function mapFormValuesToBackendOrganizationDoc(
 ): BackendOrganizationDocumentDto {
   return {
     submissionDetails: {
-      submissionDate: getTodayIsoLocal(),
       submittedByEmail: toNullableString(values.primaryEmail),
       salesforceProfileId: toNullableString(values.salesforceProfileId),
     },
     organizationDetails: {
       legalOrganizationName: toNullableString(values.legalOrganizationName),
-      salesforceProfileId: toNullableString(values.salesforceProfileId),
       taxIdRaw:
         values.taxId.trim() && !values.taxId.includes('*')
           ? toNullableString(values.taxId.replace(/\D/g, ''))
@@ -493,7 +483,6 @@ export function mapFormValuesToBackendOrganizationDoc(
         location.facilityLicenseExpirationDate,
       ),
       facilityLicenseStatus: location.facilityLicenseStatus,
-      facilityLicenseDocumentRef: null,
       directServices: location.directServices.map((svc) => ({
         serviceListingId: toNullableString(svc.serviceName),
         serviceName:
@@ -576,9 +565,10 @@ export function mapFormValuesToBackendOrganizationDoc(
       orgMalpracticeClaimsSudExplanation: toNullableString(
         values.malpracticeClaimsHistoryExplanation,
       ),
-      credentialingAcknowledgement: values.appealNoticeAcknowledged,
       attestationSignature: toNullableString(values.authorizedESignature),
-      attestationDate: toNullableDate(values.eSignatureDateIso),
+      attestationSignedAtUtc: values.authorizedESignature.trim()
+        ? new Date().toISOString()
+        : null,
     },
     organizationPsvDetails: mapFormValuesToBackendOrganizationPsv(values),
   };

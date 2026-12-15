@@ -188,15 +188,18 @@ public sealed class SalesforceCompositeEngine(
         var profileRecordTypeId = ResolveRecordTypeId(recordTypes, "Credentialing_Profile__c", "Practitioner");
         var licenseRecordTypeId = PractitionerLicenseRecordTypeId;
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var malpracticeStatus = string.Equals(doc.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage, "Yes", StringComparison.OrdinalIgnoreCase) &&
+            doc.ProfessionalBackground.MalpracticeExpirationDate.HasValue
+                ? (doc.ProfessionalBackground.MalpracticeExpirationDate.Value < today ? "Expired" : "Active")
+                : null;
+
         var profileSObject = new SalesforceCredentialingProfileSObject
         {
             Attributes = new SalesforceSObjectTypeDescriptor { Type = "Credentialing_Profile__c" },
             RecordTypeId = profileRecordTypeId,
-            ProviderName = snapshot.DisplayName,
-            TaxId = snapshot.TaxIdDecrypted,
-            IndividualNpi = snapshot.NpiNumber,
-            CaqhId = doc.PractitionerIdentity.CaqhId,
-            Phone = doc.PractitionerIdentity.PhoneNumber,
+            TaxId = ParseNumericOrNull(snapshot.TaxIdDecrypted),
+            PractitionerNpi = doc.PractitionerIdentity.IndividualNpi ?? snapshot.NpiNumber,
             CulturalCompetenciesPicklist = doc.ProfessionalBackground.CulturalCompetencyTrained,
             CulturalCompetences = !string.IsNullOrWhiteSpace(doc.ProfessionalBackground.CulturalCompetencyDetails)
                 ? doc.ProfessionalBackground.CulturalCompetencyDetails
@@ -216,26 +219,26 @@ public sealed class SalesforceCompositeEngine(
 
         AddProfileField(profileSObject, "Submission_Date__c", doc.SubmissionDetails.SubmissionDate);
         AddProfileField(profileSObject, "First_Name__c", doc.PractitionerIdentity.FirstName);
-        AddProfileField(profileSObject, "Middle_Name__c", doc.PractitionerIdentity.MiddleName);
+        AddProfileField(profileSObject, "Middle_Initial__c", doc.PractitionerIdentity.MiddleName);
         AddProfileField(profileSObject, "Last_Name__c", doc.PractitionerIdentity.LastName);
+        AddProfileField(profileSObject, "Former_Last_Name__c", doc.PractitionerIdentity.FormerLastName);
         AddProfileField(profileSObject, "Date_of_Birth__c", doc.PractitionerIdentity.DateOfBirth);
-        AddProfileField(profileSObject, "Practitioner_NPI__c", doc.PractitionerIdentity.IndividualNpi);
         AddProfileField(profileSObject, "Medicare_Provider__c", doc.PractitionerIdentity.IsMedicareProvider);
-        AddProfileField(profileSObject, "Medicare_Number__c", doc.PractitionerIdentity.MedicareNumber);
-        AddProfileField(profileSObject, "Tax_ID__c", snapshot.TaxIdDecrypted);
-        AddProfileField(profileSObject, "Office_Street_2__c", doc.OfficeAddress.Street2);
-        AddProfileField(profileSObject, "Home_Street_1__c", doc.HomeAddress.Street1);
-        AddProfileField(profileSObject, "Home_Street_2__c", doc.HomeAddress.Street2);
-        AddProfileField(profileSObject, "Home_City__c", doc.HomeAddress.City);
-        AddProfileField(profileSObject, "Home_State__c", doc.HomeAddress.State);
-        AddProfileField(profileSObject, "Home_Zip__c", doc.HomeAddress.ZipCode);
-        AddProfileField(profileSObject, "Home_County__c", doc.HomeAddress.County);
-        AddProfileField(profileSObject, "Specialties__c", string.Join(';', doc.ProfessionalBackground.Specialties));
+        AddNumericOrStringProfileField(profileSObject, "Medicare_Number__c", doc.PractitionerIdentity.MedicareNumber);
+        AddProfileField(profileSObject, "Office_Address_Street_2__c", doc.OfficeAddress.Street2);
+        AddProfileField(profileSObject, "Home_Address_Street_1__c", doc.HomeAddress.Street1);
+        AddProfileField(profileSObject, "Home_Address_Street_2__c", doc.HomeAddress.Street2);
+        AddProfileField(profileSObject, "Home_Address_City__c", doc.HomeAddress.City);
+        AddProfileField(profileSObject, "Home_Address_State__c", doc.HomeAddress.State);
+        AddProfileField(profileSObject, "Home_Address_Zipcode__c", doc.HomeAddress.ZipCode);
+        AddProfileField(profileSObject, "Home_Address_County__c", doc.HomeAddress.County);
+        AddProfileField(profileSObject, "Specialties__c", JoinMultiPicklist(doc.ProfessionalBackground.Specialties));
         AddProfileField(profileSObject, "Other_Specialty__c", doc.ProfessionalBackground.OtherSpecialty);
-        AddProfileField(profileSObject, "Languages_Spoken__c", string.Join(';', doc.ProfessionalBackground.LanguagesSpoken));
+        AddProfileField(profileSObject, "Languages_Spoken__c", JoinMultiPicklist(doc.ProfessionalBackground.LanguagesSpoken));
         AddProfileField(profileSObject, "Certificate_of_Liability__c", doc.ProfessionalBackground.CertificateOfLiability);
         AddProfileField(profileSObject, "Certificate_of_Liability_Expiration_Date__c", doc.ProfessionalBackground.CertificateOfLiabilityExpirationDate);
         AddProfileField(profileSObject, "Current_Malpractice_Insurance_Coverage__c", doc.ProfessionalBackground.CurrentMalpracticeInsuranceCoverage);
+        AddProfileField(profileSObject, "Malpractice_Insurance_Coverage_Status__c", malpracticeStatus);
         AddProfileField(profileSObject, "Explanation_Current_Malpractice__c", doc.ProfessionalBackground.MalpracticeExplanation);
         AddProfileField(profileSObject, "Five_year_work_history__c", doc.WorkHistory.FiveYearWorkHistory);
         AddProfileField(profileSObject, "X6_month_gap_in_employment_since_profess__c", doc.WorkHistory.SixMonthEmploymentGap);
@@ -245,12 +248,12 @@ public sealed class SalesforceCompositeEngine(
         AddProfileField(profileSObject, "X6_Month_Gap_Reason__c", doc.WorkHistory.GapReason);
         AddProfileField(profileSObject, "Please_acknowledge_If_denied_credential__c", doc.DisclosuresAndAttestations.AppealNoticeAcknowledged);
         AddProfileField(profileSObject, "Can_you_perform_the_essential_duties_of__c", doc.DisclosuresAndAttestations.CanPerformEssentialDuties);
-        AddProfileField(profileSObject, "Can_you_perform_the_essential_duties_explanation__c", doc.DisclosuresAndAttestations.CanPerformEssentialDutiesReason);
+        AddProfileField(profileSObject, "Reason_for_inability_to_perform_essentia__c", doc.DisclosuresAndAttestations.CanPerformEssentialDutiesReason);
         AddProfileField(profileSObject, "Lack_of_present_illegal_drug_use__c", doc.DisclosuresAndAttestations.LackOfPresentIllegalDrugUse);
         AddProfileField(profileSObject, "History_of_loss_of_license__c", doc.DisclosuresAndAttestations.HistoryOfLossOfLicense);
         AddProfileField(profileSObject, "History_of_felony_convictions__c", doc.DisclosuresAndAttestations.HistoryOfFelonyConvictions);
         AddProfileField(profileSObject, "History_of_loss_or_limitations_of_privil__c", doc.DisclosuresAndAttestations.HistoryOfLossOrLimitationsOfPrivileges);
-        AddProfileField(profileSObject, "Attestation_by_the_applicant_of_the_corr__c", doc.DisclosuresAndAttestations.CredentialingAcknowledgement);
+        AddProfileField(profileSObject, "Attestation_by_the_applicant_of_the_corr__c", doc.DisclosuresAndAttestations.AttestationSignature);
 
         var childOperations = new List<(string ReferenceId, string ObjectApiName, SalesforceSObjectPayload Payload)>();
 
@@ -265,9 +268,9 @@ public sealed class SalesforceCompositeEngine(
                     Attributes = new SalesforceSObjectTypeDescriptor { Type = "Education__c" },
                     CredentialingProfileFk = profileRefToken,
                     Degree = edu.Degree,
-                    InstitutionName = edu.CollegeName,
-                    InstitutionLocation = edu.CollegeAddress,
-                    DateCompleted = edu.GraduationDate?.ToString("yyyy-MM-dd"),
+                    CollegeName = edu.CollegeName,
+                    CollegeAddress = edu.CollegeAddress,
+                    GraduationDate = edu.GraduationDate?.ToString("yyyy-MM-dd"),
                 }));
         }
 
@@ -282,11 +285,11 @@ public sealed class SalesforceCompositeEngine(
                     Attributes = new SalesforceSObjectTypeDescriptor { Type = "Post_Graduate_Medical_Training__c" },
                     CredentialingProfileFk = profileRefToken,
                     TrainingType = training.TrainingType,
-                    FacilityName = training.InstitutionName,
-                    Address = training.ProgramName,
+                    HospitalName = training.InstitutionName,
+                    HospitalAddress = training.HospitalAddress,
                     Specialty = training.Specialty,
                     StartDate = training.StartDate?.ToString("yyyy-MM-dd"),
-                    CompletionDate = training.EndDate?.ToString("yyyy-MM-dd"),
+                    EndDate = training.EndDate?.ToString("yyyy-MM-dd"),
                 }));
         }
 
@@ -301,15 +304,13 @@ public sealed class SalesforceCompositeEngine(
                     Attributes = new SalesforceSObjectTypeDescriptor { Type = "Hospital_Affiliations__c" },
                     CredentialingProfileFk = profileRefToken,
                     HospitalName = hospital.HospitalName,
-                    Location = hospital.HospitalAddress,
-                    PrivilegeStatus = hospital.Category,
+                    HospitalAddress = hospital.HospitalAddress,
+                    CategoryOfMembership = hospital.Category,
                     StartDate = hospital.StartDate?.ToString("yyyy-MM-dd"),
-                    EndDate = hospital.EndDate?.ToString("yyyy-MM-dd"),
-                    CurrentlyAffiliated = hospital.IsCurrentAffiliation,
+                    EndDate = hospital.IsCurrentAffiliation ? null : hospital.EndDate?.ToString("yyyy-MM-dd"),
                 }));
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         for (var index = 0; index < doc.LicensesAndCertifications.Count; index++)
         {
             var license = doc.LicensesAndCertifications[index];
@@ -326,16 +327,13 @@ public sealed class SalesforceCompositeEngine(
                     Attributes = new SalesforceSObjectTypeDescriptor { Type = "Practitioner_Licenses_Certifications__c" },
                     CredentialingProfileFk = profileRefToken,
                     RecordTypeId = licenseRecordTypeId,
-                    LicenseCertificationType = license.LicenseCertificationType.ToString(),
+                    LicenseCertificationType = FormatLicenseCertificationType(license.LicenseCertificationType),
                     LaraLicenseType = license.LaraLicenseType,
                     OtherLicenseType = license.OtherLicenseType,
                     BoardCertification = license.BoardCertification,
                     OtherBoardCertification = license.OtherBoardCertification,
                     NursingCertification = license.NursingCertification,
-                    IssueDate = license.IssueDate?.ToString("yyyy-MM-dd"),
-                    IssuingState = license.IssuingState,
                     ExpirationDate = effectiveExpirationDate?.ToString("yyyy-MM-dd"),
-                    Status = computedLicenseStatus,
                     LicenseCertificationStatus = computedLicenseStatus,
                     FileUploaded = license.DocumentRef?.DocumentId.HasValue == true,
                 }));
@@ -345,7 +343,10 @@ public sealed class SalesforceCompositeEngine(
         {
             Attributes = new SalesforceSObjectTypeDescriptor { Type = "Primary_Source_Verification__c" },
             CredentialingProfileFk = profileRefToken,
-            PsvStatus = doc.PsvDetails.PsvRecordStatus.ToString(),
+            Cvo = true,
+            PsvStatus = FormatPractitionerPsvStatus(doc.PsvDetails.PsvRecordStatus),
+            CreationDate = doc.PsvDetails.PsvCreationDate?.ToString("yyyy-MM-dd"),
+            CompletionDate = doc.PsvDetails.PsvCompletionDate?.ToString("yyyy-MM-dd"),
             PrimarySourceVerifier = doc.PsvDetails.PrimarySourceVerifier,
             VerifiersCredentialingOrganization = doc.PsvDetails.VerifierAccreditingOrganization,
             MdhhsSanctionedProviderCheck = doc.PsvDetails.MdhhsSanctionedProviderCheck,
@@ -353,6 +354,7 @@ public sealed class SalesforceCompositeEngine(
             SamGovCheck = doc.PsvDetails.SamGovCheck,
             IChatBackgroundCheck = doc.PsvDetails.IchatBackgroundCheck,
             WorkforceBackgroundCheck = doc.PsvDetails.WorkforceBackgroundCheck,
+            MedicareBaseEnrollment = doc.PsvDetails.MedicareBaseEnrollment,
             LaraUploaded = doc.PsvDetails.LaraUploaded,
             LaraLicenseType = doc.PsvDetails.LaraLicenseType,
             OtherAccreditingOrganization = doc.PsvDetails.OtherAccreditingOrganization,
@@ -365,7 +367,6 @@ public sealed class SalesforceCompositeEngine(
             McbapVerification = doc.PsvDetails.McbapVerification,
             MiPublicSexOffenderRegistryCheck = doc.PsvDetails.MiPublicSexOffenderRegistryCheck,
             NationalSexOffenderRegistryCheck = doc.PsvDetails.NationalSexOffenderRegistryCheck,
-            AttachmentsFinalized = totalRawPdfBytes <= MaxInlinePayloadBytes,
         };
 
         var existingPsvResult = await ResolveExistingPsvIdAsync(environment, sfProfileId, cancellationToken);
@@ -487,20 +488,18 @@ public sealed class SalesforceCompositeEngine(
 
         var profileRecordTypeId = ResolveRecordTypeId(recordTypes, "Credentialing_Profile__c", "Organization");
 
+        var docs = doc.OrganizationDocuments;
         var profileSObject = new SalesforceCredentialingProfileSObject
         {
             Attributes = new SalesforceSObjectTypeDescriptor { Type = "Credentialing_Profile__c" },
             RecordTypeId = profileRecordTypeId,
-            LegalOrganizationName = snapshot.LegalOrganizationName,
-            TaxId = snapshot.DecryptedTaxId,
-            OrganizationNpi = snapshot.OrganizationNpi,
+            TaxId = ParseNumericOrNull(snapshot.DecryptedTaxId),
+            OrganizationNpi = ParseNumericOrNull(doc.OrganizationDetails.OrganizationNpi ?? snapshot.OrganizationNpi),
             Email = doc.OrganizationDetails.PrimaryEmail,
-            Phone = doc.OrganizationDetails.OfficePhone,
             Website = doc.OrganizationDetails.Website,
             CulturalCompetences = doc.OrganizationDetails.CulturalCompetencyTrained ? "Yes" : "No",
-            HasTheOrganizationSanctionsMedicare = doc.OrganizationDisclosuresAndAttestation.OrgMedicareSanctionsExplanation,
-            CyberLiabilityExpirationIfApplicable = doc.OrganizationDocuments.CyberLiabilityApplicable
-                ? doc.OrganizationDocuments.CyberLiability.ExpirationDate?.ToString("yyyy-MM-dd")
+            CyberLiabilityExpirationIfApplicable = docs.CyberLiabilityApplicable
+                ? docs.CyberLiability.ExpirationDate?.ToString("yyyy-MM-dd")
                 : null,
             CompleteChangeLog = changeLog,
             OfficeStreet1 = doc.OfficeAddress.Street1,
@@ -510,37 +509,70 @@ public sealed class SalesforceCompositeEngine(
             OfficeCounty = doc.OfficeAddress.County,
         };
 
-        AddProfileField(profileSObject, "Tax_ID__c", snapshot.DecryptedTaxId);
-        AddProfileField(profileSObject, "Email__c", doc.OrganizationDetails.PrimaryEmail);
-        AddProfileField(profileSObject, "Specialty__c", string.Join(';', doc.OrganizationDetails.Specialties));
+        AddProfileField(profileSObject, "Group_Affiliation__c", doc.OrganizationDetails.GroupAffiliation);
+        AddProfileField(profileSObject, "Please_indicate_if_you_have_a_speciality__c", doc.OrganizationDetails.HasSpecialtyKnownFor);
+        AddProfileField(profileSObject, "Specialty__c", JoinMultiPicklist(doc.OrganizationDetails.Specialties));
         AddProfileField(profileSObject, "Specialty_Other__c", doc.OrganizationDetails.SpecialtyOther);
-        AddProfileField(profileSObject, "Languages_Spoken__c", string.Join(';', doc.OrganizationDetails.LanguagesSpoken));
+        AddProfileField(profileSObject, "Enrollment_in_Medicaid__c", doc.OrganizationDetails.MedicaidEnrolled);
+        AddProfileField(profileSObject, "Enrollment_in_Medicare__c", doc.OrganizationDetails.MedicareEnrolled);
+        AddProfileField(profileSObject, "Languages_Spoken__c", JoinMultiPicklist(doc.OrganizationDetails.LanguagesSpoken));
         AddProfileField(profileSObject, "Cultural_Competencies_Picklist__c", doc.OrganizationDetails.CulturalCompetencyTrained ? "Yes" : "No");
+        AddProfileField(profileSObject, "Please_indicate_whether_interpretation_s__c", doc.OrganizationDetails.InterpretationServicesOffered);
         AddProfileField(profileSObject, "Office_Phone_Number__c", doc.OrganizationDetails.OfficePhone);
-        AddProfileField(profileSObject, "Office_Street_2__c", doc.OfficeAddress.Street2);
+        AddProfileField(profileSObject, "Office_Secondary_Phone_Number__c", doc.OrganizationDetails.OfficeSecondaryPhone);
+        AddProfileField(profileSObject, "Office_Fax_Number__c", doc.OrganizationDetails.OfficeFax);
+        AddProfileField(profileSObject, "Office_Address_Street_2__c", doc.OfficeAddress.Street2);
+        AddProfileField(profileSObject, "Is_the_organization_accredited__c", doc.AccreditationInfo.IsOrganizationAccredited || doc.OrganizationDetails.IsOrganizationAccredited);
         AddProfileField(profileSObject, "Accrediting_Body__c", doc.AccreditationInfo.AccreditingBody);
         AddProfileField(profileSObject, "Accrediting_Body_Other__c", doc.AccreditationInfo.AccreditingBodyOther);
-        AddProfileField(profileSObject, "Is_the_organization_accredited__c", doc.AccreditationInfo.IsOrganizationAccredited);
         AddProfileField(profileSObject, "Accreditation_Start__c", doc.AccreditationInfo.AccreditationStartDate);
         AddProfileField(profileSObject, "Accreditation_End__c", doc.AccreditationInfo.AccreditationEndDate);
-        AddProfileField(profileSObject, "Proof_of_Accreditation_Expiration__c", doc.AccreditationInfo.ProofOfAccreditationExpiration);
         AddProfileField(profileSObject, "When_was_the_last_accreditation_survey__c", doc.AccreditationInfo.LastAccreditationSurveyDate);
         AddProfileField(profileSObject, "Proof_of_Accreditation__c", doc.AccreditationInfo.ProofOfAccreditation);
-        AddProfileField(profileSObject, "Cyber_Liability_if_applicable__c", doc.OrganizationDocuments.CyberLiabilityApplicable);
-        AddProfileField(profileSObject, "Five_year_history_org_liability__c", doc.OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaims.ToString());
-        AddProfileField(profileSObject, "Five_year_history_org_liability_explanation__c", doc.OrganizationDisclosuresAndAttestation.FiveYearOrgLiabilityClaimsExplanation);
-        AddProfileField(profileSObject, "Action_pending_org_license__c", doc.OrganizationDisclosuresAndAttestation.ActionPendingOrgLicense.ToString());
-        AddProfileField(profileSObject, "Action_pending_org_license_explanation__c", doc.OrganizationDisclosuresAndAttestation.ActionPendingOrgLicenseExplanation);
-        AddProfileField(profileSObject, "Org_accreditation_limited__c", doc.OrganizationDisclosuresAndAttestation.OrgAccreditationRevokedOrLimited.ToString());
-        AddProfileField(profileSObject, "Org_accreditation_limited_explanation__c", doc.OrganizationDisclosuresAndAttestation.OrgAccreditationRevokedOrLimitedExplanation);
-        AddProfileField(profileSObject, "Action_pending_current_accreditation__c", doc.OrganizationDisclosuresAndAttestation.ActionPendingCurrentAccreditation.ToString());
-        AddProfileField(profileSObject, "Action_pending_current_accreditation_explanation__c", doc.OrganizationDisclosuresAndAttestation.ActionPendingCurrentAccreditationExplanation);
-        AddProfileField(profileSObject, "Org_medicaid_sanctions__c", doc.OrganizationDisclosuresAndAttestation.OrgMedicaidSanctions.ToString());
-        AddProfileField(profileSObject, "Org_medicare_sanctions__c", doc.OrganizationDisclosuresAndAttestation.OrgMedicareSanctions.ToString());
-        AddProfileField(profileSObject, "Org_insurance_initially_refused__c", doc.OrganizationDisclosuresAndAttestation.OrgInsuranceInitiallyRefused.ToString());
-        AddProfileField(profileSObject, "Org_defendant_SUD_payment__c", doc.OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50k.ToString());
-        AddProfileField(profileSObject, "Org_malpractice_claims_SUD__c", doc.OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSud.ToString());
-        AddProfileField(profileSObject, "Attestation_by_the_applicant_of_the_corr__c", doc.OrganizationDisclosuresAndAttestation.CredentialingAcknowledgement);
+        AddProfileField(profileSObject, "Proof_of_Accreditation_Expiration__c", doc.AccreditationInfo.ProofOfAccreditationExpiration);
+        AddProfileField(profileSObject, "Proof_of_Accreditation_Status__c", doc.AccreditationInfo.ProofOfAccreditationStatus);
+        AddProfileField(profileSObject, "W9__c", docs.W9.DocumentRef is not null);
+        AddProfileField(profileSObject, "W9_Expiration__c", docs.W9.ExpirationDate);
+        AddProfileField(profileSObject, "W9_Status__c", docs.W9.Status);
+        AddProfileField(profileSObject, "Disclosure_Form__c", docs.DisclosureForm.ExpirationDate);
+        AddProfileField(profileSObject, "Disclosure_Form_Expiration__c", docs.DisclosureForm.ExpirationDate);
+        AddProfileField(profileSObject, "Disclosure_Form_Status__c", docs.DisclosureForm.Status);
+        AddProfileField(profileSObject, "Professional_Liability__c", docs.ProfessionalLiability.DocumentRef is not null);
+        AddProfileField(profileSObject, "Professional_Liability_Expiration__c", docs.ProfessionalLiability.ExpirationDate);
+        AddProfileField(profileSObject, "Professional_Liability_Status__c", docs.ProfessionalLiability.Status);
+        AddProfileField(profileSObject, "Commercial_Liability__c", docs.CommercialLiability.DocumentRef is not null);
+        AddProfileField(profileSObject, "Commercial_Liability_Expiration__c", docs.CommercialLiability.ExpirationDate);
+        AddProfileField(profileSObject, "Commercial_Liability_Status__c", docs.CommercialLiability.Status);
+        AddProfileField(profileSObject, "Workers_Compensation__c", docs.WorkersCompensation.DocumentRef is not null);
+        AddProfileField(profileSObject, "Workers_Compensation_Expiration__c", docs.WorkersCompensation.ExpirationDate);
+        AddProfileField(profileSObject, "Workers_Compensation_Status__c", docs.WorkersCompensation.Status);
+        AddProfileField(profileSObject, "Cyber_Liability_if_applicable__c", docs.CyberLiabilityApplicable);
+        if (docs.CyberLiabilityApplicable)
+        {
+            AddProfileField(profileSObject, "Cyber_Liability_Status_if_applicable__c", docs.CyberLiability.Status);
+        }
+
+        var disclosures = doc.OrganizationDisclosuresAndAttestation;
+        AddProfileField(profileSObject, "Please_acknowledge_If_denied_credential__c", disclosures.AppealNoticeAcknowledged);
+        AddProfileField(profileSObject, "Five_year_history_org_liability__c", FormatThreeOptionDisclosure(disclosures.FiveYearOrgLiabilityClaims));
+        AddProfileField(profileSObject, "Explanation_five_year_history__c", disclosures.FiveYearOrgLiabilityClaimsExplanation);
+        AddProfileField(profileSObject, "Action_pending_org_license__c", disclosures.ActionPendingOrgLicense.ToString());
+        AddProfileField(profileSObject, "Explanation_org_license__c", disclosures.ActionPendingOrgLicenseExplanation);
+        AddProfileField(profileSObject, "Org_accreditation_limited__c", FormatThreeOptionDisclosure(disclosures.OrgAccreditationRevokedOrLimited));
+        AddProfileField(profileSObject, "Explanation_org_accreditation_limited__c", disclosures.OrgAccreditationRevokedOrLimitedExplanation);
+        AddProfileField(profileSObject, "Action_pending_current_accreditation__c", FormatThreeOptionDisclosure(disclosures.ActionPendingCurrentAccreditation));
+        AddProfileField(profileSObject, "Explanation_current_accreditation__c", disclosures.ActionPendingCurrentAccreditationExplanation);
+        AddProfileField(profileSObject, "Org_medicaid_sanctions__c", disclosures.OrgMedicaidSanctions.ToString());
+        AddProfileField(profileSObject, "Explanation_org_medicaid_sanctions__c", disclosures.OrgMedicaidSanctionsExplanation);
+        AddProfileField(profileSObject, "Org_medicare_sanctions__c", disclosures.OrgMedicareSanctions.ToString());
+        AddProfileField(profileSObject, "Explanation_org_medicare_sanctions__c", disclosures.OrgMedicareSanctionsExplanation);
+        AddProfileField(profileSObject, "Org_insurance_initially_refused__c", disclosures.OrgInsuranceInitiallyRefused.ToString());
+        AddProfileField(profileSObject, "Explanation_org_insurance_initially_refu__c", disclosures.OrgInsuranceInitiallyRefusedExplanation);
+        AddProfileField(profileSObject, "Org_defendant_SUD_payment__c", disclosures.OrgDefendantSudPayment50k.ToString());
+        AddProfileField(profileSObject, "Explanation_org_defendant_SUD_payment__c", disclosures.OrgDefendantSudPayment50kExplanation);
+        AddProfileField(profileSObject, "Org_malpractice_claims_SUD__c", disclosures.OrgMalpracticeClaimsSud.ToString());
+        AddProfileField(profileSObject, "Explanation_org_malpractice_claims_SUD__c", disclosures.OrgMalpracticeClaimsSudExplanation);
+        AddProfileField(profileSObject, "Attestation_by_the_applicant_of_the_corr__c", disclosures.AttestationSignature);
 
         var childOperations = new List<(string ReferenceId, string ObjectApiName, SalesforceSObjectPayload Payload)>();
 
@@ -610,13 +642,16 @@ public sealed class SalesforceCompositeEngine(
                 {
                     Attributes = new SalesforceSObjectTypeDescriptor { Type = "Service_Locations__c" },
                     CredentialingProfileFk = profileRefToken,
+                    AccountId = "@{thisCredentialingProfile.Provider_Name__c}",
                     AccountSiteId = resolvedAccountSiteId,
                     HoursOfOperation = location.HoursOfOperation,
-                    AccomodationsAccessibility = string.Join(';', location.AccessibilityAccommodations),
+                    AccomodationsAccessibility = JoinMultiPicklist(location.AccessibilityAccommodations),
                     AccomodationsAccessibilityOther = location.AccessibilityOther,
                     LicensedFacility = location.LicensedFacility,
+                    FacilityLicenseIfApplicable = location.FacilityLicenseConfirmed,
                     FacilityLicenseNumber = location.FacilityLicenseNumber,
                     FacilityLicenseExpirationIfApplicable = location.FacilityLicenseExpiration?.ToString("yyyy-MM-dd"),
+                    FacilityLicenseStatusIfApplicable = location.FacilityLicenseStatus,
                 }));
 
             for (var serviceIndex = 0; serviceIndex < location.DirectServices.Count; serviceIndex++)
@@ -629,7 +664,6 @@ public sealed class SalesforceCompositeEngine(
                     new SalesforceDirectServiceSObject
                     {
                         Attributes = new SalesforceSObjectTypeDescriptor { Type = "Direct_Service__c" },
-                        ServiceLocationId = $"@{{{locationRefId}.id}}",
                         OperatorId = $"@{{thisServiceLocation{locationIndex + 1}.Account_Site__c}}",
                         ServiceListingId = directService.ServiceListingId,
                         IsCertification = directService.IsCertification,
@@ -658,7 +692,10 @@ public sealed class SalesforceCompositeEngine(
         {
             Attributes = new SalesforceSObjectTypeDescriptor { Type = "Primary_Source_Verification__c" },
             CredentialingProfileFk = profileRefToken,
-            PsvStatus = doc.OrganizationPsvDetails.PsvRecordStatus.ToString(),
+            Cvo = true,
+            PsvStatus = FormatOrganizationPsvStatus(doc.OrganizationPsvDetails.PsvRecordStatus),
+            CreationDate = doc.OrganizationPsvDetails.PsvCreationDate?.ToString("yyyy-MM-dd"),
+            CompletionDate = doc.OrganizationPsvDetails.PsvCompletionDate?.ToString("yyyy-MM-dd"),
             PrimarySourceVerifier = doc.OrganizationPsvDetails.PrimarySourceVerifier,
             VerifiersCredentialingOrganization = doc.OrganizationPsvDetails.VerifierAccreditingOrganization,
             MdhhsSanctionedProviderCheck = doc.OrganizationPsvDetails.MdhhsSanctionedProviderCheck,
@@ -667,7 +704,10 @@ public sealed class SalesforceCompositeEngine(
             LaraUploaded = doc.OrganizationPsvDetails.LaraUploaded,
             LaraLicenseType = doc.OrganizationPsvDetails.LaraLicenseType,
             OtherAccreditingOrganization = doc.OrganizationPsvDetails.OtherAccreditingOrganization,
-            AttachmentsFinalized = totalRawPdfBytes <= MaxInlinePayloadBytes,
+            ProofOfAccreditation = doc.OrganizationPsvDetails.ProofOfAccreditationVerified,
+            DisciplinaryStatusWithRegulatoryBoard = doc.OrganizationPsvDetails.DisciplinaryStatusChecked,
+            AtLeastFiveYearHistoryOfOrganizationalLiability = doc.OrganizationPsvDetails.OrgLiabilityClaimsVerified,
+            OnSiteQualityAssessmentRecredentialing = doc.OrganizationPsvDetails.OnSiteQualityAssessmentCompleted,
         };
 
         var existingPsvResult = await ResolveExistingPsvIdAsync(environment, sfProfileId, cancellationToken);
@@ -900,11 +940,7 @@ public sealed class SalesforceCompositeEngine(
         // Finalize Primary_Source_Verification__c after multipart PDF uploads complete
         if (!string.IsNullOrWhiteSpace(resolvedPsvId))
         {
-            var finalizePayload = new SalesforcePrimarySourceVerificationSObject
-            {
-                PsvStatus = plan.PsvPayload.PsvStatus,
-                AttachmentsFinalized = true,
-            };
+            var finalizePayload = CreatePsvUpdatePayload(plan.PsvPayload, plan.ExistingSalesforceProfileId);
 
             var finalizeResult = await apiClient.PatchJsonAsync(
                 plan.Environment,
@@ -1005,7 +1041,11 @@ public sealed class SalesforceCompositeEngine(
                 Method = "POST",
                 Url = $"{ApiPrefix}/sobjects/Primary_Source_Verification__c",
                 ReferenceId = "newPSVRecord",
-                Body = plan.PsvPayload,
+                Body = new SalesforcePrimarySourceVerificationSObject
+                {
+                    CredentialingProfileFk = "@{thisCredentialingProfile.Id}",
+                    Cvo = true,
+                },
             });
 
             if (includeAttachments)
@@ -1148,11 +1188,16 @@ public sealed class SalesforceCompositeEngine(
     }
 
     private static SalesforcePrimarySourceVerificationSObject CreatePsvUpdatePayload(
-        SalesforcePrimarySourceVerificationSObject source) =>
+        SalesforcePrimarySourceVerificationSObject source,
+        string? explicitCredentialingProfileId = null) =>
         new()
         {
+            CredentialingProfileFk = explicitCredentialingProfileId ?? source.CredentialingProfileFk,
+            Cvo = true,
             PrimarySourceVerifier = "@{thisCredentialingProfile.Responsible_Credentialing_Coordinator__c}",
             PsvStatus = source.PsvStatus,
+            CreationDate = source.CreationDate,
+            CompletionDate = source.CompletionDate,
             VerifiersCredentialingOrganization = source.VerifiersCredentialingOrganization,
             OtherAccreditingOrganization = source.OtherAccreditingOrganization,
             LaraLicenseType = source.LaraLicenseType,
@@ -1161,6 +1206,7 @@ public sealed class SalesforceCompositeEngine(
             SamGovCheck = source.SamGovCheck,
             IChatBackgroundCheck = source.IChatBackgroundCheck,
             WorkforceBackgroundCheck = source.WorkforceBackgroundCheck,
+            MedicareBaseEnrollment = source.MedicareBaseEnrollment,
             LaraUploaded = source.LaraUploaded,
             MedicareOptOut = source.MedicareOptOut,
             OfficialTranscript = source.OfficialTranscript,
@@ -1171,7 +1217,10 @@ public sealed class SalesforceCompositeEngine(
             McbapVerification = source.McbapVerification,
             MiPublicSexOffenderRegistryCheck = source.MiPublicSexOffenderRegistryCheck,
             NationalSexOffenderRegistryCheck = source.NationalSexOffenderRegistryCheck,
-            AttachmentsFinalized = source.AttachmentsFinalized,
+            ProofOfAccreditation = source.ProofOfAccreditation,
+            DisciplinaryStatusWithRegulatoryBoard = source.DisciplinaryStatusWithRegulatoryBoard,
+            AtLeastFiveYearHistoryOfOrganizationalLiability = source.AtLeastFiveYearHistoryOfOrganizationalLiability,
+            OnSiteQualityAssessmentRecredentialing = source.OnSiteQualityAssessmentRecredentialing,
         };
 
     private static SalesforceContentVersionSObject CreateContentVersionSObject(
@@ -1380,6 +1429,88 @@ public sealed class SalesforceCompositeEngine(
             profile.AdditionalFields[apiFieldName] = JsonSerializer.SerializeToElement(value);
         }
     }
+
+    private static void AddNumericOrStringProfileField(
+        SalesforceCredentialingProfileSObject profile,
+        string apiFieldName,
+        string? rawValue)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return;
+        }
+
+        var trimmed = rawValue.Trim();
+        var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+        var onlyNumericPunctuation = trimmed.All(ch => char.IsDigit(ch) || ch == '-' || ch == ' ');
+        if (onlyNumericPunctuation && digits.Length > 0 && long.TryParse(digits, out var numericValue))
+        {
+            profile.AdditionalFields[apiFieldName] = JsonSerializer.SerializeToElement(numericValue);
+            return;
+        }
+
+        profile.AdditionalFields[apiFieldName] = JsonSerializer.SerializeToElement(trimmed);
+    }
+
+    private static long? ParseNumericOrNull(string? rawValue)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return null;
+        }
+
+        var digits = new string(rawValue.Where(char.IsDigit).ToArray());
+        return digits.Length > 0 && long.TryParse(digits, out var numericValue)
+            ? numericValue
+            : null;
+    }
+
+    private static string? JoinMultiPicklist(IReadOnlyList<string> values)
+    {
+        var nonEmpty = values
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Select(item => item.Trim())
+            .ToArray();
+        return nonEmpty.Length > 0 ? string.Join(';', nonEmpty) : null;
+    }
+
+    private static string FormatLicenseCertificationType(LicenseCertificationTypeCode type) =>
+        type switch
+        {
+            LicenseCertificationTypeCode.License => "License",
+            LicenseCertificationTypeCode.Certification => "Certification",
+            LicenseCertificationTypeCode.NursingCertification => "Nursing Certification",
+            _ => type.ToString(),
+        };
+
+    private static string FormatThreeOptionDisclosure(ThreeOptionDisclosureChoice choice) =>
+        choice switch
+        {
+            ThreeOptionDisclosureChoice.NotApplicable => "N/A",
+            ThreeOptionDisclosureChoice.Yes => "Yes",
+            ThreeOptionDisclosureChoice.No => "No",
+            _ => choice.ToString(),
+        };
+
+    private static string FormatPractitionerPsvStatus(PractitionerPsvStatusCode status) =>
+        status switch
+        {
+            PractitionerPsvStatusCode.InProgress => "In-Progress",
+            PractitionerPsvStatusCode.Complete => "Complete",
+            PractitionerPsvStatusCode.ExpiredLicensure => "Expired Licensure/Certification",
+            PractitionerPsvStatusCode.Expired => "Expired",
+            _ => "In-Progress",
+        };
+
+    private static string FormatOrganizationPsvStatus(OrganizationPsvStatusCode status) =>
+        status switch
+        {
+            OrganizationPsvStatusCode.InProgress => "In-Progress",
+            OrganizationPsvStatusCode.Complete => "Complete",
+            OrganizationPsvStatusCode.ExpiredLicensure => "Expired Licensure/Certification",
+            OrganizationPsvStatusCode.Expired => "Expired",
+            _ => "In-Progress",
+        };
 
     private static string? ResolveRecordTypeId(
         IReadOnlyList<SalesforceRecordTypeItemDto> recordTypes,

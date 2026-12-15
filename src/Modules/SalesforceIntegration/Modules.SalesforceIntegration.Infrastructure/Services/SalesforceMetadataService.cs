@@ -785,8 +785,12 @@ public sealed class SalesforceMetadataService(
     {
         var fullName = remoteProfile.ProviderName?.Trim() ?? "Imported Provider";
         var parts = fullName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var firstName = parts.Length > 0 ? parts[0] : "Imported";
-        var lastName = parts.Length > 1 ? parts[1] : "Provider";
+        var firstName = !string.IsNullOrWhiteSpace(remoteProfile.FirstName)
+            ? remoteProfile.FirstName.Trim()
+            : parts.Length > 0 ? parts[0] : "Imported";
+        var lastName = !string.IsNullOrWhiteSpace(remoteProfile.LastName)
+            ? remoteProfile.LastName.Trim()
+            : parts.Length > 1 ? parts[1] : "Provider";
 
         return new PractitionerDocumentDto(
             new SubmissionDetailsDto(
@@ -795,16 +799,14 @@ public sealed class SalesforceMetadataService(
                 salesforceProfileId),
             new PractitionerIdentityDto(
                 firstName,
-                null,
+                remoteProfile.MiddleInitial,
                 lastName,
+                remoteProfile.FormerLastName,
                 null,
-                null,
-                remoteProfile.TaxId ?? "000000000",
-                remoteProfile.IndividualNpi,
+                remoteProfile.ReadTaxIdString() ?? "000000000",
+                remoteProfile.PractitionerNpi,
                 false,
-                null,
-                remoteProfile.CaqhId,
-                remoteProfile.Phone),
+                null),
             new AddressDetailsDto(
                 remoteProfile.OfficeStreet1,
                 remoteProfile.OfficeStreet2,
@@ -818,9 +820,9 @@ public sealed class SalesforceMetadataService(
             [],
             [],
             [],
-            new ProfessionalBackgroundDto([], null, [], null, false, null, null, null, null, null, null, null, null, null),
+            new ProfessionalBackgroundDto([], null, [], null, false, null, null, null, null, null, null),
             new WorkHistoryDto(false, null, null, null, null, null, null),
-            new DisclosuresAndAttestationsDto(null, null, null, null, null, null, null, null, null, null, false, false, null, null),
+            new DisclosuresAndAttestationsDto(null, null, null, null, null, null, null, null, null, null, false, null, null),
             new PsvDetailsDto(
                 null, null,
                 PractitionerPsvStatusCode.NotStarted,
@@ -838,14 +840,12 @@ public sealed class SalesforceMetadataService(
     {
         return new OrganizationDocumentDto(
             new OrganizationSubmissionDetailsDto(
-                DateOnly.FromDateTime(DateTime.UtcNow),
                 remoteProfile.ResponsibleCredentialingCoordinator,
                 salesforceProfileId),
             new OrganizationDetailsSectionDto(
                 remoteProfile.ProviderName ?? "Imported Organization",
-                salesforceProfileId,
-                remoteProfile.TaxId ?? "000000000",
-                remoteProfile.OrganizationNpi,
+                remoteProfile.ReadTaxIdString() ?? "000000000",
+                remoteProfile.ReadOrganizationNpiString(),
                 null,
                 remoteProfile.Website,
                 remoteProfile.Email,
@@ -859,7 +859,7 @@ public sealed class SalesforceMetadataService(
                 [],
                 null,
                 null,
-                remoteProfile.Phone,
+                remoteProfile.OfficePhoneNumber,
                 null),
             new OrganizationAddressDetailsDto(
                 remoteProfile.OfficeStreet1,
@@ -890,7 +890,7 @@ public sealed class SalesforceMetadataService(
                 YesNoDisclosureChoice.No, null,
                 YesNoDisclosureChoice.No, null,
                 YesNoDisclosureChoice.No, null,
-                false, null, null),
+                null),
             new OrganizationPsvSectionDto(
                 null, null, null, false, null, null,
                 OrganizationPsvStatusCode.NotStarted,
@@ -943,46 +943,74 @@ public sealed class SalesforceMetadataService(
         [JsonPropertyName("Provider_Name__c")]
         public string? ProviderName { get; set; }
 
+        [JsonPropertyName("First_Name__c")]
+        public string? FirstName { get; set; }
+
+        [JsonPropertyName("Middle_Initial__c")]
+        public string? MiddleInitial { get; set; }
+
+        [JsonPropertyName("Last_Name__c")]
+        public string? LastName { get; set; }
+
+        [JsonPropertyName("Former_Last_Name__c")]
+        public string? FormerLastName { get; set; }
+
         [JsonPropertyName("Responsible_Credentialing_Coordinator__c")]
         public string? ResponsibleCredentialingCoordinator { get; set; }
 
         [JsonPropertyName("Tax_ID__c")]
-        public string? TaxId { get; set; }
+        public JsonElement? TaxIdRaw { get; set; }
 
-        [JsonPropertyName("Individual_NPI__c")]
-        public string? IndividualNpi { get; set; }
+        [JsonPropertyName("Practitioner_NPI__c")]
+        public string? PractitionerNpi { get; set; }
 
-        [JsonPropertyName("Organization_NPI__c")]
-        public string? OrganizationNpi { get; set; }
-
-        [JsonPropertyName("CAQH_ID__c")]
-        public string? CaqhId { get; set; }
+        [JsonPropertyName("NPI__c")]
+        public JsonElement? OrganizationNpiRaw { get; set; }
 
         [JsonPropertyName("Email__c")]
         public string? Email { get; set; }
 
-        [JsonPropertyName("Phone__c")]
-        public string? Phone { get; set; }
+        [JsonPropertyName("Office_Phone_Number__c")]
+        public string? OfficePhoneNumber { get; set; }
 
         [JsonPropertyName("Website__c")]
         public string? Website { get; set; }
 
-        [JsonPropertyName("Office_Street_1__c")]
+        [JsonPropertyName("Office_Address_Street_1__c")]
         public string? OfficeStreet1 { get; set; }
 
-        [JsonPropertyName("Office_Street_2__c")]
+        [JsonPropertyName("Office_Address_Street_2__c")]
         public string? OfficeStreet2 { get; set; }
 
-        [JsonPropertyName("Office_City__c")]
+        [JsonPropertyName("Office_Address_City__c")]
         public string? OfficeCity { get; set; }
 
-        [JsonPropertyName("Office_State__c")]
+        [JsonPropertyName("Office_Address_State__c")]
         public string? OfficeState { get; set; }
 
-        [JsonPropertyName("Office_Zip__c")]
+        [JsonPropertyName("Office_Address_Zipcode__c")]
         public string? OfficeZip { get; set; }
 
-        [JsonPropertyName("Office_County__c")]
+        [JsonPropertyName("Office_Address_County__c")]
         public string? OfficeCounty { get; set; }
+
+        public string? ReadTaxIdString() => ReadScalar(TaxIdRaw);
+
+        public string? ReadOrganizationNpiString() => ReadScalar(OrganizationNpiRaw);
+
+        private static string? ReadScalar(JsonElement? element)
+        {
+            if (!element.HasValue)
+            {
+                return null;
+            }
+
+            return element.Value.ValueKind switch
+            {
+                JsonValueKind.String => element.Value.GetString(),
+                JsonValueKind.Number => element.Value.GetRawText(),
+                _ => null,
+            };
+        }
     }
 }

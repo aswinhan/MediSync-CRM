@@ -47,8 +47,8 @@ public static class SalesforceConstants
     {
         public const string CertificateOfLiability = "Certificate of Liability";
         public const string CurrentMalpracticeInsuranceCoverage = "Current Malpractice Insurance Coverage";
-        public const string FiveYearWorkHistory = "5-Year Work History";
-        public const string IchatBackgroundCheck = "ICHAT Background Check";
+        public const string FiveYearWorkHistory = "Five year work history";
+        public const string IchatBackgroundCheck = "Ichat Background Check";
         public const string WorkforceBackgroundCheck = "Workforce Background Check";
         public const string LaraLicense = "LARA License";
         public const string OfficialTranscript = "Official Transcript from Accredited School";
@@ -57,11 +57,11 @@ public static class SalesforceConstants
         public const string SamGovCheck = "SAM.gov Check";
         public const string MiSexOffenderRegistryCheck = "MI Public Sex Offender Registry Check";
         public const string NationalSexOffenderRegistryCheck = "National Sex Offender Registry Check";
-        public const string W9 = "W-9";
+        public const string W9 = "W9";
         public const string DisclosureForm = "Disclosure Form";
         public const string ProfessionalLiability = "Professional Liability";
         public const string CommercialLiability = "Commercial Liability";
         public const string WorkersCompensation = "Workers' Compensation";
-        public const string CyberLiability = "Cyber Liability (If Applicable)";
+        public const string CyberLiability = "Cyber Liability (if applicable)";
     }
 }

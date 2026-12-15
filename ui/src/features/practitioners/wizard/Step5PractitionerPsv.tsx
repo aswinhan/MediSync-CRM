@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {
   ConditionalPanel,
+  CustomCheckbox,
   ExpandableVerificationUploadCard,
   FormDatePicker,
   FormInput,
@@ -84,14 +85,6 @@ export function Step5PractitionerPsv({
 
   const ichatSlot = useWatch({ control, name: 'ichatBackgroundCheck' });
   const workforceSlot = useWatch({ control, name: 'workforceBackgroundCheck' });
-  const medicareBaseEnrollment = useWatch({
-    control,
-    name: 'medicareBaseEnrollment',
-  });
-  const medicareBaseEnrollmentPdf = useWatch({
-    control,
-    name: 'medicareBaseEnrollmentPdf',
-  });
   const medicareOptOutSlot = useWatch({ control, name: 'medicareOptOut' });
 
   const laraSlot = useWatch({ control, name: 'laraLicenseVerified' });
@@ -337,7 +330,6 @@ export function Step5PractitionerPsv({
 
           <FormDatePicker
             label="Creation Date"
-            required
             placeholder="MM/DD/YYYY"
             errorMessage={errors.psvCreationDate?.message}
             {...register('psvCreationDate')}
@@ -359,7 +351,6 @@ export function Step5PractitionerPsv({
 
           <FormInput
             label="Primary Source Verifier"
-            required
             placeholder="Enter verifier name and role"
             errorMessage={errors.primarySourceVerifier?.message}
             {...register('primarySourceVerifier')}
@@ -496,38 +487,23 @@ export function Step5PractitionerPsv({
               Optional Medicare Verification
             </span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-              <ExpandableVerificationUploadCard
-                id="psv-medicare-base-enrollment"
-                label="Medicare Base Enrollment"
-                helperText="Optional PECOS / Medicare base enrollment verification."
-                checked={Boolean(medicareBaseEnrollment)}
-                onCheckedChange={(checked) => {
-                  setValue('medicareBaseEnrollment', checked, {
-                    shouldDirty: true,
-                  });
-                  if (!checked) {
-                    setValue('medicareBaseEnrollmentPdf', null, {
-                      shouldDirty: true,
-                    });
-                  }
-                }}
-                attachedFile={medicareBaseEnrollmentPdf ?? null}
-                onFileSelect={(nextFile) => {
-                  setValue('medicareBaseEnrollment', true, {
-                    shouldDirty: true,
-                  });
-                  setValue('medicareBaseEnrollmentPdf', nextFile, {
-                    shouldDirty: true,
-                  });
-                }}
-                onFileRemove={() =>
-                  setValue('medicareBaseEnrollmentPdf', null, {
-                    shouldDirty: true,
-                  })
-                }
-                pdfLabel="Medicare Base Enrollment PDF"
-                requirementTag="Optional"
-              />
+              <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 flex items-start justify-between gap-3">
+                <label className="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+                  <CustomCheckbox
+                    className="mt-0.5"
+                    {...register('medicareBaseEnrollment')}
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-label text-label-lg text-on-surface">
+                      Medicare Base Enrollment
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-muted">
+                      Optional PECOS / Medicare base enrollment verification.
+                    </span>
+                  </div>
+                </label>
+                <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
+              </div>
 
               <ExpandableVerificationUploadCard
                 id="psv-medicare-opt-out"

@@ -13,7 +13,6 @@ import {
   BUTTON_VARIANT,
   PROFILE_STATUS,
 } from '../../../types/constants';
-import { formatIsoToUsDate } from '../../../utils/dateFormat';
 import type { MappedOrgServerValidationIssue } from './organizationApiMapper';
 import {
   organizationPublishSchema,
@@ -101,7 +100,7 @@ export function Step6OrgReviewSync({
       label: 'Authorized Organizational Attestation & Appeal Notice',
       passed: isSignedWithin180Days,
       badgeText: isSignedWithin180Days
-        ? `Signed ${currentValues.eSignatureDateIso ? formatIsoToUsDate(currentValues.eSignatureDateIso) : 'Today'}`
+        ? 'Signed'
         : 'Signature Pending',
     },
     {

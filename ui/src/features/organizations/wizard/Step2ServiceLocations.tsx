@@ -402,7 +402,6 @@ export function Step2ServiceLocations() {
 
                         <FormInput
                         label="Hours of Operation"
-                        required
                         placeholder="Mon–Fri 8:00 AM – 6:00 PM"
                         errorMessage={locationErrors?.hoursOfOperation?.message}
                         {...register(

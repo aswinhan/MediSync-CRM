@@ -30,7 +30,7 @@ public sealed class PractitionerIdentitySection
 
     public string LastName { get; set; } = string.Empty;
 
-    public string? PreferredName { get; set; }
+    public string? FormerLastName { get; set; }
 
     public DateOnly? DateOfBirth { get; set; }
 
@@ -41,10 +41,6 @@ public sealed class PractitionerIdentitySection
     public bool IsMedicareProvider { get; set; }
 
     public string? MedicareNumber { get; set; }
-
-    public string? CaqhId { get; set; }
-
-    public string? PhoneNumber { get; set; }
 }
 
 public sealed class AddressDetailsSection
@@ -75,7 +71,7 @@ public sealed class EducationRecordItem
 
 public sealed class PostGraduateTrainingItem
 {
-    public string? ProgramName { get; set; }
+    public string? HospitalAddress { get; set; }
 
     public string? InstitutionName { get; set; }
 
@@ -117,11 +113,7 @@ public sealed class LicenseCertificationItem
 
     public string? NursingCertification { get; set; }
 
-    public DateOnly? IssueDate { get; set; }
-
     public DateOnly? ExpirationDate { get; set; }
-
-    public string? IssuingState { get; set; }
 
     public string? Status { get; set; }
 
@@ -153,12 +145,6 @@ public sealed class ProfessionalBackgroundSection
     public PractitionerDocumentReference? MalpracticeDocumentRef { get; set; }
 
     public string? MalpracticeExplanation { get; set; }
-
-    public string? MalpracticeCarrier { get; set; }
-
-    public string? MalpracticePolicyNumber { get; set; }
-
-    public string? MalpracticeCoverageAmount { get; set; }
 }
 
 public sealed class WorkHistorySection
@@ -202,8 +188,6 @@ public sealed class DisclosuresAndAttestationsSection
 
     public bool AppealNoticeAcknowledged { get; set; }
 
-    public bool CredentialingAcknowledgement { get; set; }
-
     public string? AttestationSignature { get; set; }
 
     public DateTime? AttestationSignedAtUtc { get; set; }
@@ -238,6 +222,8 @@ public sealed class PsvDetailsSection
     public bool WorkforceBackgroundCheck { get; set; }
 
     public PractitionerDocumentReference? WorkforceDocumentRef { get; set; }
+
+    public bool MedicareBaseEnrollment { get; set; }
 
     public bool MedicareOptOut { get; set; }
 

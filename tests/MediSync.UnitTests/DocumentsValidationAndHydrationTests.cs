@@ -148,7 +148,7 @@ public sealed class DocumentsValidationAndHydrationTests
         }
 
         UcDocumentType.WorkersCompensation.ToSalesforceApiName().Should().Be("Workers' Compensation");
-        UcDocumentType.CyberLiabilityIfApplicable.ToSalesforceApiName().Should().Be("Cyber Liability (If Applicable)");
+        UcDocumentType.CyberLiabilityIfApplicable.ToSalesforceApiName().Should().Be("Cyber Liability (if applicable)");
         UcDocumentType.McbapVerification.ToSalesforceApiName().Should().Be("MCBAP Verification");
     }
 
@@ -812,7 +812,7 @@ public sealed class DocumentsValidationAndHydrationTests
                     practitionerId,
                     "psv-ichat",
                     UcDocumentTypeCode.IchatBackgroundCheck,
-                    "ICHAT Background Check",
+                    "Ichat Background Check",
                     "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
                     291540,
                     new string('b', 64),

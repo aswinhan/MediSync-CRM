@@ -58,7 +58,6 @@ export function Step6ReviewSync({
   );
   const isPsvWithinSixMonths = Boolean(
     !currentValues.psv180DaysPassed &&
-      currentValues.primarySourceVerifier.trim() &&
       (currentValues.ichatBackgroundCheck.checked ||
         currentValues.workforceBackgroundCheck.checked),
   );

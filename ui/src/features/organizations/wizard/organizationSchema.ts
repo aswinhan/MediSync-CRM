@@ -10,6 +10,7 @@ import {
   PSV_STATUS,
   SYNC_STATUS,
 } from '../../../types/constants';
+import { isValidCountyName } from '../../../constants/credentialingConstants';
 import {
   LICENSE_STATUS_OPTION,
   PSV_STATUS_DROPDOWN,
@@ -186,7 +187,6 @@ export const organizationDraftSchema = z.object({
   malpracticeClaimsHistory: z.enum([YES_NO_CHOICE.YES, YES_NO_CHOICE.NO]),
   malpracticeClaimsHistoryExplanation: z.string(),
   authorizedESignature: z.string(),
-  eSignatureDateIso: z.string(),
 
   // Step 5: Organization PSV
   psvId: z.string(),
@@ -214,13 +214,9 @@ export const organizationDraftSchema = z.object({
   psvLaraLicenseType: z.string(),
   psvLaraLicensePdf: attachedPdfSchema,
   proofOfAccreditationVerified: z.boolean(),
-  proofOfAccreditationVerifiedPdf: attachedPdfSchema,
   disciplinaryStatusChecked: z.boolean(),
-  disciplinaryStatusCheckedPdf: attachedPdfSchema,
   orgLiabilityClaimsVerified: z.boolean(),
-  orgLiabilityClaimsVerifiedPdf: attachedPdfSchema,
   onSiteQualityAssessmentCompleted: z.boolean(),
-  onSiteQualityAssessmentPdf: attachedPdfSchema,
 });
 
 export type OrganizationWizardFormValues = z.infer<
@@ -262,6 +258,14 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
         context,
         ['taxId'],
         'Tax ID # must be exactly 9 digits.',
+      );
+    }
+    const cleanOrgNpi = values.orgNpi.replace(/\D/g, '');
+    if (values.orgNpi.trim() && cleanOrgNpi.length !== 10) {
+      addOrgIssue(
+        context,
+        ['orgNpi'],
+        'Organization NPI must contain exactly 10 numeric digits when provided.',
       );
     }
     if (!values.primaryEmail.trim()) {
@@ -313,6 +317,13 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
         'Primary office city is required.',
       );
     }
+    if (!values.officeAddress.state.trim()) {
+      addOrgIssue(
+        context,
+        ['officeAddress', 'state'],
+        'Primary office state is required.',
+      );
+    }
     if (!values.officeAddress.zipcode.trim()) {
       addOrgIssue(
         context,
@@ -325,6 +336,12 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
         context,
         ['officeAddress', 'county'],
         'Primary office county is required.',
+      );
+    } else if (!isValidCountyName(values.officeAddress.county)) {
+      addOrgIssue(
+        context,
+        ['officeAddress', 'county'],
+        "Primary office county must be a valid county name (entries like 'USA' are rejected).",
       );
     }
     if (!values.officePhone.trim()) {
@@ -437,6 +454,17 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
               'Facility License Expiration Date is required.',
             );
           }
+          if (!locationItem.facilityLicenseStatus) {
+            addOrgIssue(
+              context,
+              [
+                'serviceLocations',
+                locationIndex,
+                'facilityLicenseStatus',
+              ],
+              'Facility License Status is required.',
+            );
+          }
         }
       }
       if (locationItem.accountSiteId.trim()) {
@@ -481,6 +509,22 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
                 'expirationDate',
               ],
               'Service Location License Expiration is required.',
+            );
+          }
+          if (
+            (serviceItem.isCertification || serviceItem.serviceLicenseNumber.trim()) &&
+            !serviceItem.status
+          ) {
+            addOrgIssue(
+              context,
+              [
+                'serviceLocations',
+                locationIndex,
+                'directServices',
+                serviceIndex,
+                'status',
+              ],
+              'Service Location License Status is required.',
             );
           }
         });
@@ -710,13 +754,6 @@ export const organizationPublishSchema = organizationDraftSchema.superRefine(
     }
 
     // Step 5
-    if (!values.primarySourceVerifier.trim()) {
-      addOrgIssue(
-        context,
-        ['primarySourceVerifier'],
-        'Primary Source Verifier is required.',
-      );
-    }
     if (!values.verifierAccreditingOrg.trim()) {
       addOrgIssue(
         context,
@@ -984,7 +1021,6 @@ export function createDefaultOrganizationValues(
       authorizedESignature: isCompletedOrPublished
         ? `${contactFirst} ${contactLast}, CEO`
         : '',
-      eSignatureDateIso: todayIso,
       psvId: 'PSV-ORG-0884',
       psvType: 'Cred',
       psvExpirationDate: '2028-12-08',
@@ -1026,13 +1062,9 @@ export function createDefaultOrganizationValues(
         fileSizeBytes: 342016,
       },
       proofOfAccreditationVerified: isCompletedOrPublished,
-      proofOfAccreditationVerifiedPdf: null,
       disciplinaryStatusChecked: isCompletedOrPublished,
-      disciplinaryStatusCheckedPdf: null,
       orgLiabilityClaimsVerified: isCompletedOrPublished,
-      orgLiabilityClaimsVerifiedPdf: null,
       onSiteQualityAssessmentCompleted: false,
-      onSiteQualityAssessmentPdf: null,
     };
   }
 
@@ -1131,7 +1163,6 @@ export function createDefaultOrganizationValues(
     malpracticeClaimsHistory: YES_NO_CHOICE.NO,
     malpracticeClaimsHistoryExplanation: '',
     authorizedESignature: '',
-    eSignatureDateIso: todayIso,
     psvId: `PSV-ORG-${Math.floor(1000 + Math.random() * 8999)}`,
     psvType: 'Cred',
     psvExpirationDate: '2028-12-08',
@@ -1152,13 +1183,9 @@ export function createDefaultOrganizationValues(
     psvLaraLicenseType: '',
     psvLaraLicensePdf: null,
     proofOfAccreditationVerified: false,
-    proofOfAccreditationVerifiedPdf: null,
     disciplinaryStatusChecked: false,
-    disciplinaryStatusCheckedPdf: null,
     orgLiabilityClaimsVerified: false,
-    orgLiabilityClaimsVerifiedPdf: null,
     onSiteQualityAssessmentCompleted: false,
-    onSiteQualityAssessmentPdf: null,
   };
 }
 

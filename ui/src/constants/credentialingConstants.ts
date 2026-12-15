@@ -20,8 +20,8 @@ export const SALESFORCE = {
   documentTypes: {
     certificateOfLiability: 'Certificate of Liability',
     malpracticeInsurance: 'Current Malpractice Insurance Coverage',
-    fiveYearWorkHistory: '5-Year Work History',
-    ichatBackgroundCheck: 'ICHAT Background Check',
+    fiveYearWorkHistory: 'Five year work history',
+    ichatBackgroundCheck: 'Ichat Background Check',
     workforceBackgroundCheck: 'Workforce Background Check',
     laraLicense: 'LARA License',
     officialTranscript: 'Official Transcript from Accredited School',
@@ -30,12 +30,12 @@ export const SALESFORCE = {
     samGovCheck: 'SAM.gov Check',
     miSexOffenderRegistryCheck: 'MI Public Sex Offender Registry Check',
     nationalSexOffenderRegistryCheck: 'National Sex Offender Registry Check',
-    w9: 'W-9',
+    w9: 'W9',
     disclosureForm: 'Disclosure Form',
     professionalLiability: 'Professional Liability',
     commercialLiability: 'Commercial Liability',
     workersCompensation: "Workers' Compensation",
-    cyberLiability: 'Cyber Liability (If Applicable)',
+    cyberLiability: 'Cyber Liability (if applicable)',
   },
 } as const;
 
@@ -67,3 +67,19 @@ export const CREDENTIALING_STATUS = {
   expired: 'Expired',
   expiredLicensureCertification: 'Expired Licensure/Certification',
 } as const;
+
+export const INVALID_COUNTY_ENTRIES = new Set([
+  'usa',
+  'u.s.a.',
+  'united states',
+  'united states of america',
+  'us',
+  'n/a',
+  'none',
+  'unknown',
+]);
+
+export function isValidCountyName(county: string): boolean {
+  const trimmed = county.trim().toLowerCase();
+  return trimmed.length > 0 && !INVALID_COUNTY_ENTRIES.has(trimmed);
+}

@@ -55,14 +55,12 @@ public static class OrganizationMappingExtensions
         {
             SubmissionDetails = new OrganizationSubmissionDetails
             {
-                SubmissionDate = dto.SubmissionDetails.SubmissionDate,
                 SubmittedByEmail = dto.SubmissionDetails.SubmittedByEmail?.Trim(),
                 SalesforceProfileId = dto.SubmissionDetails.SalesforceProfileId?.Trim(),
             },
             OrganizationDetails = new OrganizationDetailsSection
             {
                 LegalOrganizationName = dto.OrganizationDetails.LegalOrganizationName?.Trim(),
-                SalesforceProfileId = dto.OrganizationDetails.SalesforceProfileId?.Trim(),
                 OrganizationNpi = dto.OrganizationDetails.OrganizationNpi?.Trim(),
                 GroupAffiliation = dto.OrganizationDetails.GroupAffiliation?.Trim(),
                 Website = dto.OrganizationDetails.Website?.Trim(),
@@ -122,7 +120,6 @@ public static class OrganizationMappingExtensions
                 FacilityLicenseNumber = location.FacilityLicenseNumber?.Trim(),
                 FacilityLicenseExpiration = location.FacilityLicenseExpiration,
                 FacilityLicenseStatus = location.FacilityLicenseStatus?.Trim(),
-                FacilityLicenseDocumentRef = location.FacilityLicenseDocumentRef.ToDomainDocumentRef(),
                 DirectServices = location.DirectServices.Select(service => new DirectServiceRecord
                 {
                     ServiceListingId = service.ServiceListingId?.Trim(),
@@ -177,9 +174,8 @@ public static class OrganizationMappingExtensions
                 OrgDefendantSudPayment50kExplanation = dto.OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50kExplanation?.Trim(),
                 OrgMalpracticeClaimsSud = (YesNoDisclosureAnswer)dto.OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSud,
                 OrgMalpracticeClaimsSudExplanation = dto.OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSudExplanation?.Trim(),
-                CredentialingAcknowledgement = dto.OrganizationDisclosuresAndAttestation.CredentialingAcknowledgement,
                 AttestationSignature = dto.OrganizationDisclosuresAndAttestation.AttestationSignature?.Trim(),
-                AttestationDate = dto.OrganizationDisclosuresAndAttestation.AttestationDate,
+                AttestationSignedAtUtc = dto.OrganizationDisclosuresAndAttestation.AttestationSignedAtUtc,
             },
             OrganizationPsvDetails = dto.OrganizationPsvDetails.ToDomainPsvDetails(),
         };
@@ -221,12 +217,10 @@ public static class OrganizationMappingExtensions
         IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
         new(
             new OrganizationSubmissionDetailsDto(
-                doc.SubmissionDetails.SubmissionDate,
                 doc.SubmissionDetails.SubmittedByEmail,
                 doc.SubmissionDetails.SalesforceProfileId),
             new OrganizationDetailsSectionDto(
                 doc.OrganizationDetails.LegalOrganizationName,
-                doc.OrganizationDetails.SalesforceProfileId,
                 taxIdDisplayValue,
                 doc.OrganizationDetails.OrganizationNpi,
                 doc.OrganizationDetails.GroupAffiliation,
@@ -269,7 +263,6 @@ public static class OrganizationMappingExtensions
                 location.FacilityLicenseNumber,
                 location.FacilityLicenseExpiration,
                 location.FacilityLicenseStatus,
-                location.FacilityLicenseDocumentRef.ToContractDocumentRef(documentSizesById),
                 location.DirectServices.Select(service => new DirectServiceDto(
                     service.ServiceListingId,
                     service.ServiceName,
@@ -316,9 +309,8 @@ public static class OrganizationMappingExtensions
                 doc.OrganizationDisclosuresAndAttestation.OrgDefendantSudPayment50kExplanation,
                 (YesNoDisclosureChoice)doc.OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSud,
                 doc.OrganizationDisclosuresAndAttestation.OrgMalpracticeClaimsSudExplanation,
-                doc.OrganizationDisclosuresAndAttestation.CredentialingAcknowledgement,
                 doc.OrganizationDisclosuresAndAttestation.AttestationSignature,
-                doc.OrganizationDisclosuresAndAttestation.AttestationDate),
+                doc.OrganizationDisclosuresAndAttestation.AttestationSignedAtUtc),
             new OrganizationPsvSectionDto(
                 doc.OrganizationPsvDetails.PsvId,
                 doc.OrganizationPsvDetails.PsvType,

@@ -134,8 +134,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 
                                     b2.Property<string>("CanPerformEssentialDutiesReason");
 
-                                    b2.Property<bool>("CredentialingAcknowledgement");
-
                                     b2.Property<string>("HistoryOfFelonyConvictions");
 
                                     b2.Property<string>("HistoryOfFelonyConvictionsExplanation");
@@ -208,10 +206,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 
                                     b2.Property<DateOnly?>("ExpirationDate");
 
-                                    b2.Property<DateOnly?>("IssueDate");
-
-                                    b2.Property<string>("IssuingState");
-
                                     b2.Property<string>("LaraLicenseType");
 
                                     b2.Property<int>("LicenseCertificationType");
@@ -261,9 +255,9 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 
                                     b2.Property<DateOnly?>("EndDate");
 
-                                    b2.Property<string>("InstitutionName");
+                                    b2.Property<string>("HospitalAddress");
 
-                                    b2.Property<string>("ProgramName");
+                                    b2.Property<string>("InstitutionName");
 
                                     b2.Property<string>("Specialty");
 
@@ -276,12 +270,12 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                 {
                                     b2.IsRequired();
 
-                                    b2.Property<string>("CaqhId");
-
                                     b2.Property<DateOnly?>("DateOfBirth");
 
                                     b2.Property<string>("FirstName")
                                         .IsRequired();
+
+                                    b2.Property<string>("FormerLastName");
 
                                     b2.Property<string>("IndividualNpi");
 
@@ -293,10 +287,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                     b2.Property<string>("MedicareNumber");
 
                                     b2.Property<string>("MiddleName");
-
-                                    b2.Property<string>("PhoneNumber");
-
-                                    b2.Property<string>("PreferredName");
 
                                     b2.Property<string>("TaxIdLast4");
                                 });
@@ -318,15 +308,9 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                     b2.PrimitiveCollection<string>("LanguagesSpoken")
                                         .IsRequired();
 
-                                    b2.Property<string>("MalpracticeCarrier");
-
-                                    b2.Property<string>("MalpracticeCoverageAmount");
-
                                     b2.Property<DateOnly?>("MalpracticeExpirationDate");
 
                                     b2.Property<string>("MalpracticeExplanation");
-
-                                    b2.Property<string>("MalpracticePolicyNumber");
 
                                     b2.Property<string>("OtherSpecialty");
 
@@ -381,6 +365,8 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                     b2.Property<bool>("McbapVerification");
 
                                     b2.Property<bool>("MdhhsSanctionedProviderCheck");
+
+                                    b2.Property<bool>("MedicareBaseEnrollment");
 
                                     b2.Property<bool>("MedicareOptOut");
 
@@ -678,8 +664,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 
                                     b2.Property<string>("CanPerformEssentialDutiesReason");
 
-                                    b2.Property<bool>("CredentialingAcknowledgement");
-
                                     b2.Property<string>("HistoryOfFelonyConvictions");
 
                                     b2.Property<string>("HistoryOfFelonyConvictionsExplanation");
@@ -752,10 +736,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 
                                     b2.Property<DateOnly?>("ExpirationDate");
 
-                                    b2.Property<DateOnly?>("IssueDate");
-
-                                    b2.Property<string>("IssuingState");
-
                                     b2.Property<string>("LaraLicenseType");
 
                                     b2.Property<int>("LicenseCertificationType");
@@ -805,9 +785,9 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 
                                     b2.Property<DateOnly?>("EndDate");
 
-                                    b2.Property<string>("InstitutionName");
+                                    b2.Property<string>("HospitalAddress");
 
-                                    b2.Property<string>("ProgramName");
+                                    b2.Property<string>("InstitutionName");
 
                                     b2.Property<string>("Specialty");
 
@@ -820,12 +800,12 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                 {
                                     b2.IsRequired();
 
-                                    b2.Property<string>("CaqhId");
-
                                     b2.Property<DateOnly?>("DateOfBirth");
 
                                     b2.Property<string>("FirstName")
                                         .IsRequired();
+
+                                    b2.Property<string>("FormerLastName");
 
                                     b2.Property<string>("IndividualNpi");
 
@@ -837,10 +817,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                     b2.Property<string>("MedicareNumber");
 
                                     b2.Property<string>("MiddleName");
-
-                                    b2.Property<string>("PhoneNumber");
-
-                                    b2.Property<string>("PreferredName");
 
                                     b2.Property<string>("TaxIdLast4");
                                 });
@@ -862,15 +838,9 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                     b2.PrimitiveCollection<string>("LanguagesSpoken")
                                         .IsRequired();
 
-                                    b2.Property<string>("MalpracticeCarrier");
-
-                                    b2.Property<string>("MalpracticeCoverageAmount");
-
                                     b2.Property<DateOnly?>("MalpracticeExpirationDate");
 
                                     b2.Property<string>("MalpracticeExplanation");
-
-                                    b2.Property<string>("MalpracticePolicyNumber");
 
                                     b2.Property<string>("OtherSpecialty");
 
@@ -925,6 +895,8 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                     b2.Property<bool>("McbapVerification");
 
                                     b2.Property<bool>("MdhhsSanctionedProviderCheck");
+
+                                    b2.Property<bool>("MedicareBaseEnrollment");
 
                                     b2.Property<bool>("MedicareOptOut");
 

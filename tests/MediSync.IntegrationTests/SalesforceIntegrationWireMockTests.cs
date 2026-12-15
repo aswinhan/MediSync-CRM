@@ -324,7 +324,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         graphJson.Should().Contain("\"Accomodations_Accessibility_Other__c\"");
         graphJson.Should().Contain("\"Facility_License_Expiration_if_applicab__c\"");
         graphJson.Should().Contain("\"Service_Locations__c\":\"@{ServiceLocation1.id}\"");
-        graphJson.Should().Contain("\"Has_the_organizatio_sanctions_Medicare__c\"");
+        graphJson.Should().Contain("\"Org_medicare_sanctions__c\"");
         graphJson.Should().Contain("\"Cyber_Liability_Expiration_if_applicabl__c\"");
 
         var multipartLog = _mockServer.LogEntries.Should()
@@ -973,9 +973,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     LicenseCertificationTypeCode.License,
                     "Social Worker",
                     null, null, null, null,
-                    new DateOnly(2024, 1, 1),
                     new DateOnly(2029, 12, 31),
-                    "MI",
                     "Expired", // Stale value must be overridden to Active
                     null),
                 new LicenseCertificationDto(
@@ -983,9 +981,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     null, null,
                     "ABPN",
                     null, null,
-                    null,
                     new DateOnly(2020, 1, 1),
-                    "MI",
                     "Active", // Stale value must be overridden to Expired
                     null),
             ],
@@ -1043,7 +1039,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         plc2Body.GetProperty("LicenseCertification_Status__c").GetString().Should().Be("Expired");
 
         var psvBody = subrequests
-            .Single(req => req.GetProperty("referenceId").GetString() == "newPSVRecord")
+            .Single(req => req.GetProperty("referenceId").GetString() == "updatePSVRecord")
             .GetProperty("body");
         psvBody.GetProperty("MCBAP_Verification__c").GetBoolean().Should().BeTrue();
     }
@@ -1158,7 +1154,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                       "records": [
                         {
                           "ContentDocumentId": "069EXISTINGPSV01",
-                          "ContentDocument": { "LatestPublishedVersion": { "UC_Document_Type__c": "ICHAT Background Check" } }
+                          "ContentDocument": { "LatestPublishedVersion": { "UC_Document_Type__c": "Ichat Background Check" } }
                         }
                       ]
                     }
@@ -1178,7 +1174,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nLARA\n%%EOF")), 256,
                     DocumentCategoryCode.CvoApplication),
                 new HydratedBase64DocumentDto(
-                    Guid.NewGuid(), "ICHAT Background Check", "ICHAT.pdf", "ICHAT.pdf",
+                    Guid.NewGuid(), "Ichat Background Check", "ICHAT.pdf", "ICHAT.pdf",
                     Convert.ToBase64String(Encoding.ASCII.GetBytes("%PDF-1.7\nICHAT\n%%EOF")), 256,
                     DocumentCategoryCode.PsvVerification),
                 new HydratedBase64DocumentDto(
@@ -1439,26 +1435,24 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 LicenseCertificationTypeCode.License,
                 "Social Worker",
                 null, null, null, null,
-                new DateOnly(2024, 1, 1),
                 new DateOnly(2028, 1, 1),
-                "MI",
                 "Active",
                 null))
             .ToArray();
 
         var doc = new PractitionerDocumentDto(
             new SubmissionDetailsDto(new DateOnly(2026, 12, 8), "aswin@medisync.local", null),
-            new PractitionerIdentityDto("Ebony", null, "Reynolds", null, new DateOnly(1986, 5, 14), "384922043", "1124391891", false, null, "14892011", "313-555-0100"),
+            new PractitionerIdentityDto("Ebony", null, "Reynolds", null, new DateOnly(1986, 5, 14), "384922043", "1124391891", false, null),
             new AddressDetailsDto("707 W. Milwaukee Ave", null, "Detroit", "MI", "48202", "Wayne"),
             new AddressDetailsDto(null, null, null, null, null, null),
             true,
             educations,
-            [new PostGraduateTrainingDto("Residency", "Henry Ford", "Residency", "Psychiatry", new DateOnly(2016, 7, 1), new DateOnly(2018, 6, 30))],
+            [new PostGraduateTrainingDto("2799 W Grand Blvd, Detroit, MI", "Henry Ford", "Residency", "Psychiatry", new DateOnly(2016, 7, 1), new DateOnly(2018, 6, 30))],
             [new HospitalAffiliationDto("Henry Ford Behavioral", "Detroit, MI", "Active", new DateOnly(2020, 1, 1), null, true)],
             licenses,
-            new ProfessionalBackgroundDto(["Adult Psychiatry"], null, ["English"], "Yes", true, new DateOnly(2028, 1, 1), null, "Yes", new DateOnly(2028, 12, 31), null, null, "CoverMD", "POL-1", "$1M/$3M"),
+            new ProfessionalBackgroundDto(["Adult Psych"], null, ["English"], "Yes", true, new DateOnly(2028, 1, 1), null, "Yes", new DateOnly(2028, 12, 31), null, null, "MDHHS Cultural Humility Course"),
             new WorkHistoryDto(true, null, "No", null, null, null, null),
-            new DisclosuresAndAttestationsDto("Yes", null, "Yes", "Test drug explanation", "No", "Test license explanation", "No", "Test felony explanation", "No", "Test privilege loss explanation", true, true, "Ebony Reynolds", DateTime.UtcNow),
+            new DisclosuresAndAttestationsDto("Yes", null, "Yes", "Test drug explanation", "No", "Test license explanation", "No", "Test felony explanation", "No", "Test privilege loss explanation", true, "Ebony Reynolds", DateTime.UtcNow),
             new PsvDetailsDto("PSV-001", "Initial", PractitionerPsvStatusCode.Complete, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 8), new DateOnly(2028, 12, 8), "Jane Verifier", "CVO", "CARF", null, true, null, false, null, false, null, true, "Social Worker", null, false, null, false, null, false, null, false, null, false, null, true, null, true, null, true, null, true, null, true, null));
 
         return            new PractitionerSnapshotForSyncDto(
@@ -1478,9 +1472,9 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
     private static OrganizationSnapshotForSyncDto CreateOrganizationSnapshot(Guid organizationId)
     {
         var doc = new OrganizationDocumentDto(
-            new OrganizationSubmissionDetailsDto(new DateOnly(2026, 12, 8), "aswin@medisync.local", null),
+            new OrganizationSubmissionDetailsDto("aswin@medisync.local", null),
             new OrganizationDetailsSectionDto(
-                "Detroit Wayne Integrated Health Clinic", null, "384922043", "1234567890",
+                "Detroit Wayne Integrated Health Clinic", "384922043", "1234567890",
                 "DWIHN", "https://dwclinic.org", "cred@dwclinic.org", true, ["English"],
                 true, true, true, true, false, [], null, null, "313-555-0100", null),
             new OrganizationAddressDetailsDto("707 W. Milwaukee Ave", null, "Detroit", "MI", "48202", "Wayne"),
@@ -1497,7 +1491,6 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                     "MI-FAC-991",
                     new DateOnly(2028, 10, 1),
                     "Active",
-                    null,
                     [new DirectServiceDto("srv-omh-01", "Outpatient MH", true, "SL-100", new DateOnly(2028, 10, 1), "Active")]),
             ],
             new OrganizationAccreditationSectionDto(true, "CARF", null, new DateOnly(2025, 10, 1), new DateOnly(2025, 11, 1), new DateOnly(2028, 10, 31), false, null, null, null),
@@ -1520,7 +1513,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                 YesNoDisclosureChoice.No, null,
                 YesNoDisclosureChoice.No, null,
                 YesNoDisclosureChoice.No, null,
-                true, "Marcus Vance", new DateOnly(2026, 12, 8)),
+                "Marcus Vance", DateTime.UtcNow),
             new OrganizationPsvSectionDto(
                 "PSV-ORG-01", "Initial", new DateOnly(2028, 12, 8), false, null, null,
                 OrganizationPsvStatusCode.Complete, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 8),

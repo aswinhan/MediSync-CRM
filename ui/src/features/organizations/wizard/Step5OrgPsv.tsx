@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import {
   ConditionalPanel,
+  CustomCheckbox,
   ExpandableVerificationUploadCard,
   FormDatePicker,
   FormInput,
@@ -100,38 +101,6 @@ export function Step5OrgPsv({
   const psvLaraLicensePdf = useWatch({
     control,
     name: 'psvLaraLicensePdf',
-  });
-  const proofOfAccreditationVerified = useWatch({
-    control,
-    name: 'proofOfAccreditationVerified',
-  });
-  const proofOfAccreditationVerifiedPdf = useWatch({
-    control,
-    name: 'proofOfAccreditationVerifiedPdf',
-  });
-  const disciplinaryStatusChecked = useWatch({
-    control,
-    name: 'disciplinaryStatusChecked',
-  });
-  const disciplinaryStatusCheckedPdf = useWatch({
-    control,
-    name: 'disciplinaryStatusCheckedPdf',
-  });
-  const orgLiabilityClaimsVerified = useWatch({
-    control,
-    name: 'orgLiabilityClaimsVerified',
-  });
-  const orgLiabilityClaimsVerifiedPdf = useWatch({
-    control,
-    name: 'orgLiabilityClaimsVerifiedPdf',
-  });
-  const onSiteQualityAssessmentCompleted = useWatch({
-    control,
-    name: 'onSiteQualityAssessmentCompleted',
-  });
-  const onSiteQualityAssessmentPdf = useWatch({
-    control,
-    name: 'onSiteQualityAssessmentPdf',
   });
 
   const sanctionValues = {
@@ -295,7 +264,6 @@ export function Step5OrgPsv({
 
           <FormInput
             label="Primary Source Verifier"
-            required
             placeholder="e.g., Jordan Vance, CVO Auditor"
             errorMessage={errors.primarySourceVerifier?.message}
             {...register('primarySourceVerifier')}
@@ -443,137 +411,77 @@ export function Step5OrgPsv({
         </ExpandableVerificationUploadCard>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 items-start">
-          <ExpandableVerificationUploadCard
-            id="org-psv-proof-accreditation"
-            label="Proof of Accreditation Verified"
-            helperText="Confirm national accrediting survey report and status."
-            checked={Boolean(proofOfAccreditationVerified)}
-            onCheckedChange={(checked) => {
-              setValue('proofOfAccreditationVerified', checked, {
-                shouldDirty: true,
-              });
-              if (!checked) {
-                setValue('proofOfAccreditationVerifiedPdf', null, {
-                  shouldDirty: true,
-                });
-              }
-            }}
-            attachedFile={proofOfAccreditationVerifiedPdf ?? null}
-            onFileSelect={(nextFile) => {
-              setValue('proofOfAccreditationVerified', true, {
-                shouldDirty: true,
-              });
-              setValue('proofOfAccreditationVerifiedPdf', nextFile, {
-                shouldDirty: true,
-              });
-            }}
-            onFileRemove={() =>
-              setValue('proofOfAccreditationVerifiedPdf', null, {
-                shouldDirty: true,
-              })
-            }
-            pdfLabel="Proof of Accreditation PDF"
-            requirementTag="Optional"
-          />
+          <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 flex items-start justify-between gap-3">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+              <CustomCheckbox
+                className="mt-0.5"
+                {...register('proofOfAccreditationVerified')}
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-label text-label-lg text-on-surface">
+                  Proof of Accreditation Verified
+                </span>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Confirm national accrediting survey report and status.
+                </span>
+              </div>
+            </label>
+            <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
+          </div>
 
-          <ExpandableVerificationUploadCard
-            id="org-psv-disciplinary-status"
-            label="Disciplinary Status with Regulatory Board"
-            helperText="State licensing & regulatory board disciplinary clearance check."
-            checked={Boolean(disciplinaryStatusChecked)}
-            onCheckedChange={(checked) => {
-              setValue('disciplinaryStatusChecked', checked, {
-                shouldDirty: true,
-              });
-              if (!checked) {
-                setValue('disciplinaryStatusCheckedPdf', null, {
-                  shouldDirty: true,
-                });
-              }
-            }}
-            attachedFile={disciplinaryStatusCheckedPdf ?? null}
-            onFileSelect={(nextFile) => {
-              setValue('disciplinaryStatusChecked', true, {
-                shouldDirty: true,
-              });
-              setValue('disciplinaryStatusCheckedPdf', nextFile, {
-                shouldDirty: true,
-              });
-            }}
-            onFileRemove={() =>
-              setValue('disciplinaryStatusCheckedPdf', null, {
-                shouldDirty: true,
-              })
-            }
-            pdfLabel="Disciplinary Status Clearance PDF"
-            requirementTag="Optional"
-          />
+          <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 flex items-start justify-between gap-3">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+              <CustomCheckbox
+                className="mt-0.5"
+                {...register('disciplinaryStatusChecked')}
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-label text-label-lg text-on-surface">
+                  Disciplinary Status with Regulatory Board
+                </span>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  State licensing &amp; regulatory board disciplinary clearance check.
+                </span>
+              </div>
+            </label>
+            <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
+          </div>
 
-          <ExpandableVerificationUploadCard
-            id="org-psv-liability-claims"
-            label="Organizational Liability Claims"
-            helperText="5-year organizational liability & claims history verification."
-            checked={Boolean(orgLiabilityClaimsVerified)}
-            onCheckedChange={(checked) => {
-              setValue('orgLiabilityClaimsVerified', checked, {
-                shouldDirty: true,
-              });
-              if (!checked) {
-                setValue('orgLiabilityClaimsVerifiedPdf', null, {
-                  shouldDirty: true,
-                });
-              }
-            }}
-            attachedFile={orgLiabilityClaimsVerifiedPdf ?? null}
-            onFileSelect={(nextFile) => {
-              setValue('orgLiabilityClaimsVerified', true, {
-                shouldDirty: true,
-              });
-              setValue('orgLiabilityClaimsVerifiedPdf', nextFile, {
-                shouldDirty: true,
-              });
-            }}
-            onFileRemove={() =>
-              setValue('orgLiabilityClaimsVerifiedPdf', null, {
-                shouldDirty: true,
-              })
-            }
-            pdfLabel="Organizational Liability Claims PDF"
-            requirementTag="Optional"
-          />
+          <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 flex items-start justify-between gap-3">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+              <CustomCheckbox
+                className="mt-0.5"
+                {...register('orgLiabilityClaimsVerified')}
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-label text-label-lg text-on-surface">
+                  Organizational Liability Claims
+                </span>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  5-year organizational liability &amp; claims history verification.
+                </span>
+              </div>
+            </label>
+            <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
+          </div>
 
-          <ExpandableVerificationUploadCard
-            id="org-psv-onsite-quality"
-            label="On-Site Quality Assessment"
-            helperText="Region 4 PIHP On-Site Quality & Environmental Safety Assessment."
-            checked={Boolean(onSiteQualityAssessmentCompleted)}
-            onCheckedChange={(checked) => {
-              setValue('onSiteQualityAssessmentCompleted', checked, {
-                shouldDirty: true,
-              });
-              if (!checked) {
-                setValue('onSiteQualityAssessmentPdf', null, {
-                  shouldDirty: true,
-                });
-              }
-            }}
-            attachedFile={onSiteQualityAssessmentPdf ?? null}
-            onFileSelect={(nextFile) => {
-              setValue('onSiteQualityAssessmentCompleted', true, {
-                shouldDirty: true,
-              });
-              setValue('onSiteQualityAssessmentPdf', nextFile, {
-                shouldDirty: true,
-              });
-            }}
-            onFileRemove={() =>
-              setValue('onSiteQualityAssessmentPdf', null, {
-                shouldDirty: true,
-              })
-            }
-            pdfLabel="On-Site Quality Assessment Report PDF"
-            requirementTag="Optional"
-          />
+          <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 flex items-start justify-between gap-3">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+              <CustomCheckbox
+                className="mt-0.5"
+                {...register('onSiteQualityAssessmentCompleted')}
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-label text-label-lg text-on-surface">
+                  On-Site Quality Assessment
+                </span>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Region 4 PIHP On-Site Quality &amp; Environmental Safety Assessment.
+                </span>
+              </div>
+            </label>
+            <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
+          </div>
         </div>
       </div>
 

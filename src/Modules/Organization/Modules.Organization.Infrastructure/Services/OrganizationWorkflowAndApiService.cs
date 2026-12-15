@@ -656,7 +656,6 @@ public sealed class OrganizationWorkflowAndApiService(
 
         var domainDoc = request.PulledDocument.ToDomainDocument();
         domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
-        domainDoc.OrganizationDetails.SalesforceProfileId = trimmedSfId;
 
         var (encryptedTaxId, last4, taxIdHash) = taxIdProtector.Protect(
             request.PulledDocument.OrganizationDetails.TaxIdRaw);
@@ -717,9 +716,7 @@ public sealed class OrganizationWorkflowAndApiService(
 
         var sfProfileId = !string.IsNullOrWhiteSpace(entity.SalesforceProfileId)
             ? entity.SalesforceProfileId.Trim()
-            : !string.IsNullOrWhiteSpace(entity.ProfileDocument.SubmissionDetails.SalesforceProfileId)
-                ? entity.ProfileDocument.SubmissionDetails.SalesforceProfileId.Trim()
-                : entity.ProfileDocument.OrganizationDetails.SalesforceProfileId?.Trim();
+            : entity.ProfileDocument.SubmissionDetails.SalesforceProfileId?.Trim();
 
         return Result.Success(string.IsNullOrWhiteSpace(sfProfileId) ? null : sfProfileId);
     }

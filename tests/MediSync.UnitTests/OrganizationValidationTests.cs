@@ -86,7 +86,6 @@ public sealed class OrganizationValidationTests
                     FacilityLicenseNumber: null,
                     FacilityLicenseExpiration: null,
                     FacilityLicenseStatus: null,
-                    FacilityLicenseDocumentRef: null,
                     DirectServices:
                     [
                         new DirectServiceDto(
@@ -413,9 +412,9 @@ public sealed class OrganizationValidationTests
 
     private static OrganizationDocumentDto CreateEmptyDraftDocument() =>
         new(
-            new OrganizationSubmissionDetailsDto(null, null, null),
+            new OrganizationSubmissionDetailsDto(null, null),
             new OrganizationDetailsSectionDto(
-                null, null, null, null, null, null, null,
+                null, null, null, null, null, null,
                 false, [], false, false, false, false, false, [], null, null, null, null),
             new OrganizationAddressDetailsDto(null, null, null, null, null, null),
             [],
@@ -440,7 +439,7 @@ public sealed class OrganizationValidationTests
                 YesNoDisclosureChoice.No, null,
                 YesNoDisclosureChoice.No, null,
                 YesNoDisclosureChoice.No, null,
-                false, null, null),
+                null, null),
             new OrganizationPsvSectionDto(
                 null, null, null, false, null, null,
                 OrganizationPsvStatusCode.NotStarted,
@@ -450,10 +449,9 @@ public sealed class OrganizationValidationTests
 
     internal static OrganizationDocumentDto CreateValidStrictDocument() =>
         new(
-            new OrganizationSubmissionDetailsDto(new DateOnly(2026, 12, 8), "aswin@medisync.local", "a21BZ000001orgABCYAU"),
+            new OrganizationSubmissionDetailsDto("aswin@medisync.local", "a21BZ000001orgABCYAU"),
             new OrganizationDetailsSectionDto(
                 LegalOrganizationName: "Detroit Wayne Integrated Health Clinic",
-                SalesforceProfileId: "a21BZ000001orgABCYAU",
                 TaxIdRaw: "38-4922043",
                 OrganizationNpi: "1234567890",
                 GroupAffiliation: "DWIHN Network",
@@ -487,7 +485,6 @@ public sealed class OrganizationValidationTests
                     FacilityLicenseNumber: "MI-FAC-882910",
                     FacilityLicenseExpiration: new DateOnly(2028, 9, 30),
                     FacilityLicenseStatus: "Active",
-                    FacilityLicenseDocumentRef: SampleDocRef(),
                     DirectServices:
                     [
                         new DirectServiceDto(
@@ -538,9 +535,8 @@ public sealed class OrganizationValidationTests
                 OrgDefendantSudPayment50kExplanation: null,
                 OrgMalpracticeClaimsSud: YesNoDisclosureChoice.No,
                 OrgMalpracticeClaimsSudExplanation: null,
-                CredentialingAcknowledgement: true,
                 AttestationSignature: "Marcus Vance",
-                AttestationDate: new DateOnly(2026, 12, 8)),
+                AttestationSignedAtUtc: DateTime.UtcNow),
             new OrganizationPsvSectionDto(
                 PsvId: "PSV-ORG-2026-001",
                 PsvType: "Initial",

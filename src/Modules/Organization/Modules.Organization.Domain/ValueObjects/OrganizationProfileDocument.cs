@@ -23,8 +23,6 @@ public sealed class OrganizationProfileDocument
 
 public sealed class OrganizationSubmissionDetails
 {
-    public DateOnly? SubmissionDate { get; set; }
-
     public string? SubmittedByEmail { get; set; }
 
     public string? SalesforceProfileId { get; set; }
@@ -33,8 +31,6 @@ public sealed class OrganizationSubmissionDetails
 public sealed class OrganizationDetailsSection
 {
     public string? LegalOrganizationName { get; set; }
-
-    public string? SalesforceProfileId { get; set; }
 
     public string? TaxIdLast4 { get; set; }
 
@@ -122,8 +118,6 @@ public sealed class ServiceLocationRecord
     public DateOnly? FacilityLicenseExpiration { get; set; }
 
     public string? FacilityLicenseStatus { get; set; }
-
-    public OrganizationDocumentReference? FacilityLicenseDocumentRef { get; set; }
 
     public List<DirectServiceRecord> DirectServices { get; set; } = [];
 }
@@ -234,11 +228,9 @@ public sealed class OrganizationDisclosuresSection
 
     public string? OrgMalpracticeClaimsSudExplanation { get; set; }
 
-    public bool CredentialingAcknowledgement { get; set; }
-
     public string? AttestationSignature { get; set; }
 
-    public DateOnly? AttestationDate { get; set; }
+    public DateTime? AttestationSignedAtUtc { get; set; }
 }
 
 public sealed class OrganizationPsvSection

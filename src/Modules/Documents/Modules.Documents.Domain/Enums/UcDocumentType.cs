@@ -18,10 +18,10 @@ public enum UcDocumentType
     [UcDocumentTypeMapping("Current Malpractice Insurance Coverage", "Current Malpractice Insurance Coverage")]
     CurrentMalpracticeInsuranceCoverage = 1,
 
-    [UcDocumentTypeMapping("5-Year Work History", "5-Year Work History")]
+    [UcDocumentTypeMapping("Five year work history", "5-Year Work History")]
     FiveYearWorkHistory = 2,
 
-    [UcDocumentTypeMapping("ICHAT Background Check", "ICHAT Background Check")]
+    [UcDocumentTypeMapping("Ichat Background Check", "ICHAT Background Check")]
     IchatBackgroundCheck = 3,
 
     [UcDocumentTypeMapping("Workforce Background Check", "Workforce Background Check")]
@@ -51,7 +51,7 @@ public enum UcDocumentType
     [UcDocumentTypeMapping("National Sex Offender Registry Check", "National Sex Offender Registry Check")]
     NationalSexOffenderRegistryCheck = 12,
 
-    [UcDocumentTypeMapping("W-9", "IRS Form W-9")]
+    [UcDocumentTypeMapping("W9", "IRS Form W-9")]
     W9 = 13,
 
     [UcDocumentTypeMapping("Disclosure Form", "Ownership & Control Disclosure Form")]
@@ -66,7 +66,7 @@ public enum UcDocumentType
     [UcDocumentTypeMapping("Workers' Compensation", "Workers' Compensation Insurance COI")]
     WorkersCompensation = 17,
 
-    [UcDocumentTypeMapping("Cyber Liability (If Applicable)", "Cyber Liability Insurance (If Applicable)")]
+    [UcDocumentTypeMapping("Cyber Liability (if applicable)", "Cyber Liability Insurance (If Applicable)")]
     CyberLiabilityIfApplicable = 18,
 
     [UcDocumentTypeMapping("MCBAP Verification", "MCBAP Verification")]

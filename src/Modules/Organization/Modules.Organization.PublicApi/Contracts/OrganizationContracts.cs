@@ -97,13 +97,11 @@ public sealed record OrganizationDocumentDto(
     OrganizationPsvSectionDto OrganizationPsvDetails);
 
 public sealed record OrganizationSubmissionDetailsDto(
-    DateOnly? SubmissionDate,
     string? SubmittedByEmail,
     string? SalesforceProfileId);
 
 public sealed record OrganizationDetailsSectionDto(
     string? LegalOrganizationName,
-    string? SalesforceProfileId,
     string? TaxIdRaw,
     string? OrganizationNpi,
     string? GroupAffiliation,
@@ -149,7 +147,6 @@ public sealed record ServiceLocationDto(
     string? FacilityLicenseNumber,
     DateOnly? FacilityLicenseExpiration,
     string? FacilityLicenseStatus,
-    OrganizationDocumentReferenceDto? FacilityLicenseDocumentRef,
     IReadOnlyList<DirectServiceDto> DirectServices);
 
 public sealed record DirectServiceDto(
@@ -206,9 +203,8 @@ public sealed record OrganizationDisclosuresSectionDto(
     string? OrgDefendantSudPayment50kExplanation,
     YesNoDisclosureChoice OrgMalpracticeClaimsSud,
     string? OrgMalpracticeClaimsSudExplanation,
-    bool CredentialingAcknowledgement,
     string? AttestationSignature,
-    DateOnly? AttestationDate);
+    DateTime? AttestationSignedAtUtc = null);
 
 public sealed record OrganizationPsvSectionDto(
     string? PsvId,

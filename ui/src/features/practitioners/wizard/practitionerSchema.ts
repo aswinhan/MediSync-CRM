@@ -5,6 +5,7 @@ import {
   PSV_STATUS,
   SYNC_STATUS,
 } from '../../../types/constants';
+import { isValidCountyName } from '../../../constants/credentialingConstants';
 import { getTodayIsoLocal } from '../../../utils/dateFormat';
 
 export const LICENSE_BRANCH_TYPE = {
@@ -231,7 +232,6 @@ export const practitionerDraftSchema = z.object({
   ichatBackgroundCheck: psvCheckSlotSchema,
   workforceBackgroundCheck: psvCheckSlotSchema,
   medicareBaseEnrollment: z.boolean(),
-  medicareBaseEnrollmentPdf: attachedPdfSchema,
   medicareOptOut: psvCheckSlotSchema,
   laraLicenseVerified: psvCheckSlotSchema,
   psvLaraLicenseType: z.string(),
@@ -279,6 +279,13 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
     }
     if (!values.firstName.trim()) {
       addRequiredIssue(context, ['firstName'], 'First Name is required.');
+    }
+    if (values.middleInitial.trim().length > 1) {
+      addRequiredIssue(
+        context,
+        ['middleInitial'],
+        'Middle Initial must be a single character.',
+      );
     }
     if (!values.lastName.trim()) {
       addRequiredIssue(context, ['lastName'], 'Last Name is required.');
@@ -344,6 +351,12 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
         ['officeAddress', 'county'],
         'Office county is required.',
       );
+    } else if (!isValidCountyName(values.officeAddress.county)) {
+      addRequiredIssue(
+        context,
+        ['officeAddress', 'county'],
+        "Office County must be a valid county name (entries like 'USA' are rejected).",
+      );
     }
     if (!values.sameAsOfficeAddress) {
       if (!values.homeAddress.street1.trim()) {
@@ -371,6 +384,12 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
           context,
           ['homeAddress', 'county'],
           'Home county is required.',
+        );
+      } else if (!isValidCountyName(values.homeAddress.county)) {
+        addRequiredIssue(
+          context,
+          ['homeAddress', 'county'],
+          'Home County must be a valid county name.',
         );
       }
     }
@@ -741,13 +760,6 @@ export const practitionerPublishSchema = practitionerDraftSchema.superRefine(
     }
 
     // Step 5 strict validations
-    if (!values.primarySourceVerifier.trim()) {
-      addRequiredIssue(
-        context,
-        ['primarySourceVerifier'],
-        'Primary Source Verifier name is required.',
-      );
-    }
     if (!values.verifierAccreditingOrg.trim()) {
       addRequiredIssue(
         context,
@@ -959,7 +971,7 @@ export function createDefaultPractitionerValues(
       specialties: [
         existingSummary.specialty === 'Child Psych'
           ? 'Child Psych'
-          : 'Co-occurring (MH & SUD)',
+          : 'Co-occuring (MH & SUD)',
       ],
       otherSpecialty: '',
       languagesSpoken: ['English', 'Spanish'],
@@ -1029,7 +1041,6 @@ export function createDefaultPractitionerValues(
         },
       },
       medicareBaseEnrollment: true,
-      medicareBaseEnrollmentPdf: null,
       medicareOptOut: { checked: false, pdfDocument: null },
       laraLicenseVerified: {
         checked: true,
@@ -1180,7 +1191,6 @@ export function createDefaultPractitionerValues(
     ichatBackgroundCheck: { checked: false, pdfDocument: null },
     workforceBackgroundCheck: { checked: false, pdfDocument: null },
     medicareBaseEnrollment: false,
-    medicareBaseEnrollmentPdf: null,
     medicareOptOut: { checked: false, pdfDocument: null },
     laraLicenseVerified: { checked: false, pdfDocument: null },
     psvLaraLicenseType: '',

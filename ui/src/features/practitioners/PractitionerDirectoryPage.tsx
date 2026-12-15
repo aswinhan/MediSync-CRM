@@ -791,7 +791,7 @@ export function PractitionerDirectoryPage() {
                 setSearchQuery(event.target.value);
                 setPagination((previous) => ({ ...previous, pageIndex: 0 }));
               }}
-              placeholder="Search Practitioner name, NPI #, Tax ID, License #, or Salesforce Profile ID..."
+              placeholder="Search Practitioner name, NPI #, Tax ID, or Salesforce Profile ID..."
               className="w-full h-9.5 pl-9 pr-md rounded-md border border-border bg-surface-input text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
