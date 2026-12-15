@@ -6,6 +6,8 @@ public enum AuditCategoryCode
     DocumentCustody = 1,
     SalesforceIntegration = 2,
     SecurityRbac = 3,
+    MasterData = 4,
+    DatabaseMaintenance = 5,
 }
 
 public enum AuditActionCode
@@ -31,6 +33,12 @@ public enum AuditActionCode
     DocumentArchived = 18,
     SalesforceSettingsUpdated = 19,
     ServiceCatalogSynced = 20,
+    Activated = 21,
+    Deactivated = 22,
+    BackupCreated = 23,
+    BackupFailed = 24,
+    DatabaseRestored = 25,
+    RestoreFailed = 26,
 }
 
 public sealed record AuditFieldDiffDto(

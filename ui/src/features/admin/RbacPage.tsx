@@ -222,6 +222,11 @@ const PERMISSION_GROUPS: readonly PermissionGroupSpec[] = [
         label: 'Manage Users & RBAC Matrix',
         description: 'Assign staff roles and customize live permission grants.',
       },
+      {
+        key: PERMISSION_KEY.DATABASE_BACKUP_MANAGE,
+        label: 'Manage Database Backup & Restore',
+        description: 'Create, download, and restore SQL Server .bak snapshots.',
+      },
     ],
   },
 ];

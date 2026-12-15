@@ -11,7 +11,8 @@ public sealed record AuditQueryParameters(
     int PageSize = 25,
     AuditActionCode? Action = null,
     string? SortBy = null,
-    string? SortDir = null);
+    string? SortDir = null,
+    Guid? EventId = null);
 
 public interface IAuditQueryAndExportService
 {

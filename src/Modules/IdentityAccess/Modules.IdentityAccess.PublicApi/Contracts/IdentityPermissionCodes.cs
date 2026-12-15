@@ -27,4 +27,5 @@ public static class IdentityPermissionCodes
 
     public const string RbacManage = "rbac:manage";
     public const string MasterDataManage = "master_data:manage";
+    public const string DatabaseBackupManage = "database_backup:manage";
 }

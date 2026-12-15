@@ -444,7 +444,7 @@ public sealed class PractitionerValidationTests
                 PsvCompletionDate: new DateOnly(2026, 12, 8),
                 PsvExpirationDate: new DateOnly(2028, 12, 8),
                 PrimarySourceVerifier: "Priya Patel",
-                PsvOwner: "Aswin Admin",
+                PsvOwner: "Aswin Rajan",
                 VerifierAccreditingOrganization: "NCQA",
                 OtherAccreditingOrganization: null,
                 IchatBackgroundCheck: true,

@@ -23,4 +23,10 @@ public enum AuditAction
     DocumentArchived = 18,
     SalesforceSettingsUpdated = 19,
     ServiceCatalogSynced = 20,
+    Activated = 21,
+    Deactivated = 22,
+    BackupCreated = 23,
+    BackupFailed = 24,
+    DatabaseRestored = 25,
+    RestoreFailed = 26,
 }

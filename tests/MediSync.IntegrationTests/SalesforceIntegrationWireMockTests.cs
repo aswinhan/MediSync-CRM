@@ -1303,6 +1303,89 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         multiPreflight.Error.Code.Should().Be("Salesforce.MultipleAccountSitesFound");
     }
 
+    [TestMethod]
+    public async Task MissingBlob_Should_Return_Structured_Error_With_Preview_In_Preflight_And_Fail_Fast_In_Live_Push()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        var practitionerId = Guid.NewGuid();
+        var missingDocId = Guid.NewGuid();
+        var validDocId = Guid.NewGuid();
+        var missingErrorMessage =
+            "Stored PDF file is missing on server for 'LARA License' (a20BZ000001PRAC001_LARA_License.pdf). Please re-upload or replace the file.";
+
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        var organizationApi = Substitute.For<IOrganizationModuleApi>();
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        var auditApi = Substitute.For<IAuditModuleApi>();
+
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 1, licenseCount: 1)));
+
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                new HydratedBase64DocumentDto(
+                    validDocId,
+                    "Certificate of Liability",
+                    "a20BZ000001PRAC001_Certificate_of_Liability.pdf",
+                    "a20BZ000001PRAC001_Certificate_of_Liability.pdf",
+                    Convert.ToBase64String(new byte[256]),
+                    256,
+                    DocumentCategoryCode.CvoApplication),
+                new HydratedBase64DocumentDto(
+                    missingDocId,
+                    "LARA License",
+                    "a20BZ000001PRAC001_LARA_License.pdf",
+                    "a20BZ000001PRAC001_LARA_License.pdf",
+                    string.Empty,
+                    0,
+                    DocumentCategoryCode.CvoApplication,
+                    IsBlobMissing: true,
+                    MissingBlobError: missingErrorMessage),
+            ]));
+
+        await using var provider = BuildServiceProvider(practitionerApi, organizationApi, documentsApi, auditApi);
+        await using var scope = provider.CreateAsyncScope();
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+
+        var preflight = await workflow.PreflightPushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+
+        preflight.IsSuccess.Should().BeTrue();
+        preflight.Value.CompositeRequestPreviewJson.Should().Contain("\"allOrNone\": true");
+        preflight.Value.CompositeRequestPreviewJson.Should().Contain("[Missing PDF file on server]");
+        preflight.Value.ValidationErrors.Should().NotBeNull();
+        preflight.Value.ValidationErrors.Should().ContainSingle(err =>
+            err.Code == "Documents.BlobNotFound" &&
+            err.DocumentType == "LARA License" &&
+            err.FileName == "a20BZ000001PRAC001_LARA_License.pdf" &&
+            err.DocumentId == missingDocId &&
+            err.Message == missingErrorMessage);
+
+        var pushResult = await workflow.PushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            new SalesforcePushRequest("idemp-missing-blob", SalesforceEnvironmentCode.Production),
+            SampleActor(),
+            CancellationToken.None);
+
+        pushResult.IsFailure.Should().BeTrue();
+        pushResult.Error.Code.Should().Be("Documents.BlobNotFound");
+        pushResult.Error.Description.Should().Contain("LARA License");
+        pushResult.Error.Description.Should().Contain("a20BZ000001PRAC001_LARA_License.pdf");
+        pushResult.Error.Description.Should().Be(missingErrorMessage);
+
+        _mockServer.LogEntries.Should().NotContain(entry =>
+            entry.RequestMessage != null &&
+            entry.RequestMessage.Path != null &&
+            entry.RequestMessage.Path.Contains("/composite", StringComparison.OrdinalIgnoreCase));
+    }
+
     private void ConfigureStandardOAuthMock()
     {
         _mockServer

@@ -189,6 +189,56 @@ export interface AuditChainVerificationDto {
   brokenAtSequenceNumber: number | null;
 }
 
+export interface DatabaseBackupHistoryDto {
+  id: string;
+  timestampUtc: string;
+  operation: string | number;
+  fileName: string;
+  filePath: string;
+  fileSizeBytes: number;
+  initiatedBy: string;
+  reason: string | null;
+  status: string | number;
+  errorMessage: string | null;
+  auditEventId: string | null;
+}
+
+export interface DatabaseBackupSummaryDto {
+  lastSuccessfulBackupUtc: string | null;
+  latestBackupSizeBytes: number | null;
+  latestBackupFileName: string | null;
+  targetBackupPath: string;
+  totalRecordedBackups: number;
+  databaseName: string;
+  confirmationPhrase: string;
+}
+
+export interface BackupFileItemDto {
+  fileName: string;
+  fullPath: string;
+  sizeBytes: number;
+  lastModifiedUtc: string;
+}
+
+export interface BackupDirectoryFilesResponse {
+  directoryPath: string;
+  databaseName: string;
+  confirmationPhrase: string;
+  files: BackupFileItemDto[];
+}
+
+export interface CreateDatabaseBackupRequest {
+  targetDirectory?: string | null;
+  fileName?: string | null;
+  notes?: string | null;
+  useCompression: boolean;
+}
+
+export interface RestoreDatabaseBackupRequest {
+  existingFilePath: string;
+  reason: string;
+}
+
 export function formatSalesforceDispatchTier(tier: string | number): string {
   const normalized = String(tier).toLowerCase();
   if (normalized === '2' || normalized.includes('graph')) return 'Tier 3: Composite Graph';
@@ -288,5 +338,26 @@ export const moduleApi = {
   },
   exportAudit(params: Record<string, string | number | undefined>) {
     return apiClient.downloadBlob(`/api/v1/audit/export${queryString(params)}`);
+  },
+  getDatabaseBackupSummary() {
+    return apiClient.get<DatabaseBackupSummaryDto>('/api/v1/admin/database-backup/summary');
+  },
+  getDatabaseBackupHistory(params: Record<string, string | number | undefined>) {
+    return apiClient.get<PagedResponse<DatabaseBackupHistoryDto>>(`/api/v1/admin/database-backup/history${queryString(params)}`);
+  },
+  getDatabaseBackupFiles(directory?: string) {
+    return apiClient.get<BackupDirectoryFilesResponse>(`/api/v1/admin/database-backup/files${queryString({ directory })}`);
+  },
+  createDatabaseBackup(body: CreateDatabaseBackupRequest) {
+    return apiClient.post<DatabaseBackupHistoryDto>('/api/v1/admin/database-backup/create', body);
+  },
+  restoreDatabaseBackupFromPath(body: RestoreDatabaseBackupRequest) {
+    return apiClient.post<DatabaseBackupHistoryDto>('/api/v1/admin/database-backup/restore', body);
+  },
+  restoreDatabaseBackupFromFile(formData: FormData) {
+    return apiClient.multipartUpload<DatabaseBackupHistoryDto>('/api/v1/admin/database-backup/restore', formData);
+  },
+  downloadDatabaseBackup(id: string) {
+    return apiClient.downloadBlob(`/api/v1/admin/database-backup/${encodeURIComponent(id)}/download`);
   },
 };

@@ -1,8 +1,13 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+
 namespace Modules.SalesforceIntegration.Infrastructure.Services;
 
 public sealed class MasterDataService(
     SalesforceIntegrationDbContext dbContext,
-    IDistributedCache distributedCache) : IMasterDataService
+    IDistributedCache distributedCache,
+    IAuditModuleApi auditModuleApi,
+    IHttpContextAccessor? httpContextAccessor = null) : IMasterDataService
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(6);
 
@@ -86,7 +91,8 @@ public sealed class MasterDataService(
 
     public async Task<Result<MasterPicklistItemDto>> CreateAsync(
         UpsertMasterPicklistItemRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SalesforceActorContext? actorContext = null)
     {
         var validation = Validate(request);
         if (validation is not null)
@@ -94,17 +100,32 @@ public sealed class MasterDataService(
             return validation;
         }
 
-        if (await HasDuplicateAsync(request, null, cancellationToken))
+        var label = request.Label.Trim();
+        var code = string.IsNullOrWhiteSpace(request.Code) ? label : request.Code.Trim();
+        if (await HasDuplicateAsync(request.Category, code, label, null, cancellationToken))
         {
             return Error.Validation("MasterData.DuplicateCode", "An item with this category and code already exists.");
         }
 
-        var label = request.Label.Trim();
         var item = MasterPicklistItemEntity.Create(
-            Guid.NewGuid(), request.Category, label, label, null, 0);
+            Guid.NewGuid(),
+            request.Category,
+            code,
+            label,
+            request.SubCategoryOrOrg,
+            request.SortOrder);
         dbContext.MasterPicklistItems.Add(item);
         await dbContext.SaveChangesAsync(cancellationToken);
         await InvalidateCacheAsync(cancellationToken);
+
+        await EmitAuditAsync(
+            actorContext,
+            AuditActionCode.Created,
+            item,
+            $"Created master picklist item '{item.Label}' in '{item.Category}'.",
+            previousSnapshotJson: null,
+            currentSnapshotJson: BuildAuditSnapshotJson(item),
+            cancellationToken);
 
         return Result.Success(ToDto(item));
     }
@@ -112,7 +133,8 @@ public sealed class MasterDataService(
     public async Task<Result<MasterPicklistItemDto>> UpdateAsync(
         Guid id,
         UpsertMasterPicklistItemRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SalesforceActorContext? actorContext = null)
     {
         var validation = Validate(request);
         if (validation is not null)
@@ -126,20 +148,37 @@ public sealed class MasterDataService(
             return Error.NotFound("MasterData.ItemNotFound", $"Master picklist item '{id}' was not found.");
         }
 
-        if (await HasDuplicateAsync(request, id, cancellationToken))
+        var label = request.Label.Trim();
+        var code = string.IsNullOrWhiteSpace(request.Code) ? label : request.Code.Trim();
+        if (await HasDuplicateAsync(request.Category, code, label, id, cancellationToken))
         {
             return Error.Validation("MasterData.DuplicateCode", "An item with this category and code already exists.");
         }
 
-        var label = request.Label.Trim();
-        item.Update(request.Category, label, label, null, 0);
+        var beforeSnapshotJson = BuildAuditSnapshotJson(item);
+        var effectiveSubCategory = request.SubCategoryOrOrg ?? item.SubCategoryOrOrg;
+        var effectiveSortOrder = request.SortOrder != 0 ? request.SortOrder : item.SortOrder;
+
+        item.Update(request.Category, code, label, effectiveSubCategory, effectiveSortOrder);
         await dbContext.SaveChangesAsync(cancellationToken);
         await InvalidateCacheAsync(cancellationToken);
+
+        await EmitAuditAsync(
+            actorContext,
+            AuditActionCode.Updated,
+            item,
+            $"Updated master picklist item '{item.Label}' in '{item.Category}'.",
+            previousSnapshotJson: beforeSnapshotJson,
+            currentSnapshotJson: BuildAuditSnapshotJson(item),
+            cancellationToken);
 
         return Result.Success(ToDto(item));
     }
 
-    public async Task<Result<MasterPicklistItemDto>> ToggleActiveAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result<MasterPicklistItemDto>> ToggleActiveAsync(
+        Guid id,
+        CancellationToken cancellationToken,
+        SalesforceActorContext? actorContext = null)
     {
         var item = await dbContext.MasterPicklistItems.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
         if (item is null)
@@ -147,23 +186,127 @@ public sealed class MasterDataService(
             return Error.NotFound("MasterData.ItemNotFound", $"Master picklist item '{id}' was not found.");
         }
 
+        var beforeSnapshotJson = BuildAuditSnapshotJson(item);
         item.ToggleActive();
         await dbContext.SaveChangesAsync(cancellationToken);
         await InvalidateCacheAsync(cancellationToken);
+
+        var action = item.IsActive ? AuditActionCode.Activated : AuditActionCode.Deactivated;
+        var reason = item.IsActive
+            ? $"Activated master picklist item '{item.Label}' in '{item.Category}'."
+            : $"Deactivated master picklist item '{item.Label}' in '{item.Category}'.";
+
+        await EmitAuditAsync(
+            actorContext,
+            action,
+            item,
+            reason,
+            previousSnapshotJson: beforeSnapshotJson,
+            currentSnapshotJson: BuildAuditSnapshotJson(item),
+            cancellationToken);
 
         return Result.Success(ToDto(item));
     }
 
     private async Task<bool> HasDuplicateAsync(
-        UpsertMasterPicklistItemRequest request,
+        string category,
+        string code,
+        string label,
         Guid? exceptId,
         CancellationToken cancellationToken) =>
         await dbContext.MasterPicklistItems.AnyAsync(
             item => item.Id != exceptId &&
-                item.Category == request.Category.Trim() &&
-                item.Code == request.Label.Trim() &&
-                item.Label == request.Label.Trim(),
+                item.Category == category.Trim() &&
+                item.Code == code &&
+                item.Label == label,
             cancellationToken);
+
+    private Task EmitAuditAsync(
+        SalesforceActorContext? actorContext,
+        AuditActionCode action,
+        MasterPicklistItemEntity item,
+        string reason,
+        string? previousSnapshotJson,
+        string? currentSnapshotJson,
+        CancellationToken cancellationToken)
+    {
+        var actor = ResolveActorContext(actorContext);
+        return auditModuleApi.RecordEventAsync(
+            new RecordAuditEventRequest(
+                ActorUserId: actor.ActorUserId,
+                ActorEmail: actor.ActorEmail,
+                ActorRoleSnapshot: actor.ActorRoleSnapshot,
+                ClientIp: actor.ClientIp,
+                CorrelationId: actor.CorrelationId,
+                Category: AuditCategoryCode.MasterData,
+                Action: action,
+                EntityType: "MasterPicklistItem",
+                EntityId: item.Id,
+                EntityDisplayName: $"{item.Category}: {item.Label}",
+                Reason: reason,
+                PreviousSnapshotJson: previousSnapshotJson,
+                CurrentSnapshotJson: currentSnapshotJson),
+            cancellationToken);
+    }
+
+    private SalesforceActorContext ResolveActorContext(SalesforceActorContext? actorContext)
+    {
+        if (actorContext is not null)
+        {
+            return actorContext;
+        }
+
+        var httpContext = httpContextAccessor?.HttpContext;
+        if (httpContext is not null)
+        {
+            var userPrincipal = httpContext.User;
+            _ = Guid.TryParse(userPrincipal.FindFirstValue(ClaimTypes.NameIdentifier), out var actorUserId);
+
+            var actorEmail = userPrincipal.FindFirstValue(ClaimTypes.Email)
+                ?? userPrincipal.Identity?.Name
+                ?? "system@medisync.local";
+
+            var roles = userPrincipal.FindAll(ClaimTypes.Role)
+                .Select(claim => claim.Value)
+                .ToArray();
+
+            var roleSnapshot = roles.Length > 0 ? string.Join(", ", roles) : "System";
+            var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+
+            return new SalesforceActorContext(
+                actorUserId,
+                actorEmail,
+                roleSnapshot,
+                clientIp,
+                httpContext.TraceIdentifier);
+        }
+
+        return new SalesforceActorContext(
+            Guid.Empty,
+            "system@medisync.local",
+            "System",
+            "127.0.0.1",
+            Guid.NewGuid().ToString("D"));
+    }
+
+    private static string BuildAuditSnapshotJson(MasterPicklistItemEntity item)
+    {
+        var snapshot = new Dictionary<string, object?>
+        {
+            ["Category"] = item.Category,
+            ["Label"] = item.Label,
+            ["Value"] = item.Code,
+            ["SortOrder"] = item.SortOrder,
+            ["IsActive"] = item.IsActive,
+        };
+
+        if (!string.IsNullOrWhiteSpace(item.SubCategoryOrOrg))
+        {
+            snapshot["SubCategory"] = item.SubCategoryOrOrg;
+        }
+
+        return JsonSerializer.Serialize(snapshot);
+    }
 
     private static Error? Validate(UpsertMasterPicklistItemRequest request)
     {

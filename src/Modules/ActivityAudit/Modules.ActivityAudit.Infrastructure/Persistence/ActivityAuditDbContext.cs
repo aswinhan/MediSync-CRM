@@ -8,6 +8,8 @@ public sealed class ActivityAuditDbContext(
 
     public DbSet<ActivityEventEntity> ActivityEvents => Set<ActivityEventEntity>();
 
+    public DbSet<DatabaseBackupHistoryEntity> DatabaseBackupHistory => Set<DatabaseBackupHistoryEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -98,6 +100,57 @@ public sealed class ActivityAuditDbContext(
             entityBuilder.ComplexCollection(
                 activityEvent => activityEvent.BeforeAfterDiff,
                 diffBuilder => diffBuilder.ToJson());
+        });
+
+        modelBuilder.Entity<DatabaseBackupHistoryEntity>(entityBuilder =>
+        {
+            entityBuilder.ToTable("DatabaseBackupHistory");
+
+            entityBuilder.HasKey(entry => entry.Id);
+
+            entityBuilder.Property(entry => entry.TimestampUtc)
+                .IsRequired();
+
+            entityBuilder.HasIndex(entry => entry.TimestampUtc)
+                .HasDatabaseName("IX_DatabaseBackupHistory_TimestampUtc");
+
+            entityBuilder.HasIndex(entry => new
+            {
+                entry.Operation,
+                entry.Status,
+                entry.TimestampUtc,
+            }).HasDatabaseName("IX_DatabaseBackupHistory_Operation_Status_Timestamp");
+
+            entityBuilder.Property(entry => entry.Operation)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .IsRequired();
+
+            entityBuilder.Property(entry => entry.FileName)
+                .HasMaxLength(260)
+                .IsRequired();
+
+            entityBuilder.Property(entry => entry.FilePath)
+                .HasMaxLength(1024)
+                .IsRequired();
+
+            entityBuilder.Property(entry => entry.FileSizeBytes)
+                .IsRequired();
+
+            entityBuilder.Property(entry => entry.InitiatedBy)
+                .HasMaxLength(256)
+                .IsRequired();
+
+            entityBuilder.Property(entry => entry.Reason)
+                .HasMaxLength(1000);
+
+            entityBuilder.Property(entry => entry.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .IsRequired();
+
+            entityBuilder.Property(entry => entry.ErrorMessage)
+                .HasMaxLength(2000);
         });
     }
 }

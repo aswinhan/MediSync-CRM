@@ -6,4 +6,6 @@ public enum AuditCategory
     DocumentCustody = 1,
     SalesforceIntegration = 2,
     SecurityRbac = 3,
+    MasterData = 4,
+    DatabaseMaintenance = 5,
 }

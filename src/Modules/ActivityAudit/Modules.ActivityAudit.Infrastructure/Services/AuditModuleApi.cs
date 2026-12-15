@@ -424,6 +424,11 @@ public sealed class AuditModuleApi(
             queryable = queryable.Where(activityEvent => activityEvent.EntityId == query.EntityId.Value);
         }
 
+        if (query.EventId.HasValue)
+        {
+            queryable = queryable.Where(activityEvent => activityEvent.EventId == query.EventId.Value);
+        }
+
         if (query.FromUtc.HasValue)
         {
             queryable = queryable.Where(activityEvent => activityEvent.TimestampUtc >= query.FromUtc.Value);

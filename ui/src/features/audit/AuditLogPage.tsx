@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -70,12 +71,73 @@ const AUDIT_CATEGORY = {
   PSV_VERIFICATION: 'PSV Verification',
   SALESFORCE_SYNC: 'Salesforce Integration',
   GOVERNANCE_ADMIN: 'Governance & Soft-Delete',
+  MASTER_DATA: 'Master Data',
+  DATABASE_MAINTENANCE: 'Database Maintenance',
 } as const;
 
 type AuditCategoryFilter =
   (typeof AUDIT_CATEGORY)[keyof typeof AUDIT_CATEGORY];
 
+function mapAuditCategoryLabel(
+  category: string | number | undefined,
+  actionType: AuditActionType,
+): AuditCategoryFilter {
+  const normalized = String(category ?? '').toLowerCase();
+  if (normalized === '4' || normalized === 'masterdata') {
+    return AUDIT_CATEGORY.MASTER_DATA;
+  }
+  if (normalized === '5' || normalized === 'databasemaintenance') {
+    return AUDIT_CATEGORY.DATABASE_MAINTENANCE;
+  }
+  if (normalized === '2' || normalized === 'salesforceintegration') {
+    return AUDIT_CATEGORY.SALESFORCE_SYNC;
+  }
+  if (normalized === '1' || normalized === 'documentcustody') {
+    return AUDIT_CATEGORY.PSV_VERIFICATION;
+  }
+  if (normalized === '3' || normalized === 'securityrbac') {
+    return AUDIT_CATEGORY.GOVERNANCE_ADMIN;
+  }
+  if (normalized === '0' || normalized === 'profilelifecycle') {
+    return AUDIT_CATEGORY.PROFILE_LIFECYCLE;
+  }
+  return deriveAuditCategory(actionType);
+}
+
+function mapCategoryFilterToApiParam(filter: string): string | undefined {
+  switch (filter) {
+    case AUDIT_CATEGORY.PROFILE_LIFECYCLE:
+      return 'ProfileLifecycle';
+    case AUDIT_CATEGORY.PSV_VERIFICATION:
+      return 'DocumentCustody';
+    case AUDIT_CATEGORY.SALESFORCE_SYNC:
+      return 'SalesforceIntegration';
+    case AUDIT_CATEGORY.GOVERNANCE_ADMIN:
+      return 'SecurityRbac';
+    case AUDIT_CATEGORY.MASTER_DATA:
+      return 'MasterData';
+    case AUDIT_CATEGORY.DATABASE_MAINTENANCE:
+      return 'DatabaseMaintenance';
+    default:
+      return undefined;
+  }
+}
+
 function deriveAuditCategory(actionType: AuditActionType): AuditCategoryFilter {
+  if (
+    actionType === AUDIT_ACTION_TYPE.BACKUP_CREATED ||
+    actionType === AUDIT_ACTION_TYPE.BACKUP_FAILED ||
+    actionType === AUDIT_ACTION_TYPE.DATABASE_RESTORED ||
+    actionType === AUDIT_ACTION_TYPE.RESTORE_FAILED
+  ) {
+    return AUDIT_CATEGORY.DATABASE_MAINTENANCE;
+  }
+  if (
+    actionType === AUDIT_ACTION_TYPE.ACTIVATED ||
+    actionType === AUDIT_ACTION_TYPE.DEACTIVATED
+  ) {
+    return AUDIT_CATEGORY.MASTER_DATA;
+  }
   if (
     actionType === AUDIT_ACTION_TYPE.SALESFORCE_PULL ||
     actionType === AUDIT_ACTION_TYPE.SALESFORCE_PUSH ||
@@ -96,12 +158,18 @@ function deriveAuditCategory(actionType: AuditActionType): AuditCategoryFilter {
 const ACTION_BADGE_MAP: Record<AuditActionType, BadgeVariant> = {
   [AUDIT_ACTION_TYPE.CREATE]: BADGE_VARIANT.DRAFT,
   [AUDIT_ACTION_TYPE.UPDATE]: BADGE_VARIANT.INFO,
+  [AUDIT_ACTION_TYPE.ACTIVATED]: BADGE_VARIANT.VERIFIED,
+  [AUDIT_ACTION_TYPE.DEACTIVATED]: BADGE_VARIANT.NEUTRAL,
   [AUDIT_ACTION_TYPE.PSV_VERIFY]: BADGE_VARIANT.PSV,
   [AUDIT_ACTION_TYPE.SALESFORCE_PULL]: BADGE_VARIANT.INFO,
   [AUDIT_ACTION_TYPE.SALESFORCE_PUSH]: BADGE_VARIANT.VERIFIED,
   [AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED]: BADGE_VARIANT.ERROR,
   [AUDIT_ACTION_TYPE.CATALOG_SYNC]: BADGE_VARIANT.PSV,
   [AUDIT_ACTION_TYPE.DELETE]: BADGE_VARIANT.ERROR,
+  [AUDIT_ACTION_TYPE.BACKUP_CREATED]: BADGE_VARIANT.VERIFIED,
+  [AUDIT_ACTION_TYPE.BACKUP_FAILED]: BADGE_VARIANT.ERROR,
+  [AUDIT_ACTION_TYPE.DATABASE_RESTORED]: BADGE_VARIANT.PSV,
+  [AUDIT_ACTION_TYPE.RESTORE_FAILED]: BADGE_VARIANT.ERROR,
 };
 
 const CATEGORY_FILTER_OPTIONS = [
@@ -122,12 +190,22 @@ const CATEGORY_FILTER_OPTIONS = [
     value: AUDIT_CATEGORY.GOVERNANCE_ADMIN,
     label: AUDIT_CATEGORY.GOVERNANCE_ADMIN,
   },
+  {
+    value: AUDIT_CATEGORY.MASTER_DATA,
+    label: AUDIT_CATEGORY.MASTER_DATA,
+  },
+  {
+    value: AUDIT_CATEGORY.DATABASE_MAINTENANCE,
+    label: AUDIT_CATEGORY.DATABASE_MAINTENANCE,
+  },
 ];
 
 const ENTITY_FILTER_OPTIONS = [
   { value: 'ALL', label: 'All Target Entities' },
   { value: ENTITY_TYPE.PRACTITIONER, label: 'Practitioner' },
   { value: ENTITY_TYPE.ORGANIZATION, label: 'Organization' },
+  { value: 'MasterPicklistItem', label: 'Master Picklist Item' },
+  { value: 'DatabaseBackup', label: 'Database Backup' },
   { value: 'System', label: 'System / Catalog' },
 ];
 
@@ -135,12 +213,18 @@ const ACTION_FILTER_OPTIONS = [
   { value: 'ALL', label: 'All Action Types' },
   { value: AUDIT_ACTION_TYPE.CREATE, label: 'Create' },
   { value: AUDIT_ACTION_TYPE.UPDATE, label: 'Update' },
+  { value: AUDIT_ACTION_TYPE.ACTIVATED, label: 'Activated' },
+  { value: AUDIT_ACTION_TYPE.DEACTIVATED, label: 'Deactivated' },
   { value: AUDIT_ACTION_TYPE.PSV_VERIFY, label: 'PSV Verify' },
   { value: AUDIT_ACTION_TYPE.SALESFORCE_PULL, label: 'Salesforce Pull' },
   { value: AUDIT_ACTION_TYPE.SALESFORCE_PUSH, label: 'Salesforce Push' },
   { value: AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED, label: 'Sync Failed' },
   { value: AUDIT_ACTION_TYPE.CATALOG_SYNC, label: 'Catalog Sync' },
   { value: AUDIT_ACTION_TYPE.DELETE, label: 'Admin Delete' },
+  { value: AUDIT_ACTION_TYPE.BACKUP_CREATED, label: 'Backup Created' },
+  { value: AUDIT_ACTION_TYPE.BACKUP_FAILED, label: 'Backup Failed' },
+  { value: AUDIT_ACTION_TYPE.DATABASE_RESTORED, label: 'Database Restored' },
+  { value: AUDIT_ACTION_TYPE.RESTORE_FAILED, label: 'Restore Failed' },
 ];
 
 const COLUMN_LABEL_MAP: Record<string, string> = {
@@ -178,6 +262,12 @@ function resolveFieldDiffs(
 function mapAuditAction(value: string | number): AuditActionType {
   const normalized = String(value).toLowerCase();
   if (normalized === '0' || normalized === 'created') return AUDIT_ACTION_TYPE.CREATE;
+  if (normalized === '21' || normalized === 'activated') return AUDIT_ACTION_TYPE.ACTIVATED;
+  if (normalized === '22' || normalized === 'deactivated') return AUDIT_ACTION_TYPE.DEACTIVATED;
+  if (normalized === '23' || normalized === 'backupcreated') return AUDIT_ACTION_TYPE.BACKUP_CREATED;
+  if (normalized === '24' || normalized === 'backupfailed') return AUDIT_ACTION_TYPE.BACKUP_FAILED;
+  if (normalized === '25' || normalized === 'databaserestored') return AUDIT_ACTION_TYPE.DATABASE_RESTORED;
+  if (normalized === '26' || normalized === 'restorefailed') return AUDIT_ACTION_TYPE.RESTORE_FAILED;
   if (normalized === '8' || normalized === 'pullexecuted' || normalized.includes('pull')) return AUDIT_ACTION_TYPE.SALESFORCE_PULL;
   if (normalized === '9' || normalized === '10' || normalized === 'pushqueued' || normalized === 'pushsucceeded' || normalized.includes('push')) return AUDIT_ACTION_TYPE.SALESFORCE_PUSH;
   if (normalized === '11' || normalized === 'pushfailed') return AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED;
@@ -187,12 +277,32 @@ function mapAuditAction(value: string | number): AuditActionType {
   return AUDIT_ACTION_TYPE.UPDATE;
 }
 
+function mapAuditEntityType(rawEntityType: string): AuditTrailEventRecord['entityType'] {
+  const normalized = rawEntityType.trim().toLowerCase();
+  if (normalized === 'practitioner') return ENTITY_TYPE.PRACTITIONER;
+  if (normalized === 'organization') return ENTITY_TYPE.ORGANIZATION;
+  if (normalized === 'masterpicklistitem') return 'MasterPicklistItem';
+  if (normalized === 'databasebackup') return 'DatabaseBackup';
+  return 'System';
+}
+
 function mapAuditEvent(row: AuditEventSummaryDto | AuditEventDetailDto): AuditTrailEventRecord {
   const actionType = mapAuditAction(row.action);
+  const categoryLabel = mapAuditCategoryLabel(row.category, actionType);
   const actorRoleName = row.actorRoleSnapshot.split(',')[0]?.trim() ?? '';
   const validRoles: readonly string[] = Object.values(USER_ROLE);
   const actorRole = (validRoles.includes(actorRoleName) ? actorRoleName : USER_ROLE.READ_ONLY_VIEWER) as AuditTrailEventRecord['actorRole'];
   const detail = 'beforeAfterDiff' in row ? row : null;
+  const isErrorAction =
+    actionType === AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED ||
+    actionType === AUDIT_ACTION_TYPE.DELETE ||
+    actionType === AUDIT_ACTION_TYPE.BACKUP_FAILED ||
+    actionType === AUDIT_ACTION_TYPE.RESTORE_FAILED;
+  const isSuccessAction =
+    actionType === AUDIT_ACTION_TYPE.SALESFORCE_PUSH ||
+    actionType === AUDIT_ACTION_TYPE.BACKUP_CREATED ||
+    actionType === AUDIT_ACTION_TYPE.ACTIVATED;
+
   return {
     id: row.eventId,
     timestampIso: row.timestampUtc,
@@ -200,7 +310,8 @@ function mapAuditEvent(row: AuditEventSummaryDto | AuditEventDetailDto): AuditTr
     actorName: row.actorEmail,
     actorRole,
     actionType,
-    entityType: row.entityType.toLowerCase() === 'practitioner' ? ENTITY_TYPE.PRACTITIONER : row.entityType.toLowerCase() === 'organization' ? ENTITY_TYPE.ORGANIZATION : 'System',
+    categoryLabel,
+    entityType: mapAuditEntityType(row.entityType),
     entityId: row.entityId,
     entityLabel: row.entityDisplayName,
     summary: row.reason ?? `${actionType} — ${row.entityDisplayName}`,
@@ -209,7 +320,7 @@ function mapAuditEvent(row: AuditEventSummaryDto | AuditEventDetailDto): AuditTr
     sha256Hash: row.currentRowHash,
     fieldDiffs: detail?.beforeAfterDiff.map((diff) => ({ fieldApiName: diff.fieldPath || diff.fieldLabel, beforeValue: diff.beforeValue, afterValue: diff.afterValue })),
     changeLogLines: detail?.completeChangeLogPreview.split(/\r?\n/),
-    dotTone: actionType === AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED || actionType === AUDIT_ACTION_TYPE.DELETE ? 'error' : actionType === AUDIT_ACTION_TYPE.SALESFORCE_PUSH ? 'success' : 'primary',
+    dotTone: isErrorAction ? 'error' : isSuccessAction ? 'success' : 'primary',
   };
 }
 
@@ -229,14 +340,37 @@ function resolveChangeLogText(eventItem: AuditTrailEventRecord): string {
   ].join('\n');
 }
 
+const AUDIT_ACTION_TO_API_MAP: Record<string, string> = {
+  [AUDIT_ACTION_TYPE.CREATE]: 'Created',
+  [AUDIT_ACTION_TYPE.UPDATE]: 'Updated',
+  [AUDIT_ACTION_TYPE.ACTIVATED]: 'Activated',
+  [AUDIT_ACTION_TYPE.DEACTIVATED]: 'Deactivated',
+  [AUDIT_ACTION_TYPE.PSV_VERIFY]: 'DocumentUploaded',
+  [AUDIT_ACTION_TYPE.SALESFORCE_PULL]: 'PullExecuted',
+  [AUDIT_ACTION_TYPE.SALESFORCE_PUSH]: 'PushSucceeded',
+  [AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED]: 'PushFailed',
+  [AUDIT_ACTION_TYPE.CATALOG_SYNC]: 'ServiceCatalogSynced',
+  [AUDIT_ACTION_TYPE.DELETE]: 'SoftDeleted',
+  [AUDIT_ACTION_TYPE.BACKUP_CREATED]: 'BackupCreated',
+  [AUDIT_ACTION_TYPE.BACKUP_FAILED]: 'BackupFailed',
+  [AUDIT_ACTION_TYPE.DATABASE_RESTORED]: 'DatabaseRestored',
+  [AUDIT_ACTION_TYPE.RESTORE_FAILED]: 'RestoreFailed',
+};
+
 export function AuditLogPage() {
   const { hasPermission } = useAuth();
   const canExportAudit = hasPermission(PERMISSION_KEY.AUDIT_EXPORT);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const eventIdParam = searchParams.get('eventId')?.trim() || '';
 
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>(
-    AUDIT_CATEGORY.ALL,
-  );
+  const [categoryFilter, setCategoryFilter] = useState<string>(() => {
+    const rawCat = searchParams.get('category')?.trim();
+    if (rawCat && Object.values(AUDIT_CATEGORY).includes(rawCat as AuditCategoryFilter)) {
+      return rawCat;
+    }
+    return AUDIT_CATEGORY.ALL;
+  });
   const [entityFilter, setEntityFilter] = useState<string>('ALL');
   const [actionFilter, setActionFilter] = useState<string>('ALL');
   const [dateFrom, setDateFrom] = useState<string>('');
@@ -276,16 +410,7 @@ export function AuditLogPage() {
   const loadAudit = useCallback(async () => {
     setIsLoadingAudit(true);
     setAuditError('');
-    const category = categoryFilter === AUDIT_CATEGORY.ALL ? undefined
-      : categoryFilter === AUDIT_CATEGORY.PROFILE_LIFECYCLE ? 'ProfileLifecycle'
-        : categoryFilter === AUDIT_CATEGORY.PSV_VERIFICATION ? 'DocumentCustody'
-          : categoryFilter === AUDIT_CATEGORY.SALESFORCE_SYNC ? 'SalesforceIntegration' : 'SecurityRbac';
-    const actionMap: Record<string, string> = {
-      [AUDIT_ACTION_TYPE.CREATE]: 'Created', [AUDIT_ACTION_TYPE.UPDATE]: 'Updated',
-      [AUDIT_ACTION_TYPE.PSV_VERIFY]: 'DocumentUploaded', [AUDIT_ACTION_TYPE.SALESFORCE_PULL]: 'PullExecuted',
-      [AUDIT_ACTION_TYPE.SALESFORCE_PUSH]: 'PushSucceeded', [AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED]: 'PushFailed',
-      [AUDIT_ACTION_TYPE.CATALOG_SYNC]: 'ServiceCatalogSynced', [AUDIT_ACTION_TYPE.DELETE]: 'SoftDeleted',
-    };
+    const category = mapCategoryFilterToApiParam(categoryFilter);
     try {
       const [summaryResponse, pageResponse] = await Promise.all([
         moduleApi.getAuditSummary(),
@@ -293,7 +418,8 @@ export function AuditLogPage() {
           search: searchQuery.trim() || undefined,
           category,
           entityType: entityFilter === 'ALL' ? undefined : entityFilter,
-          action: actionFilter === 'ALL' ? undefined : actionMap[actionFilter],
+          eventId: eventIdParam || undefined,
+          action: actionFilter === 'ALL' ? undefined : AUDIT_ACTION_TO_API_MAP[actionFilter],
           fromUtc: dateFrom ? `${dateFrom}T00:00:00Z` : undefined,
           toUtc: dateTo ? `${dateTo}T23:59:59Z` : undefined,
           sortBy: sorting[0]?.id === 'actorName' ? 'actorEmail' : sorting[0]?.id === 'entityLabel' ? 'entityDisplayName' : sorting[0]?.id === 'actionType' ? 'action' : 'timestampUtc',
@@ -303,14 +429,15 @@ export function AuditLogPage() {
         }),
       ]);
       setAuditSummary(summaryResponse.data);
-      setAuditEvents(pageResponse.data.items.map(mapAuditEvent));
+      const mappedEvents = pageResponse.data.items.map(mapAuditEvent);
+      setAuditEvents(mappedEvents);
       setTotalCount(pageResponse.data.totalCount);
     } catch (error) {
       setAuditError(extractApiErrorMessage(error, 'Could not load the activity audit log.'));
     } finally {
       setIsLoadingAudit(false);
     }
-  }, [actionFilter, categoryFilter, dateFrom, dateTo, entityFilter, pagination.pageIndex, pagination.pageSize, searchQuery, sorting]);
+  }, [actionFilter, categoryFilter, dateFrom, dateTo, entityFilter, eventIdParam, pagination.pageIndex, pagination.pageSize, searchQuery, sorting]);
 
   useEffect(() => { void loadAudit(); }, [loadAudit]);
 
@@ -325,6 +452,9 @@ export function AuditLogPage() {
     setActionFilter('ALL');
     setDateFrom('');
     setDateTo('');
+    if (eventIdParam || searchParams.has('category')) {
+      setSearchParams({}, { replace: true });
+    }
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
   }
 
@@ -334,7 +464,7 @@ export function AuditLogPage() {
       timestamp: eventItem.timestampIso,
       actor: eventItem.actorName,
       role: eventItem.actorRole,
-      category: deriveAuditCategory(eventItem.actionType),
+      category: eventItem.categoryLabel ?? deriveAuditCategory(eventItem.actionType),
       actionType: eventItem.actionType,
       entityType: eventItem.entityType,
       entityLabel: eventItem.entityLabel,
@@ -347,19 +477,14 @@ export function AuditLogPage() {
 
   async function handleExportCsv() {
     if (!canExportAudit) return;
-    const category = categoryFilter === AUDIT_CATEGORY.ALL ? undefined : categoryFilter === AUDIT_CATEGORY.PROFILE_LIFECYCLE ? 'ProfileLifecycle' : categoryFilter === AUDIT_CATEGORY.PSV_VERIFICATION ? 'DocumentCustody' : categoryFilter === AUDIT_CATEGORY.SALESFORCE_SYNC ? 'SalesforceIntegration' : 'SecurityRbac';
+    const category = mapCategoryFilterToApiParam(categoryFilter);
     try {
-      const actionMap: Record<string, string> = {
-        [AUDIT_ACTION_TYPE.CREATE]: 'Created', [AUDIT_ACTION_TYPE.UPDATE]: 'Updated',
-        [AUDIT_ACTION_TYPE.PSV_VERIFY]: 'DocumentUploaded', [AUDIT_ACTION_TYPE.SALESFORCE_PULL]: 'PullExecuted',
-        [AUDIT_ACTION_TYPE.SALESFORCE_PUSH]: 'PushSucceeded', [AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED]: 'PushFailed',
-        [AUDIT_ACTION_TYPE.CATALOG_SYNC]: 'ServiceCatalogSynced', [AUDIT_ACTION_TYPE.DELETE]: 'SoftDeleted',
-      };
       const blob = await moduleApi.exportAudit({
         search: searchQuery.trim() || undefined,
         category,
         entityType: entityFilter === 'ALL' ? undefined : entityFilter,
-        action: actionFilter === 'ALL' ? undefined : actionMap[actionFilter],
+        eventId: eventIdParam || undefined,
+        action: actionFilter === 'ALL' ? undefined : AUDIT_ACTION_TO_API_MAP[actionFilter],
         fromUtc: dateFrom ? `${dateFrom}T00:00:00Z` : undefined,
         toUtc: dateTo ? `${dateTo}T23:59:59Z` : undefined,
       });
@@ -468,7 +593,7 @@ export function AuditLogPage() {
                     label={eventItem.actionType}
                   />
                   <span className="font-label text-label-sm text-on-surface-muted">
-                    {deriveAuditCategory(eventItem.actionType)}
+                    {eventItem.categoryLabel ?? deriveAuditCategory(eventItem.actionType)}
                   </span>
                 </div>
                 <p className="font-body text-body-sm font-medium text-on-surface">
@@ -573,6 +698,17 @@ export function AuditLogPage() {
 
   const activeFilterPills: { key: string; label: string; onClear: () => void }[] =
     [];
+  if (eventIdParam) {
+    activeFilterPills.push({
+      key: 'eventId',
+      label: `Event ID: ${eventIdParam}`,
+      onClear: () => {
+        const next = new URLSearchParams(searchParams);
+        next.delete('eventId');
+        setSearchParams(next, { replace: true });
+      },
+    });
+  }
   if (searchQuery.trim()) {
     activeFilterPills.push({
       key: 'search',
@@ -1011,7 +1147,12 @@ export function AuditLogPage() {
                 paginatedRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="hover:bg-surface-subtle/60 transition-colors"
+                    className={[
+                      'hover:bg-surface-subtle/60 transition-colors',
+                      eventIdParam && row.original.id.toLowerCase() === eventIdParam.toLowerCase()
+                        ? 'bg-primary-subtle/35 ring-1 ring-inset ring-primary/40'
+                        : '',
+                    ].filter(Boolean).join(' ')}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td key={cell.id} className="px-md py-md align-top">

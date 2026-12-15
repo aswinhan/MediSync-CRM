@@ -149,6 +149,7 @@ export const APP_NAV_KEY = {
   USERS_RBAC: 'users-rbac',
   MASTER_DATA: 'master-data',
   SALESFORCE_SETTINGS: 'salesforce-settings',
+  DATABASE_BACKUP: 'database-backup',
 } as const;
 
 export type AppNavKey = (typeof APP_NAV_KEY)[keyof typeof APP_NAV_KEY];
@@ -169,6 +170,7 @@ export const ROUTE_PATH = {
   ADMIN_RBAC: '/admin/rbac',
   ADMIN_MASTER_DATA: '/admin/master-data',
   SALESFORCE_SETTINGS: '/settings/salesforce',
+  ADMIN_DATABASE_BACKUP: '/admin/database-backup',
 } as const;
 
 export type RoutePath = (typeof ROUTE_PATH)[keyof typeof ROUTE_PATH];

@@ -39,6 +39,7 @@ public static class DefaultRoleNames
                 Permissions.SalesforcePush,
                 Permissions.AuditView,
                 Permissions.AuditExport,
+                Permissions.DatabaseBackupManage,
             ]),
 
         new(

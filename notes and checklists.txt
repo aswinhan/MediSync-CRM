@@ -22,78 +22,23 @@ this is our next plan
 i also tried pull from salesforce its having some thing came i am unable to get it properly i need explanation what are the things that we are fetching and populating from the salesforce? 
 
 
-# Task: Master Data CRUD Auditing, SQL Server `.bak` Backup & Restore with RBAC, and Administration Navigation Restructure
+# Task: Fix Relative Timestamp Offset ("5h ago") Across UI & Configure Valid Backup Root Folder in D:\Project\MediSync CRM
 
-Implement the following changes in `D:\Project\MediSync CRM`. Leave `notes and checklists.txt` untouched.
+## 1. Fix Wrong Relative Timestamp ("5h ago") Across Frontend & Backend
+* **Cause:** Timestamps returned by the API or formatted in the UI are either missing `Z` / UTC offset designators or being mixed between UTC and local time (IST, UTC+5:30), causing `5h ago` right after a fresh action.
+* **Backend (.NET 10):** Ensure all `DateTime` / `DateTimeOffset` audit, activity, session, and backup history timestamps use UTC (`DateTimeOffset.UtcNow` / `DateTimeKind.Utc`) and serialize as ISO-8601 strings with `Z`.
+* **Frontend (`ui/`):**
+  * Locate the shared relative-time / timestamp formatter used in Activity Audit, login/activity feeds, and `DatabaseBackupPage.tsx`.
+  * If a timestamp string is ISO-like (`YYYY-MM-DDTHH:mm:ss...`) and does **not** end with `Z` or `[+-]HH:MM`, treat it as UTC by appending `Z` before parsing with `new Date(...)`.
+  * Ensure both the relative label (`Just now` / `1m ago`) and formatted date/time use the same parsed `Date` instance.
 
-Target paths: `src/Modules/SalesforceIntegration/`, `src/Modules/IdentityAccess/`, `src/Modules/Audit/`, `ui/src/features/admin/`, `ui/src/layouts/`.
+## 2. Fix Backup Root Folder & Path Validation (`DatabaseBackupPage.tsx` & Backend)
+* Inspect the database backup configuration in `src/Modules/` and `MediSync.Host/appsettings*.json` (and `MediSync.AppHost` if applicable).
+* Set/align a valid default server backup directory and allowed backup root on Windows (e.g., `D:\Project\MediSync CRM\backups` or `D:\MediSyncBackups`), ensure the directory is created automatically if it doesn't exist when listing `/files` or creating a backup, and reject drive roots like `D:\` while allowing subdirectories inside the configured allowed backup root(s).
+* Update `DatabaseBackupPage.tsx` so the default **Target Backup Directory** input shows the valid configured backup root from the backend/config (not `D:\var\opt\mssql\data`) and `/files` lists actual `.bak` files from that directory.
+* When `GET /{id}/download` or `Restore` is invoked for a history record whose `.bak` file no longer exists on disk, return a clear `404` / user-friendly error message without breaking the page.
 
-> **Guardrail — Preserve Recent Phase 2 Spec Alignment:**
-> Do **not** alter the recently aligned Practitioner/Organization domain models, Salesforce Composite `v59.0` mappings, or the newly split `Specialty` (`Practitioner` / `Organization`) entries in `MasterPicklistData.json`.
-
----
-
-## 1. Verify & Wire Master Data CRUD Auditing
-* Inspect `MasterDataService` / `MasterDataEndpoints` and ensure Create, Update, and Activate/Deactivate on `MasterPicklistItems` emit immutable `ActivityAudit` entries:
-  * **Category:** `Master Data`
-  * **Action:** `Created` / `Updated` / `Activated` / `Deactivated`
-  * **Fields:** `Actor`, `Timestamp`, `EntityId`, and structured `Before`/`After` diff JSON (including `Category`, `SubCategory` if present, `Label`, `Value`, `SortOrder`, and `IsActive`).
-* Ensure `/audit` category filters in both backend query endpoints and frontend filter dropdowns include `Master Data` and `Database Maintenance`.
-
----
-
-## 2. Backend `.NET 10` SQL Server `.bak` Backup & Restore Endpoints (`/api/v1/admin/database-backup`)
-* **Target Database Resolution:** Resolve the active SQL Server database name dynamically from the configured SQL connection string (`SqlConnectionStringBuilder.InitialCatalog`, defaulting to `MediSyncDb` if unspecified) and escape it safely with bracket quoting (`[{dbName.Replace("]", "]]")}]`) rather than hardcoding `[MediSyncDb]`.
-* **Persistence & Migrations:** Store backup/restore history in EF Core (`Timestamp`, `Operation` [`Backup` / `Restore`], `FileName`, `FilePath`, `FileSizeBytes`, `InitiatedBy`, `Reason`, `Status`, `ErrorMessage`, `AuditEventId`). If a new entity/table is added to `AuditDbContext` (or another module `DbContext`), add a clean EF Core migration so `All_Seven_Module_DbContexts_Should_Have_Migrations_And_Zero_Pending_Model_Changes_At_Runtime` passes with zero pending model changes.
-* **Endpoints:**
-  1. `GET /history` — paginated, filterable history (search by file name/actor/reason, filter by `Operation` and `Status`).
-  2. `GET /files` — lists existing `.bak` files (name, full path, size in bytes, last modified UTC) in the configured/requested server backup directory.
-  3. `POST /create` — accepts `{ targetDirectory, fileName?, notes?, useCompression }`.
-     * Validate canonical path against an allowed backup root / safe path rules (block `..` traversal segments, enforce `.bak` extension, default filename `{DbName}_{yyyyMMdd_HHmmss}.bak`, default directory from config or SQL Server `SERVERPROPERTY('InstanceDefaultBackupPath')`).
-     * Execute parameterized `BACKUP DATABASE [{dbName}] TO DISK = @diskPath WITH FORMAT, INIT` (appending `, COMPRESSION` when `useCompression` is true).
-     * Record history row + emit `ActivityAudit` (`Category: Database Maintenance`, `Action: Backup Created` / `Backup Failed`).
-  4. `POST /restore` — supports multipart `.bak` file upload (saved to a validated staging `.bak` path) **OR** an existing server `.bak` file path, plus a mandatory non-empty `reason`.
-     * Connect to `master`, execute:
-       ```sql
-       ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-       RESTORE DATABASE [{dbName}] FROM DISK = @diskPath WITH REPLACE;
-       ```
-       and guarantee `ALTER DATABASE [{dbName}] SET MULTI_USER;` runs in a `finally` block so the database is never left stranded in `SINGLE_USER` mode on failure.
-     * Record history row + emit `ActivityAudit` (`Category: Database Maintenance`, `Action: Database Restored` / `Restore Failed`).
-  5. `GET /{id}/download` — validates the recorded file path and streams the `.bak` file if it exists on disk (returning `404` if missing).
-* **Security:** Enforce `X-CSRF-TOKEN` antiforgery validation on all mutating endpoints (`POST /create`, `POST /restore`).
-
----
-
-## 3. RBAC Enforcement (`SuperAdmin` & `CredentialingAdmin` Only)
-* Add `Manage Database Backup & Restore` (`database_backup:manage`) in `Modules.IdentityAccess` (`Permissions.cs` & role seeding), enabled **ONLY** for `SuperAdmin` and `CredentialingAdmin`.
-* Protect all `/api/v1/admin/database-backup/*` endpoints with an authorization policy requiring `database_backup:manage`.
-* Surface the `Manage Database Backup & Restore` permission toggle under `AUDIT & ADMINISTRATION` in `RbacPage.tsx`.
-
----
-
-## 4. Sidebar Restructure & `DatabaseBackupPage.tsx` (`/admin/database-backup`)
-* **Navigation & Breadcrumb:**
-  * Move `Activity Audit` from Main navigation to `ADMINISTRATION` in the exact order: `Activity Audit`, `Master Data`, `Users & RBAC`, `Salesforce Settings`, `Database Backup`.
-  * Update Activity Audit's breadcrumb to `MEDISYNC > Administration > Activity Audit`.
-  * Hide `Database Backup` in the sidebar and guard `/admin/database-backup` route access unless the authenticated user holds `database_backup:manage`.
-* **Build `DatabaseBackupPage.tsx`:**
-  * Match the MediSync design system (60-30-10 dark Neumorphism/Glassmorphism palette, `Segoe UI` + `JetBrains Mono` `tabular-nums`, canonical Tailwind v4 spacing, `CustomSelect`, top-right toast notifications, shimmer loading skeletons, zero "Hospital"/"Clinical" wording).
-  * **Header:** Breadcrumb `MEDISYNC > Administration > Database Backup` + `Admin & Super Admin Only` badge.
-  * **4 KPI Cards:** `Last Successful Backup`, `Latest Backup Size`, `Target Backup Path`, `Total Recorded Backups`.
-  * **2-Column Operations Layout:**
-    * **Create `.bak` Backup Card:** Target directory input, optional custom filename, notes, compression toggle, and submit action with toast feedback.
-    * **Restore from `.bak` Card:** High-visibility amber/red `border-l-4` warning banner, mode switch between drag-and-drop `.bak` upload OR `CustomSelect` of existing server `.bak` files from `GET /files`, mandatory `Restore Reason`, and a confirmation modal requiring the user to type `RESTORE MEDISYNCDB` (or the active DB confirmation phrase) before executing.
-  * **Uniform Backup & Restore History DataTable:** Search input, `Operation` and `Status` filters, `Clear Filters`, `Columns` visibility toggle, `Export`, pagination, and row actions (`Download .bak`, `Restore This Snapshot` pre-selecting that snapshot in the Restore card, and `View Audit Entry` linking to `/audit` filtered/highlighted by `AuditEventId`).
-
----
-
-## 5. Verification
-1. Add unit/integration tests covering:
-   * Master Data CRUD (`Created`, `Updated`, `Activated`, `Deactivated`) emitting `ActivityAudit` entries with structured `Before`/`After` diffs.
-   * RBAC gating returning `403 Forbidden` for non-admin roles on `/api/v1/admin/database-backup/*` and `200`/`400` for `SuperAdmin` and `CredentialingAdmin`.
-   * Backup path traversal (`..`), non-`.bak` extension rejection, and default filename generation.
-2. Run and verify 0 errors and 0 warnings across:
-   * `npx tsc --noEmit` & `npm run build` (in `ui/`)
-   * `dotnet build MediSync.slnx`
-   * `dotnet test MediSync.slnx` (all Architecture, Integration, and Unit tests passing, including `All_Seven_Module_DbContexts_Should_Have_Migrations_And_Zero_Pending_Model_Changes_At_Runtime`).
+## 3. Verification
+1. Confirm fresh actions show `Just now` / `< 1m ago` in the UI.
+2. Test creating a `.bak` backup in the configured backup root directory, listing it under **Existing Server .bak**, and downloading it.
+3. Run `npx tsc --noEmit` & `npm run build` (in `ui/`), `dotnet build MediSync.slnx`, and `dotnet test MediSync.slnx` with 0 errors.

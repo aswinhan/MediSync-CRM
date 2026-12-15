@@ -873,4 +873,97 @@ public sealed class DocumentsValidationAndHydrationTests
         detail.Value.ProfileDocument.PsvDetails.IchatDocumentRef!.SizeBytes.Should().Be(291540);
         detail.Value.ProfileDocument.PsvDetails.IchatDocumentRef!.FileSizeBytes.Should().Be(291540);
     }
+
+    [TestMethod]
+    public async Task GetHydratedBase64DocumentsAsync_Should_Flag_Missing_Blobs_Gracefully_With_Type_And_FileName()
+    {
+        var dbOptions = new DbContextOptionsBuilder<DocumentsDbContext>()
+            .UseInMemoryDatabase($"docs-missing-blob-{Guid.NewGuid():N}")
+            .Options;
+        var dbContext = new DocumentsDbContext(dbOptions);
+        var binaryStore = Substitute.For<IDocumentBinaryStore>();
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        var pracApi = Substitute.For<IPractitionerModuleApi>();
+        var orgApi = Substitute.For<IOrganizationModuleApi>();
+        var hostEnv = Substitute.For<IHostEnvironment>();
+        hostEnv.EnvironmentName.Returns("Development");
+
+        var practitionerId = Guid.NewGuid();
+        var validDocId = Guid.NewGuid();
+        var missingDocId = Guid.NewGuid();
+
+        dbContext.CredentialingDocuments.AddRange(
+            Modules.Documents.Domain.Entities.CredentialingDocumentEntity.Create(
+                validDocId,
+                OwnerEntityType.Practitioner,
+                practitionerId,
+                "cvo-coi",
+                UcDocumentType.CertificateOfLiability,
+                "prac_Certificate_of_Liability.pdf",
+                SamplePdfBytes.Length,
+                new string('a', 64),
+                "practitioner/valid/coi.pdf.enc",
+                null,
+                new DateOnly(2026, 12, 15),
+                Guid.NewGuid(),
+                "aswin@medisync.local"),
+            Modules.Documents.Domain.Entities.CredentialingDocumentEntity.Create(
+                missingDocId,
+                OwnerEntityType.Practitioner,
+                practitionerId,
+                "psv-oig",
+                UcDocumentType.OfficeOfInspectorGeneralCheck,
+                "prac_OIG_Check.pdf",
+                1234,
+                new string('b', 64),
+                "practitioner/missing/oig.pdf.enc",
+                null,
+                new DateOnly(2026, 12, 15),
+                Guid.NewGuid(),
+                "aswin@medisync.local"));
+        await dbContext.SaveChangesAsync();
+
+        binaryStore.ReadDecryptedBytesAsync("practitioner/valid/coi.pdf.enc", Arg.Any<CancellationToken>())
+            .Returns(SamplePdfBytes);
+        binaryStore.ReadDecryptedBytesAsync("practitioner/missing/oig.pdf.enc", Arg.Any<CancellationToken>())
+            .Returns<byte[]>(_ => throw new FileNotFoundException("Blob missing"));
+        binaryStore.OpenDecryptedReadAsync("practitioner/missing/oig.pdf.enc", Arg.Any<CancellationToken>())
+            .Returns<Stream>(_ => throw new FileNotFoundException("Blob missing"));
+
+        var service = new DocumentsWorkflowAndApiService(
+            dbContext,
+            binaryStore,
+            auditApi,
+            pracApi,
+            orgApi,
+            new SystemDateTimeProvider(),
+            hostEnv);
+
+        var hydratedResult = await service.GetHydratedBase64DocumentsAsync(
+            CredentialingEntityType.Practitioner,
+            practitionerId,
+            CancellationToken.None);
+
+        hydratedResult.IsSuccess.Should().BeTrue();
+        hydratedResult.Value.Should().HaveCount(2);
+
+        var validDoc = hydratedResult.Value.Single(d => d.DocumentId == validDocId);
+        validDoc.IsBlobMissing.Should().BeFalse();
+        validDoc.MissingBlobError.Should().BeNull();
+        validDoc.RawBytesLength.Should().Be(SamplePdfBytes.Length);
+
+        var missingDoc = hydratedResult.Value.Single(d => d.DocumentId == missingDocId);
+        missingDoc.IsBlobMissing.Should().BeTrue();
+        missingDoc.MissingBlobError.Should().Be(
+            "Stored PDF file is missing on server for 'Office of Inspector General Check' (prac_OIG_Check.pdf). Please re-upload or replace the file.");
+
+        var previewResult = await service.OpenPreviewStreamAsync(
+            missingDocId,
+            new DocumentActorContext(Guid.NewGuid(), "aswin@medisync.local", "SuperAdmin", "127.0.0.1", "corr"),
+            CancellationToken.None);
+        previewResult.IsFailure.Should().BeTrue();
+        previewResult.Error.Code.Should().Be("Documents.BlobNotFound");
+        previewResult.Error.Description.Should().Be(
+            "Stored PDF file is missing on server for 'Office of Inspector General Check' (prac_OIG_Check.pdf). Please re-upload or replace the file.");
+    }
 }

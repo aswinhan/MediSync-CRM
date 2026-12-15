@@ -27,6 +27,7 @@ public static class Permissions
 
     public const string RbacManage = "rbac:manage";
     public const string MasterDataManage = "master_data:manage";
+    public const string DatabaseBackupManage = "database_backup:manage";
 
     public static readonly IReadOnlyList<PermissionMetadata> Definitions =
     [
@@ -55,6 +56,7 @@ public static class Permissions
 
         new(RbacManage, nameof(RbacManage), "IdentityAccess", "Manage users, roles, role assignments, and live RBAC permission grants."),
         new(MasterDataManage, nameof(MasterDataManage), "MasterData", "View and manage application master picklists."),
+        new(DatabaseBackupManage, nameof(DatabaseBackupManage), "ActivityAudit", "Manage SQL Server database backups, downloads, and restores."),
     ];
 
     public static readonly IReadOnlySet<string> AllCodes =

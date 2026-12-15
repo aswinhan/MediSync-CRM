@@ -42,9 +42,10 @@ public sealed class GetAuditEventsEndpoint : IApiEndpoint
                 "/audit",
                 async (
                     [FromQuery] string? search,
-                    [FromQuery] AuditCategoryCode? category,
+                    [FromQuery] string? category,
                     [FromQuery] string? entityType,
                     [FromQuery] Guid? entityId,
+                    [FromQuery] Guid? eventId,
                     [FromQuery] AuditActionCode? action,
                     [FromQuery] DateTime? fromUtc,
                     [FromQuery] DateTime? toUtc,
@@ -62,13 +63,23 @@ public sealed class GetAuditEventsEndpoint : IApiEndpoint
                         return Results.Unauthorized();
                     }
 
+                    if (!AuditAuthorizationHelper.TryParseCategory(category, out var parsedCategory))
+                    {
+                        return Results.BadRequest(new ProblemDetails
+                        {
+                            Status = StatusCodes.Status400BadRequest,
+                            Title = "Invalid audit category filter.",
+                            Detail = $"Unrecognized audit category '{category}'.",
+                        });
+                    }
+
                     var hasFullAuditAccess = await AuditAuthorizationHelper.HasFullAuditViewAsync(
                         userPrincipal,
                         authorizationService);
 
                     var query = new AuditQueryParameters(
                         search,
-                        category,
+                        parsedCategory,
                         entityType,
                         entityId,
                         fromUtc,
@@ -77,7 +88,8 @@ public sealed class GetAuditEventsEndpoint : IApiEndpoint
                         pageSize ?? 25,
                         action,
                         sortBy,
-                        sortDir);
+                        sortDir,
+                        eventId);
 
                     var result = await auditQueryService.GetPagedAuditEventsAsync(
                         query,
@@ -156,9 +168,10 @@ public sealed class ExportAuditCsvEndpoint : IApiEndpoint
                 "/audit/export",
                 async (
                     [FromQuery] string? search,
-                    [FromQuery] AuditCategoryCode? category,
+                    [FromQuery] string? category,
                     [FromQuery] string? entityType,
                     [FromQuery] Guid? entityId,
+                    [FromQuery] Guid? eventId,
                     [FromQuery] DateTime? fromUtc,
                     [FromQuery] DateTime? toUtc,
                     ClaimsPrincipal userPrincipal,
@@ -171,19 +184,30 @@ public sealed class ExportAuditCsvEndpoint : IApiEndpoint
                         return Results.Unauthorized();
                     }
 
+                    if (!AuditAuthorizationHelper.TryParseCategory(category, out var parsedCategory))
+                    {
+                        return Results.BadRequest(new ProblemDetails
+                        {
+                            Status = StatusCodes.Status400BadRequest,
+                            Title = "Invalid audit category filter.",
+                            Detail = $"Unrecognized audit category '{category}'.",
+                        });
+                    }
+
                     var hasFullAuditAccess = await AuditAuthorizationHelper.HasFullAuditViewAsync(
                         userPrincipal,
                         authorizationService);
 
                     var query = new AuditQueryParameters(
                         search,
-                        category,
+                        parsedCategory,
                         entityType,
                         entityId,
                         fromUtc,
                         toUtc,
                         1,
-                        5000);
+                        5000,
+                        EventId: eventId);
 
                     var exportResult = await auditQueryService.ExportFilteredCsvAsync(
                         query,
@@ -204,6 +228,30 @@ public sealed class ExportAuditCsvEndpoint : IApiEndpoint
 
 internal static class AuditAuthorizationHelper
 {
+    public static bool TryParseCategory(string? rawCategory, out AuditCategoryCode? parsedCategory)
+    {
+        if (string.IsNullOrWhiteSpace(rawCategory))
+        {
+            parsedCategory = null;
+            return true;
+        }
+
+        var normalized = rawCategory.Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .Trim();
+
+        if (Enum.TryParse<AuditCategoryCode>(normalized, ignoreCase: true, out var parsed) &&
+            Enum.IsDefined(parsed))
+        {
+            parsedCategory = parsed;
+            return true;
+        }
+
+        parsedCategory = null;
+        return false;
+    }
+
     public static bool TryGetActorUserId(ClaimsPrincipal userPrincipal, out Guid actorUserId)
     {
         var userIdClaim = userPrincipal.FindFirstValue(ClaimTypes.NameIdentifier);

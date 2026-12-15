@@ -1,0 +1,201 @@
+using Microsoft.Data.SqlClient;
+
+namespace Modules.ActivityAudit.Infrastructure.Services;
+
+public static class DatabaseBackupPathValidator
+{
+    public static string ResolveDatabaseName(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return "MediSyncDb";
+        }
+
+        try
+        {
+            var builder = new SqlConnectionStringBuilder(connectionString);
+            return string.IsNullOrWhiteSpace(builder.InitialCatalog)
+                ? "MediSyncDb"
+                : builder.InitialCatalog.Trim();
+        }
+        catch (ArgumentException)
+        {
+            return "MediSyncDb";
+        }
+    }
+
+    public static string QuoteSqlIdentifier(string identifier) =>
+        $"[{identifier.Replace("]", "]]", StringComparison.Ordinal)}]";
+
+    public static string BuildConfirmationPhrase(string databaseName) =>
+        $"RESTORE {databaseName.Trim().ToUpperInvariant()}";
+
+    public static Result<string> ResolveBackupFileName(
+        string? requestedFileName,
+        string databaseName,
+        DateTime utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(requestedFileName))
+        {
+            var safePrefix = SanitizeDatabaseFilePrefix(databaseName);
+            return Result.Success($"{safePrefix}_{utcNow:yyyyMMdd_HHmmss}.bak");
+        }
+
+        return ValidateExplicitBackupFileName(requestedFileName);
+    }
+
+    public static Result<string> ValidateExplicitBackupFileName(string? rawFileName)
+    {
+        if (string.IsNullOrWhiteSpace(rawFileName))
+        {
+            return Error.Validation("DatabaseBackup.InvalidFileName", "Backup file name is required.");
+        }
+
+        var trimmed = rawFileName.Trim();
+        if (ContainsTraversalSegments(trimmed) ||
+            trimmed.Contains('/', StringComparison.Ordinal) ||
+            trimmed.Contains('\\', StringComparison.Ordinal))
+        {
+            return Error.Validation(
+                "DatabaseBackup.InvalidFileName",
+                "Backup file name must not contain directory separators or traversal segments.");
+        }
+
+        if (trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            return Error.Validation(
+                "DatabaseBackup.InvalidFileName",
+                "Backup file name contains invalid characters.");
+        }
+
+        if (!trimmed.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) || trimmed.Length <= 4)
+        {
+            return Error.Validation(
+                "DatabaseBackup.InvalidExtension",
+                "Backup file name must use the .bak extension.");
+        }
+
+        return Result.Success(trimmed);
+    }
+
+    public static Result<string> ValidateDirectoryPath(
+        string rawDirectoryPath,
+        IReadOnlyList<string> allowedRoots)
+    {
+        if (string.IsNullOrWhiteSpace(rawDirectoryPath))
+        {
+            return Error.Validation("DatabaseBackup.InvalidPath", "Target backup directory cannot be empty.");
+        }
+
+        var trimmed = rawDirectoryPath.Trim();
+        if (ContainsTraversalSegments(trimmed))
+        {
+            return Error.Validation(
+                "DatabaseBackup.PathTraversalBlocked",
+                "Directory path traversal segments ('..') are not allowed.");
+        }
+
+        string canonicalPath;
+        try
+        {
+            canonicalPath = Path.GetFullPath(trimmed);
+        }
+        catch (Exception)
+        {
+            return Error.Validation("DatabaseBackup.InvalidPath", "Target backup directory path is invalid.");
+        }
+
+        if (!IsPathWithinAnyRoot(canonicalPath, allowedRoots))
+        {
+            return Error.Validation(
+                "DatabaseBackup.PathOutsideAllowedRoots",
+                "Target backup directory must reside within an allowed server backup root.");
+        }
+
+        return Result.Success(canonicalPath);
+    }
+
+    public static Result<string> ValidateExistingBackupFilePath(
+        string rawFilePath,
+        IReadOnlyList<string> allowedRoots)
+    {
+        if (string.IsNullOrWhiteSpace(rawFilePath))
+        {
+            return Error.Validation("DatabaseBackup.InvalidPath", "Backup file path is required.");
+        }
+
+        var trimmed = rawFilePath.Trim();
+        if (ContainsTraversalSegments(trimmed))
+        {
+            return Error.Validation(
+                "DatabaseBackup.PathTraversalBlocked",
+                "File path traversal segments ('..') are not allowed.");
+        }
+
+        if (!trimmed.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation(
+                "DatabaseBackup.InvalidExtension",
+                "Backup file path must end with the .bak extension.");
+        }
+
+        string canonicalPath;
+        try
+        {
+            canonicalPath = Path.GetFullPath(trimmed);
+        }
+        catch (Exception)
+        {
+            return Error.Validation("DatabaseBackup.InvalidPath", "Backup file path is invalid.");
+        }
+
+        if (!IsPathWithinAnyRoot(canonicalPath, allowedRoots))
+        {
+            return Error.Validation(
+                "DatabaseBackup.PathOutsideAllowedRoots",
+                "Backup file path must reside within an allowed server backup root.");
+        }
+
+        return Result.Success(canonicalPath);
+    }
+
+    public static bool ContainsTraversalSegments(string path) =>
+        path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(segment => string.Equals(segment.Trim(), "..", StringComparison.Ordinal));
+
+    public static bool IsPathWithinAnyRoot(string candidatePath, IReadOnlyList<string> allowedRoots)
+    {
+        var normalizedCandidate = Path.GetFullPath(candidatePath)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        foreach (var root in allowedRoots)
+        {
+            var normalizedRoot = Path.GetFullPath(root)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+
+            if (normalizedCandidate.StartsWith(normalizedRoot, comparison))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string SanitizeDatabaseFilePrefix(string databaseName)
+    {
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var cleaned = new string(databaseName
+            .Trim()
+            .Select(ch => invalidChars.Contains(ch) ? '_' : ch)
+            .ToArray());
+
+        return string.IsNullOrWhiteSpace(cleaned) ? "MediSyncDb" : cleaned;
+    }
+}

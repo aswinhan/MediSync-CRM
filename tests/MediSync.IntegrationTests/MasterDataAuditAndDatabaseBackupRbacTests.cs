@@ -1,0 +1,468 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Modules.ActivityAudit.Domain.Enums;
+using Modules.ActivityAudit.Infrastructure.Abstractions;
+using Modules.Common.API.Middleware;
+using Modules.IdentityAccess.Domain.Constants;
+using Modules.IdentityAccess.Domain.Entities;
+using Modules.IdentityAccess.Infrastructure.Authorization;
+using Modules.IdentityAccess.Infrastructure.Seeding;
+
+namespace MediSync.IntegrationTests;
+
+[TestClass]
+public sealed class MasterDataAuditAndDatabaseBackupRbacTests
+{
+    [TestMethod]
+    public async Task MasterDataService_Should_Emit_AuditEvents_With_Structured_Diffs_For_Crud_And_Toggle()
+    {
+        var tag = Guid.NewGuid().ToString("N");
+        var sfOptions = new DbContextOptionsBuilder<SalesforceIntegrationDbContext>()
+            .UseInMemoryDatabase($"md-audit-sf-{tag}")
+            .Options;
+        var auditOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"md-audit-aud-{tag}")
+            .Options;
+
+        await using var sfDb = new SalesforceIntegrationDbContext(sfOptions);
+        await using var audDb = new ActivityAuditDbContext(auditOptions);
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var auditApi = new AuditModuleApi(audDb, cache, new JsonDiffEngine(), new SystemDateTimeProvider());
+
+        var service = new MasterDataService(sfDb, cache, auditApi);
+        var actor = new SalesforceActorContext(
+            Guid.NewGuid(),
+            "aswin@medisync.local",
+            "SuperAdmin",
+            "127.0.0.1",
+            "corr-md-01");
+
+        // 1. Create
+        var createResult = await service.CreateAsync(
+            new UpsertMasterPicklistItemRequest("Specialty", "Addiction Medicine", "ADM", "Practitioner", 15),
+            CancellationToken.None,
+            actor);
+        createResult.IsSuccess.Should().BeTrue();
+        var itemId = createResult.Value.Id;
+
+        // 2. Update
+        var updateResult = await service.UpdateAsync(
+            itemId,
+            new UpsertMasterPicklistItemRequest("Specialty", "Addiction & Recovery Medicine", "ADM-REC", "Practitioner", 20),
+            CancellationToken.None,
+            actor);
+        updateResult.IsSuccess.Should().BeTrue();
+
+        // 3. Deactivate
+        var deactivateResult = await service.ToggleActiveAsync(itemId, CancellationToken.None, actor);
+        deactivateResult.IsSuccess.Should().BeTrue();
+        deactivateResult.Value.IsActive.Should().BeFalse();
+
+        // 4. Activate
+        var activateResult = await service.ToggleActiveAsync(itemId, CancellationToken.None, actor);
+        activateResult.IsSuccess.Should().BeTrue();
+        activateResult.Value.IsActive.Should().BeTrue();
+
+        var events = await audDb.ActivityEvents
+            .OrderBy(e => e.SequenceNumber)
+            .ToListAsync();
+
+        events.Should().HaveCount(4);
+        events.Should().OnlyContain(e =>
+            e.Category == AuditCategory.MasterData &&
+            e.EntityId == itemId &&
+            e.ActorEmail == "aswin@medisync.local");
+
+        events.Select(e => e.Action).Should().Equal(
+            AuditAction.Created,
+            AuditAction.Updated,
+            AuditAction.Deactivated,
+            AuditAction.Activated);
+
+        events[0].BeforeAfterDiff.Should().Contain(d => d.FieldPath == "Category" && d.AfterValue == "Specialty");
+        events[0].BeforeAfterDiff.Should().Contain(d => d.FieldPath == "SubCategory" && d.AfterValue == "Practitioner");
+        events[0].BeforeAfterDiff.Should().Contain(d => d.FieldPath == "Label" && d.AfterValue == "Addiction Medicine");
+        events[0].BeforeAfterDiff.Should().Contain(d => d.FieldPath == "Value" && d.AfterValue == "ADM");
+        events[0].BeforeAfterDiff.Should().Contain(d => d.FieldPath == "SortOrder" && d.AfterValue == "15");
+        events[0].BeforeAfterDiff.Should().Contain(d => d.FieldPath == "IsActive" && d.AfterValue == "true");
+
+        events[1].BeforeAfterDiff.Should().Contain(d =>
+            d.FieldPath == "Label" &&
+            d.BeforeValue == "Addiction Medicine" &&
+            d.AfterValue == "Addiction & Recovery Medicine");
+        events[1].BeforeAfterDiff.Should().Contain(d =>
+            d.FieldPath == "SortOrder" &&
+            d.BeforeValue == "15" &&
+            d.AfterValue == "20");
+
+        events[2].BeforeAfterDiff.Should().ContainSingle(d =>
+            d.FieldPath == "IsActive" && d.BeforeValue == "true" && d.AfterValue == "false");
+        events[3].BeforeAfterDiff.Should().ContainSingle(d =>
+            d.FieldPath == "IsActive" && d.BeforeValue == "false" && d.AfterValue == "true");
+
+        // Verify backend Audit query filters cleanly by MasterData category
+        var masterDataAuditPage = await auditApi.GetPagedAuditEventsAsync(
+            new AuditQueryParameters(null, AuditCategoryCode.MasterData, null, null, null, null, 1, 10),
+            actor.ActorUserId,
+            hasFullAuditAccess: true,
+            CancellationToken.None);
+        masterDataAuditPage.IsSuccess.Should().BeTrue();
+        masterDataAuditPage.Value.TotalCount.Should().Be(4);
+    }
+
+    [TestMethod]
+    public async Task DatabaseBackupEndpoints_Should_Enforce_Rbac_Csrf_And_Audit_Category_Filtering()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"medisync-it-bak-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            await using var app = await BuildTestApiAppAsync(tempDir);
+            var client = app.GetTestClient();
+            client.BaseAddress = new Uri("https://localhost");
+
+            Dictionary<string, Guid> roleUserIds;
+            using (var scope = app.Services.CreateScope())
+            {
+                var identityDb = scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>();
+                var seeder = scope.ServiceProvider.GetRequiredService<IdentityAccessSeeder>();
+                await seeder.SeedAsync(CancellationToken.None);
+
+                roleUserIds = await SeedUsersPerRoleAsync(identityDb);
+            }
+
+            string[] forbiddenRoles =
+            [
+                DefaultRoleNames.CvoSpecialist,
+                DefaultRoleNames.PsvVerifier,
+                DefaultRoleNames.ComplianceAuditor,
+                DefaultRoleNames.ReadOnlyViewer,
+            ];
+
+            foreach (var roleName in forbiddenRoles)
+            {
+                var userId = roleUserIds[roleName];
+                var csrf = await GetCsrfPairAsync(client, userId, roleName);
+
+                var summaryResp = await SendWithIdentityAsync(client, HttpMethod.Get, "/api/v1/admin/database-backup/summary", userId, roleName);
+                summaryResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not access /summary");
+
+                var historyResp = await SendWithIdentityAsync(client, HttpMethod.Get, "/api/v1/admin/database-backup/history", userId, roleName);
+                historyResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not access /history");
+
+                var filesResp = await SendWithIdentityAsync(client, HttpMethod.Get, "/api/v1/admin/database-backup/files", userId, roleName);
+                filesResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not access /files");
+
+                var createResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Post,
+                    "/api/v1/admin/database-backup/create",
+                    userId,
+                    roleName,
+                    csrf,
+                    JsonContent.Create(new CreateDatabaseBackupRequest(null, null, null, true)));
+                createResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not POST /create");
+
+                var restoreResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Post,
+                    "/api/v1/admin/database-backup/restore",
+                    userId,
+                    roleName,
+                    csrf,
+                    JsonContent.Create(new RestoreDatabaseBackupRequest(Path.Combine(tempDir, "test.bak"), "Testing")));
+                restoreResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not POST /restore");
+
+                var downloadResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Get,
+                    $"/api/v1/admin/database-backup/{Guid.NewGuid()}/download",
+                    userId,
+                    roleName);
+                downloadResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not download");
+            }
+
+            foreach (var adminRole in new[] { DefaultRoleNames.SuperAdmin, DefaultRoleNames.CredentialingAdmin })
+            {
+                var adminUserId = roleUserIds[adminRole];
+                var csrf = await GetCsrfPairAsync(client, adminUserId, adminRole);
+
+                var summaryResp = await SendWithIdentityAsync(client, HttpMethod.Get, "/api/v1/admin/database-backup/summary", adminUserId, adminRole);
+                summaryResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+                var filesResp = await SendWithIdentityAsync(client, HttpMethod.Get, "/api/v1/admin/database-backup/files", adminUserId, adminRole);
+                filesResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+                var historyResp = await SendWithIdentityAsync(client, HttpMethod.Get, "/api/v1/admin/database-backup/history", adminUserId, adminRole);
+                historyResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+                // Missing CSRF token must be rejected with 400
+                var noCsrfCreate = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Post,
+                    "/api/v1/admin/database-backup/create",
+                    adminUserId,
+                    adminRole,
+                    csrfPair: null,
+                    content: JsonContent.Create(new CreateDatabaseBackupRequest(null, null, null, true)));
+                noCsrfCreate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+                var noCsrfRestore = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Post,
+                    "/api/v1/admin/database-backup/restore",
+                    adminUserId,
+                    adminRole,
+                    csrfPair: null,
+                    content: JsonContent.Create(new RestoreDatabaseBackupRequest(Path.Combine(tempDir, "a.bak"), "Valid reason")));
+                noCsrfRestore.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+                // Valid CSRF + valid payload -> 200 OK
+                var validCreate = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Post,
+                    "/api/v1/admin/database-backup/create",
+                    adminUserId,
+                    adminRole,
+                    csrf,
+                    JsonContent.Create(new CreateDatabaseBackupRequest(null, $"{adminRole}_snap.bak", "RBAC test", true)));
+                validCreate.StatusCode.Should().Be(HttpStatusCode.OK);
+
+                // Valid CSRF + invalid non-.bak extension -> 400 BadRequest (not 403)
+                var invalidExtCreate = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Post,
+                    "/api/v1/admin/database-backup/create",
+                    adminUserId,
+                    adminRole,
+                    csrf,
+                    JsonContent.Create(new CreateDatabaseBackupRequest(null, "invalid.txt", null, true)));
+                invalidExtCreate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+                // Verify /api/v1/audit category filters accept Master Data & Database Maintenance
+                var masterDataAuditResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Get,
+                    "/api/v1/audit?category=Master%20Data",
+                    adminUserId,
+                    adminRole);
+                masterDataAuditResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+                var dbMaintAuditResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Get,
+                    "/api/v1/audit?category=Database%20Maintenance",
+                    adminUserId,
+                    adminRole);
+                dbMaintAuditResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    private static async Task<WebApplication> BuildTestApiAppAsync(string backupTempDir)
+    {
+        var tag = Guid.NewGuid().ToString("N");
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:MediSyncDb"] = "Server=localhost;Database=MediSync_Test;Trusted_Connection=True;",
+                ["DatabaseBackup:BackupDirectory"] = backupTempDir,
+            })
+            .Build();
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddConfiguration(configuration);
+
+        builder.Services.AddCommonApplication();
+        builder.Services.AddCommonInfrastructure();
+
+        builder.Services.AddIdentityAccessModule(builder.Configuration);
+        builder.Services.AddActivityAuditModule(builder.Configuration);
+
+        builder.Services.RemoveAll<IDbContextOptionsConfiguration<IdentityAccessDbContext>>();
+        builder.Services.RemoveAll<DbContextOptions<IdentityAccessDbContext>>();
+        builder.Services.RemoveAll<IDbContextOptionsConfiguration<ActivityAuditDbContext>>();
+        builder.Services.RemoveAll<DbContextOptions<ActivityAuditDbContext>>();
+
+        builder.Services.AddDbContext<IdentityAccessDbContext>(options =>
+            options.UseInMemoryDatabase($"it-rbac-id-{tag}"));
+        builder.Services.AddDbContext<ActivityAuditDbContext>(options =>
+            options.UseInMemoryDatabase($"it-rbac-aud-{tag}"));
+
+        var sqlExecutor = Substitute.For<ISqlDatabaseBackupExecutor>();
+        sqlExecutor
+            .ExecuteBackupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                File.WriteAllBytes(call.ArgAt<string>(2), [1, 2, 3, 4]);
+                return Task.CompletedTask;
+            });
+        builder.Services.AddSingleton(sqlExecutor);
+
+        builder.Services.AddAuthentication("TestScheme")
+            .AddScheme<AuthenticationSchemeOptions, TestHeaderAuthHandler>("TestScheme", _ => { });
+        builder.Services.PostConfigure<AuthenticationOptions>(options =>
+        {
+            options.DefaultAuthenticateScheme = "TestScheme";
+            options.DefaultChallengeScheme = "TestScheme";
+            options.DefaultForbidScheme = "TestScheme";
+            options.DefaultScheme = "TestScheme";
+        });
+
+        builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
+            IdentityAccessFeaturesAssembly.Reference,
+            ActivityAuditFeaturesAssembly.Reference,
+            typeof(IdentityAccessModuleExtensions).Assembly));
+
+        builder.Services.AddApiEndpointsFromAssemblies(
+            IdentityAccessFeaturesAssembly.Reference,
+            ActivityAuditFeaturesAssembly.Reference);
+
+        var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.UseMiddleware<ApiCsrfValidationMiddleware>();
+
+        app.MapGet("/test/csrf", (IAntiforgery antiforgery, HttpContext httpContext) =>
+        {
+            var tokens = antiforgery.GetAndStoreTokens(httpContext);
+            return Results.Ok(new { token = tokens.RequestToken });
+        }).AllowAnonymous();
+
+        var apiGroup = app.MapGroup("/api/v1");
+        app.MapRegisteredApiEndpoints(apiGroup);
+
+        await app.StartAsync();
+        return app;
+    }
+
+    private static async Task<Dictionary<string, Guid>> SeedUsersPerRoleAsync(IdentityAccessDbContext dbContext)
+    {
+        var result = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        var rolesByName = await dbContext.Roles.ToDictionaryAsync(r => r.Name!, StringComparer.Ordinal);
+
+        var seededSuperAdmin = await dbContext.Users.SingleAsync(u => u.Email == "aswin@medisync.local");
+        result[DefaultRoleNames.SuperAdmin] = seededSuperAdmin.Id;
+
+        string[] otherRoles =
+        [
+            DefaultRoleNames.CredentialingAdmin,
+            DefaultRoleNames.CvoSpecialist,
+            DefaultRoleNames.PsvVerifier,
+            DefaultRoleNames.ComplianceAuditor,
+            DefaultRoleNames.ReadOnlyViewer,
+        ];
+
+        foreach (var roleName in otherRoles)
+        {
+            var userId = Guid.NewGuid();
+            var email = $"{roleName.ToLowerInvariant()}@medisync.local";
+            dbContext.Users.Add(new ApplicationUser
+            {
+                Id = userId,
+                UserName = email,
+                NormalizedUserName = email.ToUpperInvariant(),
+                Email = email,
+                NormalizedEmail = email.ToUpperInvariant(),
+                FullName = $"{roleName} User",
+                IsActive = true,
+                EmailConfirmed = true,
+            });
+            dbContext.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>
+            {
+                UserId = userId,
+                RoleId = rolesByName[roleName].Id,
+            });
+            result[roleName] = userId;
+        }
+
+        await dbContext.SaveChangesAsync();
+        return result;
+    }
+
+    private static async Task<(string CookieHeader, string Token)> GetCsrfPairAsync(
+        HttpClient client,
+        Guid userId,
+        string roleName)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/test/csrf");
+        request.Headers.Add("X-Test-UserId", userId.ToString("D"));
+        request.Headers.Add("X-Test-Role", roleName);
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+
+        var cookieHeader = string.Join("; ", response.Headers.GetValues("Set-Cookie")
+            .Select(raw => raw.Split(';', 2)[0]));
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var token = json.GetProperty("token").GetString()!;
+        return (cookieHeader, token);
+    }
+
+    private static async Task<HttpResponseMessage> SendWithIdentityAsync(
+        HttpClient client,
+        HttpMethod method,
+        string url,
+        Guid userId,
+        string roleName,
+        (string CookieHeader, string Token)? csrfPair = null,
+        HttpContent? content = null)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("X-Test-UserId", userId.ToString("D"));
+        request.Headers.Add("X-Test-Role", roleName);
+        if (csrfPair is not null)
+        {
+            request.Headers.Add("Cookie", csrfPair.Value.CookieHeader);
+            request.Headers.Add("X-CSRF-TOKEN", csrfPair.Value.Token);
+        }
+        request.Content = content;
+        return await client.SendAsync(request);
+    }
+
+    private sealed class TestHeaderAuthHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (!Request.Headers.TryGetValue("X-Test-UserId", out var userIdValues) ||
+                !Request.Headers.TryGetValue("X-Test-Role", out var roleValues))
+            {
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
+
+            var userId = userIdValues.ToString();
+            var roleName = roleValues.ToString();
+            var claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, userId),
+                new Claim(ClaimTypes.Email, $"{roleName.ToLowerInvariant()}@medisync.local"),
+                new Claim(ClaimTypes.Name, $"{roleName.ToLowerInvariant()}@medisync.local"),
+                new Claim(ClaimTypes.Role, roleName),
+            };
+            var identity = new ClaimsIdentity(claims, Scheme.Name);
+            var principal = new ClaimsPrincipal(identity);
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+        }
+    }
+}

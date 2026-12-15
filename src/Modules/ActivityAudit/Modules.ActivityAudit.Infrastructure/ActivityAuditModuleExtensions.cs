@@ -27,6 +27,7 @@ public static class ActivityAuditModuleExtensions
         services.TryAddSingleton<IDistributedCache, MemoryDistributedCache>();
 
         services.TryAddSingleton<JsonDiffEngine>();
+        services.TryAddSingleton<ISqlDatabaseBackupExecutor, SqlDatabaseBackupExecutor>();
         services.TryAddScoped<AuditModuleApi>();
         services.TryAddScoped<IAuditModuleApi>(serviceProvider =>
             serviceProvider.GetRequiredService<AuditModuleApi>());
@@ -34,6 +35,7 @@ public static class ActivityAuditModuleExtensions
             serviceProvider.GetRequiredService<AuditModuleApi>());
         services.TryAddScoped<IActivityAuditModuleApi>(serviceProvider =>
             serviceProvider.GetRequiredService<AuditModuleApi>());
+        services.TryAddScoped<IDatabaseBackupService, DatabaseBackupService>();
 
         return services;
     }

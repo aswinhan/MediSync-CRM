@@ -32,12 +32,18 @@ export type AccreditationBody =
 export const AUDIT_ACTION_TYPE = {
   CREATE: 'Create',
   UPDATE: 'Update',
+  ACTIVATED: 'Activated',
+  DEACTIVATED: 'Deactivated',
   PSV_VERIFY: 'PSV Verify',
   SALESFORCE_PULL: 'Salesforce Pull',
   SALESFORCE_PUSH: 'Salesforce Push',
   SALESFORCE_SYNC_FAILED: 'Sync Failed',
   CATALOG_SYNC: 'Catalog Sync',
   DELETE: 'Admin Delete',
+  BACKUP_CREATED: 'Backup Created',
+  BACKUP_FAILED: 'Backup Failed',
+  DATABASE_RESTORED: 'Database Restored',
+  RESTORE_FAILED: 'Restore Failed',
 } as const;
 
 export type AuditActionType =
@@ -108,7 +114,8 @@ export interface AuditTrailEventRecord {
   actorName: string;
   actorRole: UserRole;
   actionType: AuditActionType;
-  entityType: EntityType | 'System';
+  categoryLabel?: string;
+  entityType: EntityType | 'MasterPicklistItem' | 'DatabaseBackup' | 'System';
   entityId: string;
   entityLabel: string;
   summary: string;

@@ -98,7 +98,7 @@ public sealed class IdentityAccessSeeder(
     private async Task SeedDevelopmentUsersAsync()
     {
         const string email = "aswin@medisync.local";
-        var userSpec = new SeedUserSpecification(email, "Aswin Admin", DefaultRoleNames.SuperAdmin);
+        var userSpec = new SeedUserSpecification(email, "Aswin Rajan", DefaultRoleNames.SuperAdmin);
         var user = await userManager.FindByEmailAsync(userSpec.Email);
         if (user is null)
         {

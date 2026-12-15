@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   ChevronRight,
+  Database,
   FolderClosed,
   HelpCircle,
   History,
@@ -72,7 +73,7 @@ function resolveHeaderBreadcrumb(pathname: string): HeaderBreadcrumbMeta {
     return { section: 'MDHHS Integration', pageTitle: 'Salesforce Sync Queue' };
   }
   if (pathname.startsWith(ROUTE_PATH.AUDIT)) {
-    return { section: 'Compliance', pageTitle: 'Activity Audit' };
+    return { section: 'Administration', pageTitle: 'Activity Audit' };
   }
   if (pathname.startsWith(ROUTE_PATH.ADMIN_RBAC)) {
     return { section: 'Administration', pageTitle: 'Users & RBAC' };
@@ -82,6 +83,9 @@ function resolveHeaderBreadcrumb(pathname: string): HeaderBreadcrumbMeta {
   }
   if (pathname.startsWith(ROUTE_PATH.SALESFORCE_SETTINGS)) {
     return { section: 'Administration', pageTitle: 'Salesforce Settings' };
+  }
+  if (pathname.startsWith(ROUTE_PATH.ADMIN_DATABASE_BACKUP)) {
+    return { section: 'Administration', pageTitle: 'Database Backup' };
   }
   return { section: 'Overview', pageTitle: 'Dashboard' };
 }
@@ -178,6 +182,9 @@ export function AppShellLayout({
         PERMISSION_KEY.SALESFORCE_PUSH,
       ],
     },
+  ];
+
+  const adminNavItems: SidebarNavItem[] = [
     {
       key: APP_NAV_KEY.ACTIVITY_AUDIT,
       label: 'Activity Audit',
@@ -185,9 +192,6 @@ export function AppShellLayout({
       icon: <History className="size-4.5 shrink-0" aria-hidden="true" />,
       requiredPermission: PERMISSION_KEY.AUDIT_VIEW,
     },
-  ];
-
-  const adminNavItems: SidebarNavItem[] = [
     {
       key: APP_NAV_KEY.MASTER_DATA,
       label: 'Master Data',
@@ -208,6 +212,13 @@ export function AppShellLayout({
       to: ROUTE_PATH.SALESFORCE_SETTINGS,
       icon: <Settings className="size-4.5 shrink-0" aria-hidden="true" />,
       requiredPermission: PERMISSION_KEY.RBAC_MANAGE,
+    },
+    {
+      key: APP_NAV_KEY.DATABASE_BACKUP,
+      label: 'Database Backup',
+      to: ROUTE_PATH.ADMIN_DATABASE_BACKUP,
+      icon: <Database className="size-4.5 shrink-0" aria-hidden="true" />,
+      requiredPermission: PERMISSION_KEY.DATABASE_BACKUP_MANAGE,
     },
   ];
 

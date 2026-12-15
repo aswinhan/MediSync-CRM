@@ -11,6 +11,7 @@ import { ROUTE_PATH } from '../types/constants';
 
 const MasterDataPage = lazy(() => import('../features/admin/MasterDataPage').then((module) => ({ default: module.MasterDataPage })));
 const RbacPage = lazy(() => import('../features/admin/RbacPage').then((module) => ({ default: module.RbacPage })));
+const DatabaseBackupPage = lazy(() => import('../features/admin/DatabaseBackupPage').then((module) => ({ default: module.DatabaseBackupPage })));
 const AuditLogPage = lazy(() => import('../features/audit/AuditLogPage').then((module) => ({ default: module.AuditLogPage })));
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 const DocumentVaultPage = lazy(() => import('../features/documents/DocumentVaultPage').then((module) => ({ default: module.DocumentVaultPage })));
@@ -135,6 +136,18 @@ export function AppRouter() {
                 wrapInAppShell={false}
               >
                 <SalesforceSettingsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={ROUTE_PATH.ADMIN_DATABASE_BACKUP}
+            element={
+              <ProtectedRoute
+                requiredPermission={PERMISSION_KEY.DATABASE_BACKUP_MANAGE}
+                wrapInAppShell={false}
+              >
+                <DatabaseBackupPage />
               </ProtectedRoute>
             }
           />

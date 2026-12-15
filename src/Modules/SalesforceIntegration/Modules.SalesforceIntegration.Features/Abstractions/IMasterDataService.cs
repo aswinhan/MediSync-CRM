@@ -8,12 +8,17 @@ public interface IMasterDataService
 
     Task<Result<MasterPicklistItemDto>> CreateAsync(
         UpsertMasterPicklistItemRequest request,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        SalesforceActorContext? actorContext = null);
 
     Task<Result<MasterPicklistItemDto>> UpdateAsync(
         Guid id,
         UpsertMasterPicklistItemRequest request,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        SalesforceActorContext? actorContext = null);
 
-    Task<Result<MasterPicklistItemDto>> ToggleActiveAsync(Guid id, CancellationToken cancellationToken);
+    Task<Result<MasterPicklistItemDto>> ToggleActiveAsync(
+        Guid id,
+        CancellationToken cancellationToken,
+        SalesforceActorContext? actorContext = null);
 }
