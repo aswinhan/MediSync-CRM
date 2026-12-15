@@ -383,10 +383,7 @@ export function mapBackendPractitionerToFormValues(
       pdfDocument: fromDocRef(psv.workforceDocumentRef),
     },
     medicareBaseEnrollment: Boolean(psv.medicareBaseEnrollment),
-    medicareOptOut: {
-      checked: Boolean(psv.medicareOptOut),
-      pdfDocument: fromDocRef(psv.medicareOptOutDocumentRef),
-    },
+    medicareOptOut: Boolean(psv.medicareOptOut),
     laraLicenseVerified: {
       checked: Boolean(psv.laraUploaded),
       pdfDocument: fromDocRef(psv.laraDocumentRef),
@@ -464,8 +461,7 @@ export function mapFormValuesToBackendPractitionerPsv(
       values.workforceBackgroundCheck.pdfDocument,
     ),
     medicareBaseEnrollment: values.medicareBaseEnrollment,
-    medicareOptOut: values.medicareOptOut.checked,
-    medicareOptOutDocumentRef: toDocRef(values.medicareOptOut.pdfDocument),
+    medicareOptOut: values.medicareOptOut,
     laraUploaded: values.laraLicenseVerified.checked,
     laraLicenseType: toNullableString(values.psvLaraLicenseType),
     laraDocumentRef: toDocRef(values.laraLicenseVerified.pdfDocument),

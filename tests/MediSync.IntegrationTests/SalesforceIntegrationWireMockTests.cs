@@ -1453,7 +1453,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             new ProfessionalBackgroundDto(["Adult Psych"], null, ["English"], "Yes", true, new DateOnly(2028, 1, 1), null, "Yes", new DateOnly(2028, 12, 31), null, null, "MDHHS Cultural Humility Course"),
             new WorkHistoryDto(true, null, "No", null, null, null, null),
             new DisclosuresAndAttestationsDto("Yes", null, "Yes", "Test drug explanation", "No", "Test license explanation", "No", "Test felony explanation", "No", "Test privilege loss explanation", true, "Ebony Reynolds", DateTime.UtcNow),
-            new PsvDetailsDto("PSV-001", "Initial", PractitionerPsvStatusCode.Complete, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 8), new DateOnly(2028, 12, 8), "Jane Verifier", "CVO", "CARF", null, true, null, false, null, false, null, true, "Social Worker", null, false, null, false, null, false, null, false, null, false, null, true, null, true, null, true, null, true, null, true, null));
+            new PsvDetailsDto("PSV-001", "Initial", PractitionerPsvStatusCode.Complete, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 8), new DateOnly(2028, 12, 8), "Jane Verifier", "CVO", "CARF", null, true, null, false, null, false, true, "Social Worker", null, false, null, false, null, false, null, false, null, false, null, true, null, true, null, true, null, true, null, true, null));
 
         return            new PractitionerSnapshotForSyncDto(
             practitionerId,

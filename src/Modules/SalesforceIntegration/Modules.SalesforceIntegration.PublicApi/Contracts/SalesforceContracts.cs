@@ -24,6 +24,13 @@ public sealed record SalesforceCreatedRecordDto(
     string ObjectApiName,
     int HttpStatusCode);
 
+public sealed record SalesforcePreflightValidationErrorDto(
+    string Code,
+    string DocumentType,
+    string FileName,
+    Guid DocumentId,
+    string Message);
+
 public sealed record SalesforcePushPreflightResponse(
     SalesforceSyncEntityType EntityType,
     Guid EntityId,
@@ -38,7 +45,8 @@ public sealed record SalesforcePushPreflightResponse(
     bool IsPostPublishAmendment,
     string? GeneratedChangeLogSummary,
     IReadOnlyList<string> Warnings,
-    string CompositeRequestPreviewJson = "[]");
+    string CompositeRequestPreviewJson = "[]",
+    IReadOnlyList<SalesforcePreflightValidationErrorDto>? ValidationErrors = null);
 
 public sealed record SalesforcePushRequest(
     string? IdempotencyKey,

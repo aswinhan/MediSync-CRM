@@ -80,6 +80,14 @@ export interface UpsertMasterPicklistItemRequest {
   label: string;
 }
 
+export interface SalesforcePreflightValidationErrorDto {
+  code: string;
+  documentType: string;
+  fileName: string;
+  documentId: string;
+  message: string;
+}
+
 export interface SalesforcePreflightResponse {
   entityType: string | number;
   entityId: string;
@@ -95,6 +103,7 @@ export interface SalesforcePreflightResponse {
   generatedChangeLogSummary: string | null;
   warnings: string[];
   compositeRequestPreviewJson: string;
+  validationErrors?: SalesforcePreflightValidationErrorDto[] | null;
 }
 
 export interface SyncQueueSummaryDto {

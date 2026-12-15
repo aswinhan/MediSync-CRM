@@ -158,7 +158,8 @@ public sealed class SalesforceSyncOrchestratorService(
             plan.IsPostPublishAmendment,
             plan.GeneratedChangeLogSummary,
             plan.Warnings,
-            SalesforceCompositeEngine.BuildPreviewJson(plan)));
+            SalesforceCompositeEngine.BuildPreviewJson(plan),
+            plan.ValidationErrors));
     }
 
     public async Task<Result<SalesforcePushResponse>> PushAsync(
@@ -184,6 +185,10 @@ public sealed class SalesforceSyncOrchestratorService(
         }
 
         var plan = planResult.Value;
+        if (plan.ValidationErrors is { Count: > 0 })
+        {
+            return SalesforceCompositeEngine.BuildMissingBlobValidationError(plan.ValidationErrors);
+        }
         var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? $"push-{entityType.ToString().ToLowerInvariant()}-{entityId:N}-{targetEnvironment}-{Guid.NewGuid():N}"
             : request.IdempotencyKey.Trim();

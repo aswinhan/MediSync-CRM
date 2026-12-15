@@ -13,8 +13,8 @@ using Modules.Practitioner.Infrastructure.Persistence;
 namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PractitionerDbContext))]
-    [Migration("20261215122529_AlignPractitionerModelWithExcelSpec")]
-    partial class AlignPractitionerModelWithExcelSpec
+    [Migration("20261215133734_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -497,19 +497,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                         });
 
                                     b2.ComplexProperty(typeof(Dictionary<string, object>), "MdhhsSanctionedDocumentRef", "Modules.Practitioner.Domain.Entities.PractitionerProfileEntity.LastPublishedSnapshot#PractitionerProfileDocument.PsvDetails#PsvDetailsSection.MdhhsSanctionedDocumentRef#PractitionerDocumentReference", b3 =>
-                                        {
-                                            b3.Property<Guid?>("DocumentId");
-
-                                            b3.Property<DateOnly?>("ExpirationDate");
-
-                                            b3.Property<string>("FileName");
-
-                                            b3.Property<long?>("SizeBytes");
-
-                                            b3.Property<string>("Status");
-                                        });
-
-                                    b2.ComplexProperty(typeof(Dictionary<string, object>), "MedicareOptOutDocumentRef", "Modules.Practitioner.Domain.Entities.PractitionerProfileEntity.LastPublishedSnapshot#PractitionerProfileDocument.PsvDetails#PsvDetailsSection.MedicareOptOutDocumentRef#PractitionerDocumentReference", b3 =>
                                         {
                                             b3.Property<Guid?>("DocumentId");
 
@@ -1027,19 +1014,6 @@ namespace Modules.Practitioner.Infrastructure.Persistence.Migrations
                                         });
 
                                     b2.ComplexProperty(typeof(Dictionary<string, object>), "MdhhsSanctionedDocumentRef", "Modules.Practitioner.Domain.Entities.PractitionerProfileEntity.ProfileDocument#PractitionerProfileDocument.PsvDetails#PsvDetailsSection.MdhhsSanctionedDocumentRef#PractitionerDocumentReference", b3 =>
-                                        {
-                                            b3.Property<Guid?>("DocumentId");
-
-                                            b3.Property<DateOnly?>("ExpirationDate");
-
-                                            b3.Property<string>("FileName");
-
-                                            b3.Property<long?>("SizeBytes");
-
-                                            b3.Property<string>("Status");
-                                        });
-
-                                    b2.ComplexProperty(typeof(Dictionary<string, object>), "MedicareOptOutDocumentRef", "Modules.Practitioner.Domain.Entities.PractitionerProfileEntity.ProfileDocument#PractitionerProfileDocument.PsvDetails#PsvDetailsSection.MedicareOptOutDocumentRef#PractitionerDocumentReference", b3 =>
                                         {
                                             b3.Property<Guid?>("DocumentId");
 

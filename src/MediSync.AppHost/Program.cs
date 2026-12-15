@@ -9,10 +9,14 @@ var sqlServer = builder.AddSqlServer("medisync-sql", password: sqlPassword, port
 
 var mediSyncDatabase = sqlServer.AddDatabase("MediSyncDb");
 
-var redisCache = builder.AddRedis("medisync-redis");
+var redisCache = builder.AddRedis("medisync-redis")
+    .WithDataVolume("medisync-redis-data")
+    .WithLifetime(ContainerLifetime.Persistent);
 
 var storageAccount = builder.AddAzureStorage("medisync-storage")
-    .RunAsEmulator();
+    .RunAsEmulator(azurite => azurite
+        .WithDataVolume("medisync-azurite-data")
+        .WithLifetime(ContainerLifetime.Persistent));
 
 var documentsContainer = storageAccount.AddBlobContainer("credentialing-documents");
 

@@ -137,10 +137,10 @@ public sealed class DocumentsValidationAndHydrationTests
     }
 
     [TestMethod]
-    public void All_20_UcDocumentTypes_Should_Map_To_Clean_Mdhhs_ApiNames()
+    public void All_UcDocumentTypes_Should_Map_To_Clean_Mdhhs_ApiNames()
     {
         var allValues = Enum.GetValues<UcDocumentType>();
-        allValues.Should().HaveCount(20);
+        allValues.Should().HaveCount(19);
 
         foreach (var documentType in allValues)
         {

@@ -88,7 +88,6 @@ export function PdfDropzone({
     if (normalized.includes('accreditation')) return 'ProfessionalLiability';
     if (normalized.includes('ichat')) return 'IchatBackgroundCheck';
     if (normalized.includes('workforce')) return 'WorkforceBackgroundCheck';
-    if (normalized.includes('medicare opt')) return 'MedicareOptOut';
     if (normalized.includes('sanction')) return 'MdhhsSanctionedProviderCheck';
     if (normalized.includes('inspector general') || normalized.includes('oig')) return 'OfficeOfInspectorGeneralCheck';
     if (normalized.includes('sam.gov') || normalized.includes('sam gov')) return 'SamGovCheck';

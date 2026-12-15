@@ -178,7 +178,6 @@ export interface BackendPsvDetailsDto {
   workforceDocumentRef: BackendDocumentReferenceDto | null;
   medicareBaseEnrollment?: boolean;
   medicareOptOut: boolean;
-  medicareOptOutDocumentRef: BackendDocumentReferenceDto | null;
   laraUploaded: boolean;
   laraLicenseType: string | null;
   laraDocumentRef: BackendDocumentReferenceDto | null;

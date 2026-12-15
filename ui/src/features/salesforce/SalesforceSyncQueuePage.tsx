@@ -423,6 +423,11 @@ export function SalesforceSyncQueuePage() {
       setQueueError('');
       try {
         const check = (await moduleApi.getSalesforcePreflight(item.entityType.toLowerCase(), item.entityId)).data;
+        const missingBlobErrors = check.validationErrors ?? [];
+        if (missingBlobErrors.length > 0) {
+          setQueueError(missingBlobErrors.map((err) => err.message).join(' '));
+          return;
+        }
         if (check.warnings.length > 0) {
           setQueueError(check.warnings.join(' '));
           return;
@@ -1150,7 +1155,7 @@ export function SalesforceSyncQueuePage() {
               {!inspectedRow.isHistory && (
                 <Button
                   variant={BUTTON_VARIANT.PRIMARY}
-                  disabled={!canPush || isDispatching || isLoadingPreflight || inspectedRow.preFlightErrors > 0 || Boolean(preflight?.warnings.length)}
+                  disabled={!canPush || isDispatching || isLoadingPreflight || inspectedRow.preFlightErrors > 0 || Boolean(preflight?.warnings.length) || Boolean(preflight?.validationErrors?.length)}
                   leftIcon={<Send className="size-4" aria-hidden="true" />}
                   onClick={() => handleDispatchSingle(inspectedRow)}
                 >
@@ -1168,9 +1173,25 @@ export function SalesforceSyncQueuePage() {
               <section className="rounded-lg border border-border-subtle bg-surface-subtle p-md space-y-2">
                 <div className="flex items-center justify-between gap-sm">
                   <span className="font-label text-label-lg text-on-surface">MDHHS Validation</span>
-                  <StatusBadge variant={preflight.warnings.length === 0 ? BADGE_VARIANT.VERIFIED : BADGE_VARIANT.ERROR} label={preflight.warnings.length === 0 ? 'Passed' : `${preflight.warnings.length} Warning(s)`} />
+                  <StatusBadge
+                    variant={
+                      (preflight.validationErrors?.length ?? 0) === 0 && preflight.warnings.length === 0
+                        ? BADGE_VARIANT.VERIFIED
+                        : BADGE_VARIANT.ERROR
+                    }
+                    label={
+                      (preflight.validationErrors?.length ?? 0) > 0
+                        ? `${preflight.validationErrors?.length ?? 0} Blocker(s)`
+                        : preflight.warnings.length === 0
+                          ? 'Passed'
+                          : `${preflight.warnings.length} Warning(s)`
+                    }
+                  />
                 </div>
                 <p className="font-body text-body-sm text-on-surface-muted">{preflight.entityDisplayName} • {preflight.totalAttachments} PDF attachment(s) • {preflight.totalSubrequests} subrequests</p>
+                {(preflight.validationErrors ?? []).map((err) => (
+                  <p key={err.documentId} role="alert" className="text-body-sm text-error">{err.message}</p>
+                ))}
                 {preflight.warnings.map((warning, index) => <p key={`${index}-${warning}`} role="alert" className="text-body-sm text-error">{warning}</p>)}
               </section>
             )}

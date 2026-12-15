@@ -30,7 +30,6 @@ import {
 type PsvSlotFieldPath =
   | 'ichatBackgroundCheck'
   | 'workforceBackgroundCheck'
-  | 'medicareOptOut'
   | 'laraLicenseVerified'
   | 'officialTranscriptVerified'
   | 'degreeVerification'
@@ -85,7 +84,6 @@ export function Step5PractitionerPsv({
 
   const ichatSlot = useWatch({ control, name: 'ichatBackgroundCheck' });
   const workforceSlot = useWatch({ control, name: 'workforceBackgroundCheck' });
-  const medicareOptOutSlot = useWatch({ control, name: 'medicareOptOut' });
 
   const laraSlot = useWatch({ control, name: 'laraLicenseVerified' });
   const transcriptSlot = useWatch({
@@ -130,7 +128,7 @@ export function Step5PractitionerPsv({
     },
     {
       fieldPath: 'oigCheck',
-      label: 'Office of Inspector General (OIG) Check',
+      label: 'Office of Inspector General Check',
       slot: oigSlot,
     },
     {
@@ -486,10 +484,14 @@ export function Step5PractitionerPsv({
             <span className="font-label text-label-md text-on-surface-muted uppercase tracking-wide">
               Optional Medicare Verification
             </span>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-              <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 flex items-start justify-between gap-3">
-                <label className="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+              <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4 flex items-start justify-between gap-3">
+                <label
+                  htmlFor="psv-medicare-base-enrollment"
+                  className="flex items-start gap-2.5 cursor-pointer select-none flex-1"
+                >
                   <CustomCheckbox
+                    id="psv-medicare-base-enrollment"
                     className="mt-0.5"
                     {...register('medicareBaseEnrollment')}
                   />
@@ -505,22 +507,27 @@ export function Step5PractitionerPsv({
                 <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
               </div>
 
-              <ExpandableVerificationUploadCard
-                id="psv-medicare-opt-out"
-                label="Medicare Opt Out"
-                helperText="Upload Medicare opt-out affidavit or CMS lookup confirmation if applicable."
-                checked={medicareOptOutSlot.checked}
-                onCheckedChange={(checked) =>
-                  updateSlotChecked('medicareOptOut', checked)
-                }
-                attachedFile={medicareOptOutSlot.pdfDocument}
-                onFileSelect={(nextFile) =>
-                  updateSlotPdf('medicareOptOut', nextFile)
-                }
-                onFileRemove={() => updateSlotPdf('medicareOptOut', null)}
-                pdfLabel="Medicare Opt Out PDF"
-                requirementTag="Optional"
-              />
+              <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4 flex items-start justify-between gap-3">
+                <label
+                  htmlFor="psv-medicare-opt-out"
+                  className="flex items-start gap-2.5 cursor-pointer select-none flex-1"
+                >
+                  <CustomCheckbox
+                    id="psv-medicare-opt-out"
+                    className="mt-0.5"
+                    {...register('medicareOptOut')}
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-label text-label-lg text-on-surface">
+                      Medicare Opt Out
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-muted">
+                      Indicates practitioner has opted out of Medicare enrollment.
+                    </span>
+                  </div>
+                </label>
+                <StatusBadge variant={BADGE_VARIANT.NEUTRAL} label="Optional" />
+              </div>
             </div>
           </div>
         </div>
@@ -686,7 +693,7 @@ export function Step5PractitionerPsv({
           />
         </header>
 
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           {mandatoryRegistryRows.map((rowItem) => {
             const slotErr = errors[rowItem.fieldPath];
             return (

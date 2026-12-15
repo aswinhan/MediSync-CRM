@@ -232,7 +232,7 @@ export const practitionerDraftSchema = z.object({
   ichatBackgroundCheck: psvCheckSlotSchema,
   workforceBackgroundCheck: psvCheckSlotSchema,
   medicareBaseEnrollment: z.boolean(),
-  medicareOptOut: psvCheckSlotSchema,
+  medicareOptOut: z.boolean(),
   laraLicenseVerified: psvCheckSlotSchema,
   psvLaraLicenseType: z.string(),
   officialTranscriptVerified: psvCheckSlotSchema,
@@ -1041,7 +1041,7 @@ export function createDefaultPractitionerValues(
         },
       },
       medicareBaseEnrollment: true,
-      medicareOptOut: { checked: false, pdfDocument: null },
+      medicareOptOut: false,
       laraLicenseVerified: {
         checked: true,
         pdfDocument: {
@@ -1191,7 +1191,7 @@ export function createDefaultPractitionerValues(
     ichatBackgroundCheck: { checked: false, pdfDocument: null },
     workforceBackgroundCheck: { checked: false, pdfDocument: null },
     medicareBaseEnrollment: false,
-    medicareOptOut: { checked: false, pdfDocument: null },
+    medicareOptOut: false,
     laraLicenseVerified: { checked: false, pdfDocument: null },
     psvLaraLicenseType: '',
     officialTranscriptVerified: { checked: false, pdfDocument: null },

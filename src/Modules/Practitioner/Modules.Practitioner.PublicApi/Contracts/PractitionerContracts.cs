@@ -156,7 +156,6 @@ public sealed record PsvDetailsDto(
     bool WorkforceBackgroundCheck,
     PractitionerDocumentReferenceDto? WorkforceDocumentRef,
     bool MedicareOptOut,
-    PractitionerDocumentReferenceDto? MedicareOptOutDocumentRef,
     bool LaraUploaded,
     string? LaraLicenseType,
     PractitionerDocumentReferenceDto? LaraDocumentRef,

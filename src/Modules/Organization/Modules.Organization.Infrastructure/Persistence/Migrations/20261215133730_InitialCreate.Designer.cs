@@ -13,8 +13,8 @@ using Modules.Organization.Infrastructure.Persistence;
 namespace Modules.Organization.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(OrganizationDbContext))]
-    [Migration("20261215122609_AlignOrganizationModelWithExcelSpec")]
-    partial class AlignOrganizationModelWithExcelSpec
+    [Migration("20261215133730_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

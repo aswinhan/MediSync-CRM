@@ -1,9 +1,12 @@
-﻿#nullable disable
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
 
 namespace Modules.Organization.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialOrganizationSchema : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -32,6 +35,7 @@ namespace Modules.Organization.Infrastructure.Persistence.Migrations
                     SyncStatus = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
                     CompletionPercentage = table.Column<byte>(type: "tinyint", nullable: false),
                     NearestDocumentExpiryUtc = table.Column<DateOnly>(type: "date", nullable: true),
+                    LastSyncedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
@@ -80,24 +84,11 @@ namespace Modules.Organization.Infrastructure.Persistence.Migrations
                 column: "SalesforceProfileId",
                 unique: true,
                 filter: "[SalesforceProfileId] IS NOT NULL AND [IsDeleted] = 0");
-
-            migrationBuilder.Sql(
-                """
-                CREATE JSON INDEX IX_OrganizationProfiles_DocumentJson
-                ON organization.OrganizationProfiles (ProfileDocument)
-                FOR ('$.AccreditationInfo.AccreditingBody', '$.ServiceLocations', '$.CredentialingContacts', '$.OrganizationDetails.Specialties')
-                WITH (OPTIMIZE_FOR_ARRAY_SEARCH = ON);
-                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql(
-                """
-                DROP INDEX IF EXISTS IX_OrganizationProfiles_DocumentJson ON organization.OrganizationProfiles;
-                """);
-
             migrationBuilder.DropTable(
                 name: "OrganizationProfiles",
                 schema: "organization");

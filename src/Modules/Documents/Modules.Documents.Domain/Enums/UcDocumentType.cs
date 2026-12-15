@@ -27,9 +27,6 @@ public enum UcDocumentType
     [UcDocumentTypeMapping("Workforce Background Check", "Workforce Background Check")]
     WorkforceBackgroundCheck = 4,
 
-    [UcDocumentTypeMapping("Medicare Opt-Out", "Medicare Opt-Out Verification")]
-    MedicareOptOut = 5,
-
     [UcDocumentTypeMapping("LARA License", "LARA License / Certification")]
     LaraLicense = 6,
 

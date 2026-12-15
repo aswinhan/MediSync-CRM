@@ -374,11 +374,16 @@ public sealed class SyncQueueWorkflowService(
 
             if (preflight.IsSuccess)
             {
+                var validationErrors = preflight.Value.ValidationErrors ?? [];
                 recommendedTier = (SubmissionDispatchTierCode)preflight.Value.DispatchTier;
-                errorCount += preflight.Value.Warnings.Count;
+                errorCount += preflight.Value.Warnings.Count + validationErrors.Count;
                 estimatedSubrequests = preflight.Value.TotalSubrequests;
                 estimatedBase64Bytes = EstimateBase64Bytes(preflight.Value.TotalRawPdfBytes);
                 changeLogSummary = preflight.Value.GeneratedChangeLogSummary;
+                if (validationErrors.Count > 0)
+                {
+                    preflightError = string.Join(" ", validationErrors.Select(err => err.Message));
+                }
             }
             else
             {

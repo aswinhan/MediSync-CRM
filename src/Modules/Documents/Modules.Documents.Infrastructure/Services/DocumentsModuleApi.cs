@@ -62,23 +62,33 @@ public sealed class DocumentsModuleApi(
         var hydratedList = new List<HydratedBase64DocumentDto>(documents.Count);
         foreach (var document in documents)
         {
+            var docTypeApiName = document.UcDocumentType.ToSalesforceApiName();
             byte[] rawBytes;
             try
             {
                 rawBytes = await binaryStore.ReadDecryptedBytesAsync(document.BlobPath, cancellationToken);
             }
-            catch (FileNotFoundException)
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
-                return Error.NotFound(
-                    "Documents.BlobNotFound",
-                    $"The stored blob for document '{document.Id:D}' was not found.");
+                hydratedList.Add(new HydratedBase64DocumentDto(
+                    document.Id,
+                    docTypeApiName,
+                    document.FileName,
+                    document.FileName,
+                    string.Empty,
+                    0,
+                    (DocumentCategoryCode)document.DocumentCategory,
+                    IsBlobMissing: true,
+                    MissingBlobError:
+                        $"Stored PDF file is missing on server for '{docTypeApiName}' ({document.FileName}). Please re-upload or replace the file."));
+                continue;
             }
 
             var base64Data = Convert.ToBase64String(rawBytes);
 
             hydratedList.Add(new HydratedBase64DocumentDto(
                 document.Id,
-                document.UcDocumentType.ToSalesforceApiName(),
+                docTypeApiName,
                 document.FileName,
                 document.FileName,
                 base64Data,

@@ -32,7 +32,6 @@ public enum UcDocumentTypeCode
     FiveYearWorkHistory = 2,
     IchatBackgroundCheck = 3,
     WorkforceBackgroundCheck = 4,
-    MedicareOptOut = 5,
     LaraLicense = 6,
     OfficialTranscriptFromAccreditedSchool = 7,
     MdhhsSanctionedProviderCheck = 8,
@@ -126,7 +125,9 @@ public sealed record HydratedBase64DocumentDto(
     string PathOnClient,
     string Base64VersionData,
     long RawBytesLength,
-    DocumentCategoryCode DocumentCategory = DocumentCategoryCode.CvoApplication);
+    DocumentCategoryCode DocumentCategory = DocumentCategoryCode.CvoApplication,
+    bool IsBlobMissing = false,
+    string? MissingBlobError = null);
 
 public sealed record ExpiringDocumentDto(
     Guid DocumentId,

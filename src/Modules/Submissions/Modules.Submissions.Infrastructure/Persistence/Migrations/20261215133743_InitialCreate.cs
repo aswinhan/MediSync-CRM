@@ -1,9 +1,12 @@
-﻿#nullable disable
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
 
 namespace Modules.Submissions.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialSubmissionsSchema : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -34,6 +37,7 @@ namespace Modules.Submissions.Infrastructure.Persistence.Migrations
                     InitiatedByEmail = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
                     ErrorCode = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
                     ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    BatchId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
@@ -48,6 +52,12 @@ namespace Modules.Submissions.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_SubmissionJobs_BatchId",
+                schema: "submissions",
+                table: "SubmissionJobs",
+                column: "BatchId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_SubmissionJobs_CorrelationId",
                 schema: "submissions",
                 table: "SubmissionJobs",
@@ -58,6 +68,12 @@ namespace Modules.Submissions.Infrastructure.Persistence.Migrations
                 schema: "submissions",
                 table: "SubmissionJobs",
                 columns: new[] { "EntityType", "EntityId", "CreatedAtUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SubmissionJobs_Status_CompletedAt",
+                schema: "submissions",
+                table: "SubmissionJobs",
+                columns: new[] { "Status", "CompletedAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "UX_SubmissionJobs_IdempotencyKey",

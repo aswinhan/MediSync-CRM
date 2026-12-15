@@ -160,7 +160,6 @@ public static partial class DocumentFileNameBuilder
             UcDocumentType.FiveYearWorkHistory => "Five_Year_Work_History",
             UcDocumentType.IchatBackgroundCheck => "Ichat_Background_Check",
             UcDocumentType.WorkforceBackgroundCheck => "Workforce_Background_Check",
-            UcDocumentType.MedicareOptOut => "Medicare_Opt_Out",
             UcDocumentType.LaraLicense => "LARA_License",
             UcDocumentType.OfficialTranscriptFromAccreditedSchool => "Official_Transcript",
             UcDocumentType.MdhhsSanctionedProviderCheck => "MDHHS_Sanctioned_Provider_Check",

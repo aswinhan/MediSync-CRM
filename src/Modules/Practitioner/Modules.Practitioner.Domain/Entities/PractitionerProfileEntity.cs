@@ -231,7 +231,6 @@ public sealed class PractitionerProfileEntity
         updatedAnySlot |= TryUpdateDocRef(ProfileDocument.WorkHistory.FiveYearWorkHistoryDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
         updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.IchatDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
         updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.WorkforceDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
-        updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.MedicareOptOutDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
         updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.LaraDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
         updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.OfficialTranscriptDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);
         updatedAnySlot |= TryUpdateDocRef(ProfileDocument.PsvDetails.DegreeVerificationDocumentRef, priorDocumentId, newDocumentId, newFileName, newExpirationDate, newStatus, newSizeBytes);

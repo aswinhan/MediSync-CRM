@@ -84,9 +84,11 @@ export function PreFlightSyncDrawer({
   }, [preflight?.compositeRequestPreviewJson]);
 
   const previewJson = preflight?.compositeRequestPreviewJson ?? '';
+  const validationErrors = preflight?.validationErrors ?? [];
+  const hasValidationErrors = validationErrors.length > 0;
   const canPush = Boolean(
     hasPushPermission && entityId && isProfileCompleted && validationIssueCount === 0 &&
-    !isLoading && preflight && !preflightError,
+    !isLoading && preflight && !preflightError && !hasValidationErrors,
   );
   const validationPassed = validationIssueCount === 0 && isProfileCompleted;
 
@@ -155,9 +157,26 @@ export function PreFlightSyncDrawer({
               <ul className="mt-3 space-y-2 text-body-sm">
                 <li className="flex items-center gap-2"><CheckCircle2 className="size-4 text-success" /> CVO and PSV completion checks passed</li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="size-4 text-success" /> Production environment resolved</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="size-4 text-success" /> {preflight.totalAttachments} stored PDF(s) ready · {preflight.totalRawPdfBytes.toLocaleString()} bytes</li>
+                <li className="flex items-center gap-2">
+                  {hasValidationErrors
+                    ? <ShieldAlert className="size-4 text-error" />
+                    : <CheckCircle2 className="size-4 text-success" />}
+                  {hasValidationErrors
+                    ? `${validationErrors.length} stored PDF file(s) missing on server`
+                    : `${preflight.totalAttachments} stored PDF(s) ready · ${preflight.totalRawPdfBytes.toLocaleString()} bytes`}
+                </li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="size-4 text-success" /> Composite transaction is all-or-none</li>
               </ul>
+              {hasValidationErrors && (
+                <div role="alert" className="mt-3 rounded-md border border-error/30 bg-error-subtle p-3 space-y-1.5">
+                  <p className="font-label text-label-md text-on-error-subtle">Missing PDF Blobs</p>
+                  <ul className="list-disc space-y-1 pl-5 text-body-sm text-error">
+                    {validationErrors.map((err) => (
+                      <li key={err.documentId}>{err.message}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {preflight.warnings.length > 0 && (
                 <ul className="mt-3 list-disc space-y-1 pl-5 text-body-sm text-warning">
                   {preflight.warnings.map((warning) => <li key={warning}>{warning}</li>)}

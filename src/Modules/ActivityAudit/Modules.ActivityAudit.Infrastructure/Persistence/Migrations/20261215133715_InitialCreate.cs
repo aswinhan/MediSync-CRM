@@ -1,9 +1,12 @@
-﻿#nullable disable
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
 
 namespace Modules.ActivityAudit.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialActivityAuditSchema : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -64,15 +67,11 @@ namespace Modules.ActivityAudit.Infrastructure.Persistence.Migrations
                 schema: "audit",
                 table: "ActivityEvents",
                 column: "TimestampUtc");
-
-            migrationBuilder.Sql("DENY UPDATE, DELETE ON [audit].[ActivityEvents] TO PUBLIC;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("REVOKE UPDATE, DELETE ON [audit].[ActivityEvents] TO PUBLIC;");
-
             migrationBuilder.DropTable(
                 name: "ActivityEvents",
                 schema: "audit");

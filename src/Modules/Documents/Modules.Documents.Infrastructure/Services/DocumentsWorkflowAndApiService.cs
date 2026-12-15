@@ -543,7 +543,18 @@ public sealed class DocumentsWorkflowAndApiService(
             return Error.NotFound("Documents.NotFound", $"Document '{documentId}' was not found.");
         }
 
-        var decryptedStream = await binaryStore.OpenDecryptedReadAsync(document.BlobPath, cancellationToken);
+        Stream decryptedStream;
+        try
+        {
+            decryptedStream = await binaryStore.OpenDecryptedReadAsync(document.BlobPath, cancellationToken);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            var docTypeApiName = document.UcDocumentType.ToSalesforceApiName();
+            return Error.NotFound(
+                "Documents.BlobNotFound",
+                $"Stored PDF file is missing on server for '{docTypeApiName}' ({document.FileName}). Please re-upload or replace the file.");
+        }
 
         await auditModuleApi.RecordEventAsync(
             new RecordAuditEventRequest(

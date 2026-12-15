@@ -227,8 +227,6 @@ public sealed class PsvDetailsSection
 
     public bool MedicareOptOut { get; set; }
 
-    public PractitionerDocumentReference? MedicareOptOutDocumentRef { get; set; }
-
     public bool LaraUploaded { get; set; }
 
     public string? LaraLicenseType { get; set; }

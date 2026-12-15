@@ -452,7 +452,6 @@ public sealed class PractitionerValidationTests
                 WorkforceBackgroundCheck: false,
                 WorkforceDocumentRef: null,
                 MedicareOptOut: false,
-                MedicareOptOutDocumentRef: null,
                 LaraUploaded: true,
                 LaraLicenseType: "Social Worker",
                 LaraDocumentRef: SampleDocRef(),

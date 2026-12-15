@@ -32,7 +32,6 @@ public static class DocumentCategoryClassificationExtensions
         {
             UcDocumentType.IchatBackgroundCheck => DocumentCategory.PsvVerification,
             UcDocumentType.WorkforceBackgroundCheck => DocumentCategory.PsvVerification,
-            UcDocumentType.MedicareOptOut => DocumentCategory.PsvVerification,
             UcDocumentType.OfficialTranscriptFromAccreditedSchool => DocumentCategory.PsvVerification,
             UcDocumentType.MdhhsSanctionedProviderCheck => DocumentCategory.PsvVerification,
             UcDocumentType.OfficeOfInspectorGeneralCheck => DocumentCategory.PsvVerification,

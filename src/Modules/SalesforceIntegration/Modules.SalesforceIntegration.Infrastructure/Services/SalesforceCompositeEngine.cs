@@ -20,7 +20,8 @@ public sealed record SalesforceExecutionPlan(
     bool WillUseMultipartPdfUpload,
     bool IsPostPublishAmendment,
     string? GeneratedChangeLogSummary,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<SalesforcePreflightValidationErrorDto>? ValidationErrors = null);
 
 public sealed record SalesforceDispatchOutcome(
     bool OverallSuccess,
@@ -67,6 +68,22 @@ public sealed class SalesforceCompositeEngine(
 
         IReadOnlyList<HydratedBase64DocumentDto> attachments = hydratedDocsResult.Value;
 
+        var validationErrors = attachments
+            .Where(doc => doc.IsBlobMissing)
+            .Select(doc =>
+            {
+                var message = string.IsNullOrWhiteSpace(doc.MissingBlobError)
+                    ? $"Stored PDF file is missing on server for '{doc.UcDocumentTypeApiName}' ({doc.Title}). Please re-upload or replace the file."
+                    : doc.MissingBlobError;
+                return new SalesforcePreflightValidationErrorDto(
+                    "Documents.BlobNotFound",
+                    doc.UcDocumentTypeApiName,
+                    doc.Title,
+                    doc.DocumentId,
+                    message);
+            })
+            .ToArray();
+
         var totalRawPdfBytes = attachments.Sum(doc => doc.RawBytesLength);
         var updatedDocumentTypes = attachments
             .Select(doc => doc.UcDocumentTypeApiName)
@@ -92,6 +109,7 @@ public sealed class SalesforceCompositeEngine(
                 totalRawPdfBytes,
                 updatedDocumentTypes,
                 recordTypes,
+                validationErrors,
                 cancellationToken);
         }
 
@@ -102,13 +120,26 @@ public sealed class SalesforceCompositeEngine(
             totalRawPdfBytes,
             updatedDocumentTypes,
             recordTypes,
+            validationErrors,
             cancellationToken);
     }
+
+    public static Error BuildMissingBlobValidationError(
+        IReadOnlyList<SalesforcePreflightValidationErrorDto> validationErrors) =>
+        Error.Validation(
+            "Documents.BlobNotFound",
+            string.Join(" ", validationErrors.Select(err => err.Message)),
+            validationErrors.Select(err => Error.Validation(err.Code, err.Message)).ToArray());
 
     public async Task<Result<SalesforceDispatchOutcome>> DispatchAsync(
         SalesforceExecutionPlan plan,
         CancellationToken cancellationToken)
     {
+        if (plan.ValidationErrors is { Count: > 0 })
+        {
+            return BuildMissingBlobValidationError(plan.ValidationErrors);
+        }
+
         return plan.DispatchTier switch
         {
             SalesforceDispatchTierCode.StandardComposite =>
@@ -128,6 +159,7 @@ public sealed class SalesforceCompositeEngine(
         long totalRawPdfBytes,
         IReadOnlyList<string> updatedDocumentTypes,
         IReadOnlyList<SalesforceRecordTypeItemDto> recordTypes,
+        IReadOnlyList<SalesforcePreflightValidationErrorDto> validationErrors,
         CancellationToken cancellationToken)
     {
         var snapshotResult = await practitionerModuleApi.GetCanonicalSnapshotAsync(practitionerId, cancellationToken);
@@ -419,7 +451,8 @@ public sealed class SalesforceCompositeEngine(
             willUseMultipart,
             isAmendment,
             changeLog,
-            warnings));
+            warnings,
+            validationErrors));
     }
 
     private async Task<Result<SalesforceExecutionPlan>> BuildOrganizationPlanAsync(
@@ -429,6 +462,7 @@ public sealed class SalesforceCompositeEngine(
         long totalRawPdfBytes,
         IReadOnlyList<string> updatedDocumentTypes,
         IReadOnlyList<SalesforceRecordTypeItemDto> recordTypes,
+        IReadOnlyList<SalesforcePreflightValidationErrorDto> validationErrors,
         CancellationToken cancellationToken)
     {
         var snapshotResult = await organizationModuleApi.GetCanonicalSnapshotAsync(organizationId, cancellationToken);
@@ -759,7 +793,8 @@ public sealed class SalesforceCompositeEngine(
             willUseMultipart,
             isAmendment,
             changeLog,
-            warnings));
+            warnings,
+            validationErrors));
     }
 
     private async Task<Result<SalesforceDispatchOutcome>> DispatchStandardCompositeAsync(
@@ -1242,7 +1277,9 @@ public sealed class SalesforceCompositeEngine(
             PathOnClient = attachment.PathOnClient,
             VersionData = includeBase64Data
                 ? attachment.Base64VersionData
-                : $"[Preview only: {attachment.RawBytesLength} bytes]",
+                : attachment.IsBlobMissing
+                    ? "[Missing PDF file on server]"
+                    : $"[Preview only: {attachment.RawBytesLength} bytes]",
         };
     }
 

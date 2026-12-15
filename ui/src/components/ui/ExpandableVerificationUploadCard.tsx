@@ -70,16 +70,17 @@ export function ExpandableVerificationUploadCard({
   id,
   className = '',
 }: ExpandableVerificationUploadCardProps) {
-  const badgeText = customBadgeLabel ?? requirementTag;
-  const isRequired = requirementTag === 'Required' && !customBadgeLabel;
+  const badgeText = customBadgeLabel ?? (attachedFile ? 'Uploaded' : requirementTag);
+  const isUploaded = Boolean(attachedFile) && !customBadgeLabel;
+  const isRequired = requirementTag === 'Required' && !customBadgeLabel && !isUploaded;
 
   return (
     <div
       className={[
-        'rounded-md border transition-colors duration-150',
+        'rounded-lg border transition-colors duration-150',
         checked
           ? 'border-primary/45 bg-surface shadow-subtle'
-          : 'border-border bg-surface-input hover:border-primary/50',
+          : 'border-border-subtle bg-surface-subtle hover:border-primary/50',
         errorMessage ? 'border-error' : '',
         className,
       ]
@@ -89,7 +90,7 @@ export function ExpandableVerificationUploadCard({
       <label
         htmlFor={id}
         className={[
-          'flex items-start justify-between gap-3 px-3.5 py-3 select-none',
+          'flex items-start justify-between gap-3 px-4 py-3.5 select-none',
           disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
         ].join(' ')}
       >
@@ -116,9 +117,11 @@ export function ExpandableVerificationUploadCard({
         <span
           className={[
             'shrink-0 inline-flex items-center rounded-full px-2 py-0.5 font-label text-micro/tight border',
-            isRequired
-              ? 'bg-primary-subtle text-on-primary-subtle border-primary/25'
-              : 'bg-surface text-on-surface-muted border-border',
+            isUploaded
+              ? 'bg-success-subtle text-on-success-subtle border-success/30'
+              : isRequired
+                ? 'bg-primary-subtle text-on-primary-subtle border-primary/25'
+                : 'bg-surface text-on-surface-muted border-border',
           ].join(' ')}
         >
           {badgeText}
