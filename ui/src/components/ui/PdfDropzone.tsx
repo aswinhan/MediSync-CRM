@@ -34,6 +34,7 @@ export interface PdfDropzoneProps {
   onExpirationDateChange?: (nextDate: string) => void;
   onPreviewRequest?: (file: AttachedPdfFile) => void;
   documentCategory?: 'CvoApplication' | 'PsvVerification';
+  ucDocumentType?: string;
   childItemKey?: string;
   documentSlotName?: string;
   errorMessage?: string;
@@ -53,6 +54,7 @@ export function PdfDropzone({
   onExpirationDateChange,
   onPreviewRequest,
   documentCategory,
+  ucDocumentType,
   childItemKey,
   documentSlotName,
   errorMessage,
@@ -75,6 +77,9 @@ export function PdfDropzone({
   const effectiveError = errorMessage || localValidationError;
 
   function resolveDocumentType(): string {
+    if (ucDocumentType && ucDocumentType.trim().length > 0) {
+      return ucDocumentType.trim();
+    }
     const normalized = label.toLowerCase();
     if (normalized.includes('mcbap')) return 'McbapVerification';
     if (normalized.includes('malpractice')) return 'CurrentMalpracticeInsuranceCoverage';
@@ -102,7 +107,9 @@ export function PdfDropzone({
     ) {
       return 'OfficialTranscriptFromAccreditedSchool';
     }
-    if (normalized.includes('lara') || normalized.includes('license') || normalized.includes('certification')) return 'LaraLicense';
+    if (normalized.includes('nursing certification')) return 'NursingCertification';
+    if (normalized.includes('certification')) return 'Certification';
+    if (normalized.includes('lara') || normalized.includes('license')) return 'LaraLicense';
     if (normalized.includes('work history') || normalized.includes('resume')) return 'FiveYearWorkHistory';
     return 'CertificateOfLiability';
   }

@@ -143,5 +143,7 @@ public sealed class SubmissionsDbContext(
                         responseComparer);
             }
         });
+
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 }

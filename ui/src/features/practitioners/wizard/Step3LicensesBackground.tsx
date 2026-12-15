@@ -493,9 +493,17 @@ export function Step3LicensesBackground() {
                       ? `${slotPrefix}_${specificLicenseName}`
                       : `${slotPrefix}_${licenseIndex + 1}`;
 
+                    const resolvedUcDocumentType =
+                      activeBranch === LICENSE_BRANCH_TYPE.CERTIFICATION
+                        ? 'Certification'
+                        : activeBranch === LICENSE_BRANCH_TYPE.NURSING
+                          ? 'NursingCertification'
+                          : 'LaraLicense';
+
                     return (
                       <PdfDropzone
                         label="Upload License / Certificate PDF"
+                        ucDocumentType={resolvedUcDocumentType}
                         childItemKey={`license-${licenseIndex + 1}`}
                         documentSlotName={computedSlotName}
                         required

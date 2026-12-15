@@ -7,7 +7,7 @@ import {
   type SyncStatus,
 } from '../types/constants';
 import { apiClient, type ApiResponse } from './apiClient';
-import { formatUsDateFromTimestamp } from '../utils/dateFormat';
+import { formatRelativeTimeFromUtc as formatSharedRelativeTimeFromUtc } from '../utils/dateFormat';
 
 export interface PagedResponse<T> {
   items: T[];
@@ -504,6 +504,50 @@ export interface BackendSalesforcePushResponse {
   errorMessage: string | null;
   createdRecords: Array<{ referenceId: string; salesforceId: string | null; objectApiName: string; httpStatusCode: number }>;
   documentToContentVersionIdMap?: Record<string, string> | null;
+  failedFields?: string[] | null;
+  rejectedValue?: string | null;
+}
+
+export function isSalesforcePushFailure(
+  pushResult: BackendSalesforcePushResponse | null | undefined,
+): boolean {
+  if (!pushResult) return false;
+  const normalizedStatus = String(pushResult.status ?? '').toLowerCase();
+  return (
+    Boolean(pushResult.errorMessage) ||
+    Boolean(pushResult.errorCode) ||
+    normalizedStatus === 'failed' ||
+    normalizedStatus === 'rolledback' ||
+    normalizedStatus === 'deadlettered'
+  );
+}
+
+export function formatSalesforcePushError(
+  pushResult: BackendSalesforcePushResponse,
+): string {
+  const details: string[] = [];
+  if (pushResult.failedSubrequestReferenceId) {
+    details.push(`Subrequest '${pushResult.failedSubrequestReferenceId}'`);
+  }
+  if (pushResult.failedFields && pushResult.failedFields.length > 0) {
+    details.push(`field ${pushResult.failedFields.join(', ')}`);
+  }
+  if (pushResult.rejectedValue) {
+    details.push(`rejected value '${pushResult.rejectedValue}'`);
+  }
+  if (pushResult.errorCode) {
+    details.push(pushResult.errorCode);
+  }
+  const baseMessage = pushResult.errorMessage?.trim() || 'Salesforce transaction failed.';
+  if (details.length === 0) {
+    return baseMessage;
+  }
+  const prefix = details.join(' · ');
+  return baseMessage.includes(pushResult.failedSubrequestReferenceId ?? '___')
+    ? (pushResult.errorCode && !baseMessage.includes(pushResult.errorCode)
+        ? `[${pushResult.errorCode}] ${baseMessage}`
+        : baseMessage)
+    : `${prefix}: ${baseMessage}`;
 }
 
 export function normalizeProfileStatusLabel(
@@ -722,30 +766,7 @@ function buildDirectoryQueryString(params: DirectoryQueryParams): string {
 }
 
 export function formatRelativeTimeFromUtc(isoUtc: string | null | undefined): string {
-  if (!isoUtc) {
-    return '—';
-  }
-  const parsedMs = Date.parse(isoUtc);
-  if (Number.isNaN(parsedMs)) {
-    return isoUtc;
-  }
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - parsedMs) / 1000));
-  if (diffSeconds < 60) {
-    return 'Just now';
-  }
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`;
-  }
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) {
-    return `${diffHours}h ago`;
-  }
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) {
-    return `${diffDays}d ago`;
-  }
-  return formatUsDateFromTimestamp(parsedMs);
+  return formatSharedRelativeTimeFromUtc(isoUtc);
 }
 
 export const credentialingApi = {

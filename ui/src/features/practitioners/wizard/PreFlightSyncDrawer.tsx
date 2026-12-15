@@ -18,6 +18,7 @@ export interface PreFlightSyncDrawerProps {
   isProfileCompleted: boolean;
   validationIssueCount: number;
   hasPushPermission: boolean;
+  pushErrorMessage?: string;
   onPushToSalesforce: () => void;
 }
 
@@ -42,6 +43,7 @@ export function PreFlightSyncDrawer({
   isProfileCompleted,
   validationIssueCount,
   hasPushPermission,
+  pushErrorMessage,
   onPushToSalesforce,
 }: PreFlightSyncDrawerProps) {
   const [preflight, setPreflight] = useState<SalesforcePreflightResponse | null>(null);
@@ -148,6 +150,12 @@ export function PreFlightSyncDrawer({
         {isLoading && <p role="status" className="text-body-sm">Running pre-flight validation…</p>}
         {!entityId && <p role="alert" className="text-body-sm text-error">Save the profile before opening pre-flight.</p>}
         {!isProfileCompleted && <p role="alert" className="text-body-sm text-error">Complete the profile before opening pre-flight.</p>}
+        {pushErrorMessage && (
+          <div role="alert" className="rounded-md border border-error/40 bg-error-subtle p-3 text-body-sm text-error">
+            <p className="font-medium">Salesforce Sync Error</p>
+            <p className="mt-1">{pushErrorMessage}</p>
+          </div>
+        )}
         {preflightError && <p role="alert" className="rounded-md bg-error-subtle p-3 text-body-sm text-error">{preflightError}</p>}
 
         {preflight && (

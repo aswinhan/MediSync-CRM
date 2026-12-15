@@ -376,7 +376,7 @@ public sealed class SyncQueueWorkflowService(
             {
                 var validationErrors = preflight.Value.ValidationErrors ?? [];
                 recommendedTier = (SubmissionDispatchTierCode)preflight.Value.DispatchTier;
-                errorCount += preflight.Value.Warnings.Count + validationErrors.Count;
+                errorCount += validationErrors.Count;
                 estimatedSubrequests = preflight.Value.TotalSubrequests;
                 estimatedBase64Bytes = EstimateBase64Bytes(preflight.Value.TotalRawPdfBytes);
                 changeLogSummary = preflight.Value.GeneratedChangeLogSummary;
@@ -387,7 +387,15 @@ public sealed class SyncQueueWorkflowService(
             }
             else
             {
-                errorCount++;
+                var isDuplicateCompletionError =
+                    (!candidate.IsCompleted && preflight.Error.Code.EndsWith("NotComplete", StringComparison.OrdinalIgnoreCase)) ||
+                    (!candidate.IsPsvComplete && preflight.Error.Code.Contains("Psv", StringComparison.OrdinalIgnoreCase));
+
+                if (!isDuplicateCompletionError)
+                {
+                    errorCount++;
+                }
+
                 preflightError = preflight.Error.Description;
             }
 

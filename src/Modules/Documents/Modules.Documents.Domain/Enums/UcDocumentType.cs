@@ -68,6 +68,12 @@ public enum UcDocumentType
 
     [UcDocumentTypeMapping("MCBAP Verification", "MCBAP Verification")]
     McbapVerification = 19,
+
+    [UcDocumentTypeMapping("Certification", "Board / Professional Certification")]
+    Certification = 20,
+
+    [UcDocumentTypeMapping("Nursing Certification", "Nursing Certification")]
+    NursingCertification = 21,
 }
 
 public static class UcDocumentTypeExtensions

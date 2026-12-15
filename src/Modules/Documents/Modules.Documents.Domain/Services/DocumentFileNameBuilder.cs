@@ -174,6 +174,8 @@ public static partial class DocumentFileNameBuilder
             UcDocumentType.WorkersCompensation => "Workers_Compensation",
             UcDocumentType.CyberLiabilityIfApplicable => "Cyber_Liability",
             UcDocumentType.McbapVerification => "MCBAP_Verification",
+            UcDocumentType.Certification => "Board_Certification",
+            UcDocumentType.NursingCertification => "Nursing_Certification",
             _ => SanitizeSegment(ucDocumentType.ToSalesforceApiName()),
         };
 

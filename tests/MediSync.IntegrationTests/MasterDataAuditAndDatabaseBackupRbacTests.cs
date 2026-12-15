@@ -437,6 +437,34 @@ public sealed class MasterDataAuditAndDatabaseBackupRbacTests
         return await client.SendAsync(request);
     }
 
+    [TestMethod]
+    public void UtcDateTimeJsonConverters_And_DbContexts_Should_Normalize_And_Serialize_Utc_With_Z_Suffix()
+    {
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions();
+        jsonOptions.Converters.Add(new Modules.Common.API.Serialization.UtcDateTimeJsonConverter());
+        jsonOptions.Converters.Add(new Modules.Common.API.Serialization.UtcDateTimeOffsetJsonConverter());
+
+        var unspecified = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Unspecified);
+        var serializedDateTime = System.Text.Json.JsonSerializer.Serialize(unspecified, jsonOptions);
+        serializedDateTime.Should().Be("\"2026-12-15T12:00:00.0000000Z\"");
+
+        var nonZeroOffset = new DateTimeOffset(2026, 12, 15, 17, 30, 0, TimeSpan.FromHours(5.5));
+        var serializedOffset = System.Text.Json.JsonSerializer.Serialize(nonZeroOffset, jsonOptions);
+        serializedOffset.Should().Be("\"2026-12-15T12:00:00.0000000Z\"");
+
+        var roundTripped = System.Text.Json.JsonSerializer.Deserialize<DateTime>("\"2026-12-15T12:00:00\"", jsonOptions);
+        roundTripped.Kind.Should().Be(DateTimeKind.Utc);
+
+        var dbOptions = new DbContextOptionsBuilder<Modules.ActivityAudit.Infrastructure.Persistence.ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"utc-conv-{Guid.NewGuid():N}")
+            .Options;
+        using var auditDb = new Modules.ActivityAudit.Infrastructure.Persistence.ActivityAuditDbContext(dbOptions);
+        var timestampProp = auditDb.Model
+            .FindEntityType(typeof(Modules.ActivityAudit.Domain.Entities.ActivityEventEntity))!
+            .FindProperty(nameof(Modules.ActivityAudit.Domain.Entities.ActivityEventEntity.TimestampUtc))!;
+        timestampProp.GetValueConverter().Should().BeOfType<Modules.Common.Infrastructure.Persistence.UtcDateTimeConverter>();
+    }
+
     private sealed class TestHeaderAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,

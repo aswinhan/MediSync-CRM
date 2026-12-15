@@ -86,6 +86,26 @@ public sealed class DatabaseBackupUnitTests
             [_tempRoot]);
         nonBakExisting.IsFailure.Should().BeTrue();
         nonBakExisting.Error.Code.Should().Be("DatabaseBackup.InvalidExtension");
+
+        if (OperatingSystem.IsWindows())
+        {
+            var rootDirectoryResult = DatabaseBackupPathValidator.ValidateDirectoryPath(
+                @"D:\",
+                [@"D:\MediSyncBackups", _tempRoot]);
+            rootDirectoryResult.IsFailure.Should().BeTrue();
+            rootDirectoryResult.Error.Code.Should().Be("DatabaseBackup.DriveRootNotAllowed");
+
+            var bareDriveResult = DatabaseBackupPathValidator.ValidateDirectoryPath(
+                "D:",
+                [@"D:\MediSyncBackups", _tempRoot]);
+            bareDriveResult.IsFailure.Should().BeTrue();
+            bareDriveResult.Error.Code.Should().Be("DatabaseBackup.DriveRootNotAllowed");
+
+            var validSubdirResult = DatabaseBackupPathValidator.ValidateDirectoryPath(
+                @"D:\MediSyncBackups\Subfolder",
+                [@"D:\MediSyncBackups"]);
+            validSubdirResult.IsSuccess.Should().BeTrue();
+        }
     }
 
     [TestMethod]
@@ -210,6 +230,9 @@ public sealed class DatabaseBackupUnitTests
             i.FileName == "manual_upload.bak" &&
             i.ErrorMessage!.Contains("Simulated SQL restore error", StringComparison.Ordinal));
 
+        var detailResult = await dbContext.DatabaseBackupHistory.CountAsync();
+        detailResult.Should().Be(3);
+
         var auditEvents = await dbContext.ActivityEvents.OrderBy(e => e.SequenceNumber).ToListAsync();
         auditEvents.Should().HaveCount(3);
         auditEvents.Should().OnlyContain(e => e.Category == AuditCategory.DatabaseMaintenance);
@@ -217,6 +240,80 @@ public sealed class DatabaseBackupUnitTests
             AuditAction.BackupCreated,
             AuditAction.DatabaseRestored,
             AuditAction.RestoreFailed);
+    }
+
+    [TestMethod]
+    public async Task ListBackupFiles_Should_AutoCreate_Directory_And_Missing_Bak_Should_Return_NotFound_On_Download_And_Restore()
+    {
+        var freshSubdir = Path.Combine(_tempRoot, "auto-created-backups");
+        var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"bak-missing-{Guid.NewGuid():N}")
+            .Options;
+        await using var dbContext = new ActivityAuditDbContext(dbOptions);
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:MediSyncDb"] = "Server=(localdb)\\mssqllocaldb;Database=MediSync_TestDb;Trusted_Connection=True;",
+                ["DatabaseBackup:BackupDirectory"] = freshSubdir,
+                ["DatabaseBackup:AllowedRoots"] = freshSubdir,
+            })
+            .Build();
+
+        var memoryCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var dateTimeProvider = Substitute.For<IDateTimeProvider>();
+        dateTimeProvider.UtcNow.Returns(new DateTime(2026, 12, 15, 14, 0, 0, DateTimeKind.Utc));
+
+        var auditModuleApi = new AuditModuleApi(
+            dbContext,
+            memoryCache,
+            new JsonDiffEngine(),
+            dateTimeProvider);
+
+        var sqlExecutor = Substitute.For<ISqlDatabaseBackupExecutor>();
+        var service = new DatabaseBackupService(
+            dbContext,
+            auditModuleApi,
+            sqlExecutor,
+            config,
+            dateTimeProvider);
+
+        Directory.Exists(freshSubdir).Should().BeFalse();
+        var listResult = await service.ListBackupFilesAsync(null, CancellationToken.None);
+        listResult.IsSuccess.Should().BeTrue();
+        Directory.Exists(freshSubdir).Should().BeTrue();
+
+        var missingPath = Path.Combine(freshSubdir, "deleted_snapshot.bak");
+        var missingRestore = await service.RestoreFromExistingFileAsync(
+            missingPath,
+            "Verify 404 on missing bak",
+            new DatabaseBackupActorContext(Guid.NewGuid(), "admin@medisync.local", "SuperAdmin", "127.0.0.1", "corr-missing"),
+            CancellationToken.None);
+
+        missingRestore.IsFailure.Should().BeTrue();
+        missingRestore.Error.Type.Should().Be(ErrorType.NotFound);
+        missingRestore.Error.Code.Should().Be("DatabaseBackup.FileNotFound");
+
+        var missingHistoryId = Guid.NewGuid();
+        dbContext.DatabaseBackupHistory.Add(
+            Modules.ActivityAudit.Domain.Entities.DatabaseBackupHistoryEntity.Create(
+                missingHistoryId,
+                new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc),
+                DatabaseBackupOperation.Backup,
+                "deleted_snapshot.bak",
+                missingPath,
+                1024,
+                "admin@medisync.local",
+                null,
+                DatabaseBackupStatus.Succeeded,
+                null,
+                null));
+        await dbContext.SaveChangesAsync();
+
+        var missingDownload = await service.GetDownloadDescriptorAsync(missingHistoryId, CancellationToken.None);
+        missingDownload.IsFailure.Should().BeTrue();
+        missingDownload.Error.Type.Should().Be(ErrorType.NotFound);
+        missingDownload.Error.Code.Should().Be("DatabaseBackup.FileNotFound");
     }
 
     private (DatabaseBackupService Service, ActivityAuditDbContext DbContext, ISqlDatabaseBackupExecutor Executor)

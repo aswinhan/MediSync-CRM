@@ -154,5 +154,7 @@ public sealed class OrganizationDbContext(
 
             entityBuilder.HasQueryFilter(profile => !profile.IsDeleted);
         });
+
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 }

@@ -367,7 +367,7 @@ public sealed class AuditModuleApi(
             {
                 row.SequenceNumber.ToString(CultureInfo.InvariantCulture),
                 row.EventId.ToString("D", CultureInfo.InvariantCulture),
-                row.TimestampUtc.ToString("O", CultureInfo.InvariantCulture),
+                DateTime.SpecifyKind(row.TimestampUtc, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture),
                 row.ActorEmail,
                 row.ActorRoleSnapshot,
                 row.ClientIp,

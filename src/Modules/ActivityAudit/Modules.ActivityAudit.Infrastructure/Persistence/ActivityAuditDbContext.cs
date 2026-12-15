@@ -152,5 +152,7 @@ public sealed class ActivityAuditDbContext(
             entityBuilder.Property(entry => entry.ErrorMessage)
                 .HasMaxLength(2000);
         });
+
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 }

@@ -50,7 +50,10 @@ public static class SalesforceConstants
         public const string FiveYearWorkHistory = "Five year work history";
         public const string IchatBackgroundCheck = "Ichat Background Check";
         public const string WorkforceBackgroundCheck = "Workforce Background Check";
+        public const string License = "License";
         public const string LaraLicense = "LARA License";
+        public const string Certification = "Certification";
+        public const string NursingCertification = "Nursing Certification";
         public const string OfficialTranscript = "Official Transcript from Accredited School";
         public const string MdhhsSanctionCheck = "MDHHS Sanctioned Provider Check";
         public const string OigCheck = "Office of Inspector General Check";
@@ -63,5 +66,17 @@ public static class SalesforceConstants
         public const string CommercialLiability = "Commercial Liability";
         public const string WorkersCompensation = "Workers' Compensation";
         public const string CyberLiability = "Cyber Liability (if applicable)";
+        public const string McbapVerification = "MCBAP Verification";
+
+        public static readonly IReadOnlyDictionary<string, string> DefaultMappings =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["LaraLicense"] = License,
+                [LaraLicense] = License,
+                ["Certification"] = Certification,
+                [Certification] = Certification,
+                ["NursingCertification"] = NursingCertification,
+                [NursingCertification] = NursingCertification,
+            };
     }
 }

@@ -359,7 +359,9 @@ public sealed class SalesforceSyncOrchestratorService(
             outcome.ErrorCode,
             outcome.ErrorMessage,
             outcome.CreatedRecords,
-            outcome.DocumentToContentVersionIdMap));
+            outcome.DocumentToContentVersionIdMap,
+            outcome.FailedFields,
+            outcome.RejectedValue));
     }
 
     public Task<Result<SalesforcePullResponse>> PullCredentialingProfileAsync(

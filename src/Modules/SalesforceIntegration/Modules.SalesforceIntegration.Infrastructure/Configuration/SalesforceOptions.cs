@@ -22,6 +22,8 @@ public sealed class SalesforceOptions
 
     public string Password { get; set; } = string.Empty;
 
+    public Dictionary<string, string> DocumentTypeMappings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public SalesforceEnvironmentEndpointOptions ResolveEnvironment(SalesforceEnvironmentCode environment) => new()
     {
         BaseUrl = BaseUrl,

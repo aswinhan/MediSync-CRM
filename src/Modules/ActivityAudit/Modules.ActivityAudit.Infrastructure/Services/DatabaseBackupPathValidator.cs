@@ -95,6 +95,13 @@ public static class DatabaseBackupPathValidator
                 "Directory path traversal segments ('..') are not allowed.");
         }
 
+        if (IsDriveOrFilesystemRoot(trimmed))
+        {
+            return Error.Validation(
+                "DatabaseBackup.DriveRootNotAllowed",
+                "Drive or filesystem roots cannot be used directly as a backup directory; specify a subfolder under an allowed backup root.");
+        }
+
         string canonicalPath;
         try
         {
@@ -103,6 +110,13 @@ public static class DatabaseBackupPathValidator
         catch (Exception)
         {
             return Error.Validation("DatabaseBackup.InvalidPath", "Target backup directory path is invalid.");
+        }
+
+        if (IsDriveOrFilesystemRoot(canonicalPath))
+        {
+            return Error.Validation(
+                "DatabaseBackup.DriveRootNotAllowed",
+                "Drive or filesystem roots cannot be used directly as a backup directory; specify a subfolder under an allowed backup root.");
         }
 
         if (!IsPathWithinAnyRoot(canonicalPath, allowedRoots))
@@ -159,12 +173,59 @@ public static class DatabaseBackupPathValidator
         return Result.Success(canonicalPath);
     }
 
+    public static bool IsDriveOrFilesystemRoot(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return true;
+        }
+
+        var rawTrimmed = path.Trim();
+        var rawWithoutTrailing = rawTrimmed.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (rawWithoutTrailing.Length == 0 ||
+            (rawWithoutTrailing.Length == 2 && char.IsLetter(rawWithoutTrailing[0]) && rawWithoutTrailing[1] == ':'))
+        {
+            return true;
+        }
+
+        try
+        {
+            var fullPath = Path.GetFullPath(rawTrimmed);
+            var trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (trimmed.Length == 0)
+            {
+                return true;
+            }
+
+            var root = Path.GetPathRoot(trimmed);
+            if (string.IsNullOrEmpty(root))
+            {
+                return false;
+            }
+
+            var trimmedRoot = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return string.Equals(
+                trimmed,
+                trimmedRoot,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     public static bool ContainsTraversalSegments(string path) =>
         path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
             .Any(segment => string.Equals(segment.Trim(), "..", StringComparison.Ordinal));
 
     public static bool IsPathWithinAnyRoot(string candidatePath, IReadOnlyList<string> allowedRoots)
     {
+        if (IsDriveOrFilesystemRoot(candidatePath))
+        {
+            return false;
+        }
+
         var normalizedCandidate = Path.GetFullPath(candidatePath)
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             + Path.DirectorySeparatorChar;
@@ -175,6 +236,11 @@ public static class DatabaseBackupPathValidator
 
         foreach (var root in allowedRoots)
         {
+            if (string.IsNullOrWhiteSpace(root) || IsDriveOrFilesystemRoot(root))
+            {
+                continue;
+            }
+
             var normalizedRoot = Path.GetFullPath(root)
                 .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;

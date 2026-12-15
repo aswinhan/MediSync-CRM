@@ -110,18 +110,17 @@ public sealed class DatabaseBackupService(
             resolvedDirectory = dirResult.Value;
         }
 
+        Directory.CreateDirectory(resolvedDirectory);
+
         var files = new List<BackupFileItemDto>();
-        if (Directory.Exists(resolvedDirectory))
+        foreach (var filePath in Directory.EnumerateFiles(resolvedDirectory, "*.bak", SearchOption.TopDirectoryOnly))
         {
-            foreach (var filePath in Directory.EnumerateFiles(resolvedDirectory, "*.bak", SearchOption.TopDirectoryOnly))
-            {
-                var info = new FileInfo(filePath);
-                files.Add(new BackupFileItemDto(
-                    info.Name,
-                    info.FullName,
-                    info.Length,
-                    info.LastWriteTimeUtc));
-            }
+            var info = new FileInfo(filePath);
+            files.Add(new BackupFileItemDto(
+                info.Name,
+                info.FullName,
+                info.Length,
+                info.LastWriteTimeUtc));
         }
 
         var orderedFiles = files
@@ -396,6 +395,15 @@ public sealed class DatabaseBackupService(
         var pathValidation = DatabaseBackupPathValidator.ValidateExistingBackupFilePath(historyEntry.FilePath, allowedRoots);
         if (pathValidation.IsFailure)
         {
+            if (string.Equals(pathValidation.Error.Code, "DatabaseBackup.PathOutsideAllowedRoots", StringComparison.Ordinal) &&
+                !DatabaseBackupPathValidator.ContainsTraversalSegments(historyEntry.FilePath) &&
+                !File.Exists(historyEntry.FilePath))
+            {
+                return Error.NotFound(
+                    "DatabaseBackup.FileNotFound",
+                    $"Backup file '{historyEntry.FileName}' was not found on disk at '{historyEntry.FilePath}'.");
+            }
+
             return Result.Failure<DatabaseBackupDownloadDescriptor>(pathValidation.Error);
         }
 
@@ -404,7 +412,7 @@ public sealed class DatabaseBackupService(
         {
             return Error.NotFound(
                 "DatabaseBackup.FileNotFound",
-                $"Backup file '{historyEntry.FileName}' was not found on disk.");
+                $"Backup file '{historyEntry.FileName}' was not found on disk at '{canonicalPath}'.");
         }
 
         return Result.Success(new DatabaseBackupDownloadDescriptor(
@@ -614,6 +622,7 @@ public sealed class DatabaseBackupService(
         roots.Add(Path.GetFullPath(Path.Combine(baseDir, "App_Data", "DatabaseBackups")));
 
         return roots
+            .Where(root => !DatabaseBackupPathValidator.IsDriveOrFilesystemRoot(root))
             .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .ToArray();
     }

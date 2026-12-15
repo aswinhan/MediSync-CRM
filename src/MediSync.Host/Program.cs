@@ -5,6 +5,7 @@ using Modules.ActivityAudit.Infrastructure;
 using Modules.Common.API.Exceptions;
 using Modules.Common.API.Extensions;
 using Modules.Common.API.Middleware;
+using Modules.Common.API.Serialization;
 using Modules.Common.Application.DependencyInjection;
 using Modules.Common.Infrastructure.DependencyInjection;
 using Modules.Documents.Features;
@@ -33,6 +34,18 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("creden
 {
     builder.AddAzureBlobContainerClient("credentialing-documents");
 }
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+    options.SerializerOptions.Converters.Add(new UtcDateTimeOffsetJsonConverter());
+});
+
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+    options.JsonSerializerOptions.Converters.Add(new UtcDateTimeOffsetJsonConverter());
+});
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

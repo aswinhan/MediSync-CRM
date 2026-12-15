@@ -112,6 +112,8 @@ public sealed class SalesforceIntegrationDbContext(
                 .IsUnique()
                 .HasDatabaseName("UX_MasterPicklistItems_Category_Code_Label");
         });
+
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 
     public static SalesforceEnvironmentConfigEntity[] BuildDefaultSeedRows(string activeEnvironmentKey = "Production") =>

@@ -116,6 +116,34 @@ export function parseUsDateToIso(rawInput: string): string | null {
   return null;
 }
 
+const ISO_DATE_TIME_PREFIX_REGEX = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
+const TIMEZONE_SUFFIX_REGEX = /(?:Z|[+-]\d{2}:\d{2}|[+-]\d{4})$/i;
+
+/**
+ * Normalizes ISO-like UTC timestamp strings returned without a timezone suffix
+ * (for example SQL Server datetime2 strings serialized as "2026-12-15T12:00:00")
+ * by appending 'Z' before constructing a UTC-parsed Date instance.
+ */
+export function parseUtcTimestamp(isoUtc?: string | number | null): Date | null {
+  if (isoUtc === null || isoUtc === undefined || isoUtc === '') {
+    return null;
+  }
+  if (typeof isoUtc === 'number') {
+    const parsedFromMs = new Date(isoUtc);
+    return Number.isNaN(parsedFromMs.getTime()) ? null : parsedFromMs;
+  }
+  const trimmed = isoUtc.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const normalized =
+    ISO_DATE_TIME_PREFIX_REGEX.test(trimmed) && !TIMEZONE_SUFFIX_REGEX.test(trimmed)
+      ? `${trimmed.replace(' ', 'T')}Z`
+      : trimmed;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 /**
  * Formats a UTC timestamp string into US MM/DD/YYYY, hh:mm AM/PM for UI tables and labels.
  */
@@ -123,8 +151,8 @@ export function formatUsDateTime(isoUtc?: string | null): string {
   if (!isoUtc) {
     return '';
   }
-  const parsed = new Date(isoUtc);
-  if (Number.isNaN(parsed.getTime())) {
+  const parsed = parseUtcTimestamp(isoUtc);
+  if (!parsed) {
     return isoUtc;
   }
   return parsed.toLocaleString('en-US', {
@@ -140,8 +168,8 @@ export function formatUsDateTime(isoUtc?: string | null): string {
  * Formats a UTC timestamp or Date into US MM/DD/YYYY using en-US locale.
  */
 export function formatUsDateFromTimestamp(isoOrMs: string | number): string {
-  const parsed = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
-  if (Number.isNaN(parsed.getTime())) {
+  const parsed = parseUtcTimestamp(isoOrMs);
+  if (!parsed) {
     return String(isoOrMs);
   }
   return parsed.toLocaleDateString('en-US', {
@@ -149,4 +177,35 @@ export function formatUsDateFromTimestamp(isoOrMs: string | number): string {
     day: '2-digit',
     year: 'numeric',
   });
+}
+
+/**
+ * Formats a UTC timestamp string into a relative time label ("Just now", "5m ago", "2h ago")
+ * using UTC-safe parsing so timezone offsets never create phantom "5h ago" labels.
+ */
+export function formatRelativeTimeFromUtc(isoUtc: string | null | undefined): string {
+  if (!isoUtc) {
+    return '—';
+  }
+  const parsed = parseUtcTimestamp(isoUtc);
+  if (!parsed) {
+    return isoUtc;
+  }
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 1000));
+  if (diffSeconds < 60) {
+    return 'Just now';
+  }
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) {
+    return `${diffMinutes}m ago`;
+  }
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `${diffHours}h ago`;
+  }
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) {
+    return `${diffDays}d ago`;
+  }
+  return formatUsDateFromTimestamp(parsed.getTime());
 }

@@ -46,6 +46,8 @@ public enum UcDocumentTypeCode
     WorkersCompensation = 17,
     CyberLiabilityIfApplicable = 18,
     McbapVerification = 19,
+    Certification = 20,
+    NursingCertification = 21,
 }
 
 public sealed record DocumentReferenceDto(
@@ -127,7 +129,9 @@ public sealed record HydratedBase64DocumentDto(
     long RawBytesLength,
     DocumentCategoryCode DocumentCategory = DocumentCategoryCode.CvoApplication,
     bool IsBlobMissing = false,
-    string? MissingBlobError = null);
+    string? MissingBlobError = null,
+    UcDocumentTypeCode? UcDocumentType = null,
+    string? ChildItemKey = null);
 
 public sealed record ExpiringDocumentDto(
     Guid DocumentId,

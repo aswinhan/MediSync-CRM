@@ -143,5 +143,7 @@ public sealed class PractitionerDbContext(
 
             entityBuilder.HasQueryFilter(profile => !profile.IsDeleted);
         });
+
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 }

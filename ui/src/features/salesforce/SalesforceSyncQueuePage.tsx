@@ -52,6 +52,10 @@ import {
 } from '../../components/ui';
 import { formatUsDateTime } from '../../utils/dateFormat';
 import { extractApiErrorMessage } from '../../services/apiClient';
+import {
+  formatSalesforcePushError,
+  isSalesforcePushFailure,
+} from '../../services/credentialingApi';
 import { moduleApi, type SalesforcePreflightResponse, type SyncQueueItemDto, type SyncQueueSummaryDto } from '../../services/moduleApi';
 import {
   BADGE_VARIANT,
@@ -92,6 +96,7 @@ interface SyncQueueTableRow {
   preFlightErrors: number;
   lastAttemptLabel: string;
   changeLogSummary: string;
+  errorMessage?: string;
   siteCount?: number;
   directServiceCount?: number;
 }
@@ -198,6 +203,7 @@ function mapQueueItem(item: SyncQueueItemDto, history: boolean): SyncQueueTableR
     preFlightErrors: item.validationErrorCount,
     lastAttemptLabel: item.lastActivityUtc ? formatUsDateTime(item.lastActivityUtc) : 'Awaiting Dispatch',
     changeLogSummary: item.changeLogSummary ?? item.errorMessage ?? 'No change summary provided.',
+    errorMessage: item.errorMessage ?? undefined,
   };
 }
 
@@ -238,6 +244,7 @@ export function SalesforceSyncQueuePage() {
   const [isLoadingQueue, setIsLoadingQueue] = useState<boolean>(true);
   const [queueError, setQueueError] = useState<string>('');
   const [preflight, setPreflight] = useState<SalesforcePreflightResponse | null>(null);
+  const [preflightError, setPreflightError] = useState<string>('');
   const [isLoadingPreflight, setIsLoadingPreflight] = useState<boolean>(false);
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
 
@@ -401,44 +408,98 @@ export function SalesforceSyncQueuePage() {
   useEffect(() => {
     if (!inspectedRow || inspectedRow.isHistory) {
       setPreflight(null);
+      setPreflightError('');
       return;
     }
     let active = true;
     setIsLoadingPreflight(true);
+    setPreflightError('');
     setQueueError('');
     void moduleApi.getSalesforcePreflight(inspectedRow.entityType.toLowerCase(), inspectedRow.entityId)
-      .then(({ data }) => { if (active) setPreflight(data); })
-      .catch((error: unknown) => { if (active) setQueueError(extractApiErrorMessage(error, 'Salesforce preflight failed.')); })
+      .then(({ data }) => {
+        if (active) {
+          setPreflight(data);
+          setPreflightError('');
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setPreflight(null);
+          setPreflightError(extractApiErrorMessage(error, 'Salesforce preflight failed.'));
+        }
+      })
       .finally(() => { if (active) setIsLoadingPreflight(false); });
     return () => { active = false; };
   }, [inspectedRow]);
+
+  const activeBlockers = useMemo<string[]>(() => {
+    if (!inspectedRow || inspectedRow.isHistory) {
+      return [];
+    }
+    const blockers: string[] = [];
+    if (!inspectedRow.isCompleted) {
+      blockers.push('All 6 CVO Wizard sections must be completed before dispatching.');
+    }
+    if (!inspectedRow.psvReady) {
+      blockers.push('Mandatory Primary Source Verification (PSV) checks and PDFs are incomplete.');
+    }
+    if (preflightError) {
+      blockers.push(preflightError);
+    } else if (preflight?.validationErrors?.length) {
+      for (const err of preflight.validationErrors) {
+        blockers.push(err.message);
+      }
+    } else if (!preflight && inspectedRow.preFlightErrors > 0 && inspectedRow.errorMessage) {
+      blockers.push(inspectedRow.errorMessage);
+    }
+    return blockers;
+  }, [inspectedRow, preflight, preflightError]);
 
   const readyCount = queueSummary.readyToSync;
   const failedCount = queueSummary.syncFailed;
 
   const handleDispatchSingle = useCallback(
     async (item: SyncQueueTableRow) => {
-      if (!canPush || item.isHistory || item.preFlightErrors > 0) return;
+      if (!canPush || item.isHistory) return;
+      if (!item.isCompleted || !item.psvReady) {
+        const msg = !item.isCompleted
+          ? 'All 6 CVO Wizard sections must be completed before dispatching.'
+          : 'Mandatory Primary Source Verification (PSV) checks and PDFs are incomplete.';
+        setQueueError(msg);
+        showToast(msg, TOAST_VARIANT.ERROR);
+        return;
+      }
       setIsDispatching(true);
       setQueueError('');
+      setPreflightError('');
       try {
         const check = (await moduleApi.getSalesforcePreflight(item.entityType.toLowerCase(), item.entityId)).data;
         const missingBlobErrors = check.validationErrors ?? [];
         if (missingBlobErrors.length > 0) {
-          setQueueError(missingBlobErrors.map((err) => err.message).join(' '));
+          const blockerMsg = missingBlobErrors.map((err) => err.message).join(' ');
+          setQueueError(blockerMsg);
+          setPreflightError(blockerMsg);
+          showToast(blockerMsg, TOAST_VARIANT.ERROR);
           return;
         }
-        if (check.warnings.length > 0) {
-          setQueueError(check.warnings.join(' '));
+        const pushResult = await moduleApi.pushSalesforce(item.entityType.toLowerCase(), item.entityId);
+        if (isSalesforcePushFailure(pushResult.data)) {
+          const failureMsg = formatSalesforcePushError(pushResult.data);
+          setQueueError(failureMsg);
+          setPreflightError(failureMsg);
+          showToast(`Salesforce sync failed: ${failureMsg}`, TOAST_VARIANT.ERROR);
+          await loadQueue();
           return;
         }
-        await moduleApi.pushSalesforce(item.entityType.toLowerCase(), item.entityId);
         setRowSelection((prev) => { const next = { ...prev }; delete next[item.rowKey]; return next; });
         setInspectedRowKey(null);
         showToast(`Synced ${item.displayName} to Salesforce.`, TOAST_VARIANT.SUCCESS);
         await loadQueue();
       } catch (error) {
-        setQueueError(extractApiErrorMessage(error, 'Salesforce sync failed.'));
+        const msg = extractApiErrorMessage(error, 'Salesforce sync failed.');
+        setQueueError(msg);
+        setPreflightError(msg);
+        showToast(msg, TOAST_VARIANT.ERROR);
       } finally {
         setIsDispatching(false);
       }
@@ -1155,7 +1216,7 @@ export function SalesforceSyncQueuePage() {
               {!inspectedRow.isHistory && (
                 <Button
                   variant={BUTTON_VARIANT.PRIMARY}
-                  disabled={!canPush || isDispatching || isLoadingPreflight || inspectedRow.preFlightErrors > 0 || Boolean(preflight?.warnings.length) || Boolean(preflight?.validationErrors?.length)}
+                  disabled={!canPush || isDispatching || isLoadingPreflight || activeBlockers.length > 0}
                   leftIcon={<Send className="size-4" aria-hidden="true" />}
                   onClick={() => handleDispatchSingle(inspectedRow)}
                 >
@@ -1169,22 +1230,30 @@ export function SalesforceSyncQueuePage() {
         {inspectedRow && (
           <div className="flex flex-col gap-md">
             {isLoadingPreflight && <p role="status" className="text-body-sm text-on-surface-muted">Running MDHHS preflight…</p>}
+            {preflightError && (
+              <div role="alert" className="rounded-lg border border-error/40 bg-error-subtle p-md text-body-sm text-on-error-subtle">
+                <p className="font-medium">Pre-Flight / Dispatch Error</p>
+                <p className="mt-xs">{preflightError}</p>
+              </div>
+            )}
             {preflight && !inspectedRow.isHistory && (
               <section className="rounded-lg border border-border-subtle bg-surface-subtle p-md space-y-2">
                 <div className="flex items-center justify-between gap-sm">
                   <span className="font-label text-label-lg text-on-surface">MDHHS Validation</span>
                   <StatusBadge
                     variant={
-                      (preflight.validationErrors?.length ?? 0) === 0 && preflight.warnings.length === 0
-                        ? BADGE_VARIANT.VERIFIED
-                        : BADGE_VARIANT.ERROR
+                      (preflight.validationErrors?.length ?? 0) > 0
+                        ? BADGE_VARIANT.ERROR
+                        : preflight.warnings.length > 0
+                          ? BADGE_VARIANT.INFO
+                          : BADGE_VARIANT.VERIFIED
                     }
                     label={
                       (preflight.validationErrors?.length ?? 0) > 0
                         ? `${preflight.validationErrors?.length ?? 0} Blocker(s)`
-                        : preflight.warnings.length === 0
-                          ? 'Passed'
-                          : `${preflight.warnings.length} Warning(s)`
+                        : preflight.warnings.length > 0
+                          ? `${preflight.warnings.length} Notice(s)`
+                          : 'Passed'
                     }
                   />
                 </div>
@@ -1192,7 +1261,9 @@ export function SalesforceSyncQueuePage() {
                 {(preflight.validationErrors ?? []).map((err) => (
                   <p key={err.documentId} role="alert" className="text-body-sm text-error">{err.message}</p>
                 ))}
-                {preflight.warnings.map((warning, index) => <p key={`${index}-${warning}`} role="alert" className="text-body-sm text-error">{warning}</p>)}
+                {preflight.warnings.map((warning, index) => (
+                  <p key={`${index}-${warning}`} className="text-body-sm text-on-surface-muted">{warning}</p>
+                ))}
               </section>
             )}
             {/* Target Summary */}
@@ -1229,16 +1300,21 @@ export function SalesforceSyncQueuePage() {
               </div>
             )}
 
-            {inspectedRow.preFlightErrors > 0 ? (
+            {activeBlockers.length > 0 ? (
               <div className="flex items-start gap-sm rounded-lg border border-warning/35 bg-warning-subtle p-md text-body-sm text-on-warning-subtle">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <p>
-                  {inspectedRow.preFlightErrors} MDHHS pre-flight blocker(s) remain.
-                  Open the profile to complete all 6 wizard steps and mandatory PSV checks
-                  before dispatching.
-                </p>
+                <div className="space-y-xs">
+                  <p className="font-medium">
+                    {activeBlockers.length} MDHHS pre-flight blocker(s) remain.
+                  </p>
+                  <ul className="list-disc pl-md space-y-0.5">
+                    {activeBlockers.map((blocker, idx) => (
+                      <li key={`${idx}-${blocker}`}>{blocker}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            ) : (
+            ) : !isLoadingPreflight ? (
               <div className="flex items-start gap-sm rounded-lg border border-success/30 bg-success-subtle p-md text-body-sm text-on-success-subtle">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p>
@@ -1246,7 +1322,7 @@ export function SalesforceSyncQueuePage() {
                   validations passed.
                 </p>
               </div>
-            )}
+            ) : null}
 
             {/* Automated MDHHS Pre-Flight Checklist */}
             <div className="flex flex-col gap-xs">
@@ -1295,6 +1371,30 @@ export function SalesforceSyncQueuePage() {
                     }
                   >
                     {inspectedRow.psvReady ? 'Verified ✓' : 'Pending PSV'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-xs text-on-surface">
+                    <CheckCircle2
+                      className={`size-4 ${(preflight?.validationErrors?.length ?? 0) === 0 && !preflightError ? 'text-success' : 'text-error'}`}
+                      aria-hidden="true"
+                    />
+                    <span>Stored PDFs &amp; Salesforce Pre-Flight</span>
+                  </span>
+                  <span
+                    className={
+                      (preflight?.validationErrors?.length ?? 0) === 0 && !preflightError
+                        ? 'text-on-success-subtle font-label'
+                        : 'text-on-error-subtle font-label'
+                    }
+                  >
+                    {isLoadingPreflight
+                      ? 'Checking…'
+                      : preflightError
+                        ? 'Blocked'
+                        : (preflight?.validationErrors?.length ?? 0) > 0
+                          ? `${preflight?.validationErrors?.length ?? 0} Issue(s)`
+                          : 'Verified ✓'}
                   </span>
                 </div>
               </div>

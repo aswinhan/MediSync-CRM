@@ -64,7 +64,9 @@ public sealed record SalesforcePushResponse(
     string? ErrorCode,
     string? ErrorMessage,
     IReadOnlyList<SalesforceCreatedRecordDto> CreatedRecords,
-    IReadOnlyDictionary<Guid, string>? DocumentToContentVersionIdMap = null);
+    IReadOnlyDictionary<Guid, string>? DocumentToContentVersionIdMap = null,
+    IReadOnlyList<string>? FailedFields = null,
+    string? RejectedValue = null);
 
 public sealed record SalesforcePushActorDto(
     Guid ActorUserId,

@@ -106,5 +106,7 @@ public sealed class DocumentsDbContext(
 
             entityBuilder.HasQueryFilter(document => !document.IsDeleted);
         });
+
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 }

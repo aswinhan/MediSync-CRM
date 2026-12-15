@@ -49,7 +49,7 @@ import {
   TOAST_VARIANT,
   useToast,
 } from '../../components/ui';
-import { extractApiErrorMessage } from '../../services/apiClient';
+import { ApiError, extractApiErrorMessage } from '../../services/apiClient';
 import {
   moduleApi,
   type BackupFileItemDto,
@@ -352,11 +352,14 @@ export function DatabaseBackupPage() {
       );
       await Promise.all([loadSummaryAndFiles(), loadHistory()]);
     } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Database restore failed.');
+      const msg =
+        error instanceof ApiError && error.status === 404
+          ? 'The selected .bak backup file was not found on the server. It may have been moved or deleted.'
+          : extractApiErrorMessage(error, 'Database restore failed.');
       setErrorBanner(msg);
       showToast(msg, TOAST_VARIANT.ERROR);
       setIsConfirmModalOpen(false);
-      await loadHistory();
+      await Promise.all([loadSummaryAndFiles(), loadHistory()]);
     } finally {
       setIsRestoring(false);
     }
@@ -375,14 +378,20 @@ export function DatabaseBackupPage() {
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
         showToast(`Downloaded ${row.fileName}.`, TOAST_VARIANT.INFO);
       } catch (error) {
-        const msg = extractApiErrorMessage(error, 'Could not download the selected backup file.');
+        const msg =
+          error instanceof ApiError && error.status === 404
+            ? `Backup file '${row.fileName}' was not found on the server. It may have been moved or deleted.`
+            : extractApiErrorMessage(error, 'Could not download the selected backup file.');
         setErrorBanner(msg);
         showToast(msg, TOAST_VARIANT.ERROR);
+        if (error instanceof ApiError && error.status === 404) {
+          await loadSummaryAndFiles();
+        }
       } finally {
         setDownloadingId(null);
       }
     },
-    [showToast],
+    [loadSummaryAndFiles, showToast],
   );
 
   const handlePreselectSnapshot = useCallback(

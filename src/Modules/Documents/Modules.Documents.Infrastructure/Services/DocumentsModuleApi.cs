@@ -80,7 +80,9 @@ public sealed class DocumentsModuleApi(
                     (DocumentCategoryCode)document.DocumentCategory,
                     IsBlobMissing: true,
                     MissingBlobError:
-                        $"Stored PDF file is missing on server for '{docTypeApiName}' ({document.FileName}). Please re-upload or replace the file."));
+                        $"Stored PDF file is missing on server for '{docTypeApiName}' ({document.FileName}). Please re-upload or replace the file.",
+                    UcDocumentType: (UcDocumentTypeCode)document.UcDocumentType,
+                    ChildItemKey: document.ChildItemKey));
                 continue;
             }
 
@@ -93,7 +95,9 @@ public sealed class DocumentsModuleApi(
                 document.FileName,
                 base64Data,
                 rawBytes.LongLength,
-                (DocumentCategoryCode)document.DocumentCategory));
+                (DocumentCategoryCode)document.DocumentCategory,
+                UcDocumentType: (UcDocumentTypeCode)document.UcDocumentType,
+                ChildItemKey: document.ChildItemKey));
         }
 
         return Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(hydratedList);

@@ -140,7 +140,7 @@ public sealed class DocumentsValidationAndHydrationTests
     public void All_UcDocumentTypes_Should_Map_To_Clean_Mdhhs_ApiNames()
     {
         var allValues = Enum.GetValues<UcDocumentType>();
-        allValues.Should().HaveCount(19);
+        allValues.Should().HaveCount(21);
 
         foreach (var documentType in allValues)
         {
@@ -150,6 +150,8 @@ public sealed class DocumentsValidationAndHydrationTests
         UcDocumentType.WorkersCompensation.ToSalesforceApiName().Should().Be("Workers' Compensation");
         UcDocumentType.CyberLiabilityIfApplicable.ToSalesforceApiName().Should().Be("Cyber Liability (if applicable)");
         UcDocumentType.McbapVerification.ToSalesforceApiName().Should().Be("MCBAP Verification");
+        UcDocumentType.Certification.ToSalesforceApiName().Should().Be("Certification");
+        UcDocumentType.NursingCertification.ToSalesforceApiName().Should().Be("Nursing Certification");
     }
 
     [TestMethod]

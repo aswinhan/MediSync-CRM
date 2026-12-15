@@ -129,6 +129,8 @@ const SYNC_FILTER_OPTIONS = [
 
 const UC_TYPE_UPLOAD_OPTIONS = [
   { value: 'LARA License', label: 'LARA License' },
+  { value: 'Certification', label: 'Board / Professional Certification' },
+  { value: 'Nursing Certification', label: 'Nursing Certification' },
   { value: 'Certificate of Liability', label: 'Certificate of Liability' },
   { value: 'Current Malpractice Insurance Coverage', label: 'Current Malpractice Insurance Coverage' },
   { value: 'W9', label: 'W9' },
@@ -186,6 +188,8 @@ function mapVaultRow(row: DocumentVaultRowDto): VaultDocumentRecord {
 function mapUploadDocumentType(value: string): string {
   const types: Record<string, string> = {
     'LARA License': 'LaraLicense',
+    Certification: 'Certification',
+    'Nursing Certification': 'NursingCertification',
     'Certificate of Liability': 'CertificateOfLiability',
     'Current Malpractice Insurance Coverage': 'CurrentMalpracticeInsuranceCoverage',
     W9: 'W9',

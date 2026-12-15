@@ -286,4 +286,59 @@ public sealed class ActivityAuditHashChainAndChangeLogTests
         detailResult.Value.CompleteChangeLogPreview.Should().Contain("Completed");
         detailResult.Value.CompleteChangeLogPreview.Should().Contain("Published");
     }
+
+    [TestMethod]
+    public async Task UtcDateTimeConverters_And_CsvExport_Should_Preserve_UtcKind_And_Emit_Z_Suffix()
+    {
+        var converter = new Modules.Common.Infrastructure.Persistence.UtcDateTimeConverter();
+        var providerConverter = converter.ConvertFromProviderTyped;
+        var unspecified = new DateTime(2026, 12, 15, 14, 30, 0, DateTimeKind.Unspecified);
+        var materialized = providerConverter(unspecified);
+        materialized.Kind.Should().Be(DateTimeKind.Utc);
+        materialized.Should().Be(new DateTime(2026, 12, 15, 14, 30, 0, DateTimeKind.Utc));
+
+        var dbOptions = new DbContextOptionsBuilder<ActivityAuditDbContext>()
+            .UseInMemoryDatabase($"audit-utc-csv-{Guid.NewGuid():N}")
+            .Options;
+
+        await using var dbContext = new ActivityAuditDbContext(dbOptions);
+        var dateTimeProvider = Substitute.For<IDateTimeProvider>();
+        dateTimeProvider.UtcNow.Returns(unspecified);
+
+        var auditService = new AuditModuleApi(
+            dbContext,
+            new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+            new JsonDiffEngine(),
+            dateTimeProvider);
+
+        await auditService.RecordEventAsync(
+            new RecordAuditEventRequest(
+                Guid.NewGuid(),
+                "aswin@medisync.local",
+                "SuperAdmin",
+                "127.0.0.1",
+                "corr-utc-1",
+                AuditCategoryCode.ProfileLifecycle,
+                AuditActionCode.Created,
+                "Practitioner",
+                Guid.NewGuid(),
+                "Test Practitioner",
+                "Check UTC timestamp export"),
+            CancellationToken.None);
+
+        var csvResult = await auditService.ExportFilteredCsvAsync(
+            new Modules.ActivityAudit.Features.Abstractions.AuditQueryParameters(
+                Search: null,
+                Category: null,
+                EntityType: null,
+                EntityId: null,
+                FromUtc: null,
+                ToUtc: null),
+            Guid.NewGuid(),
+            hasFullAuditAccess: true,
+            CancellationToken.None);
+
+        csvResult.IsSuccess.Should().BeTrue();
+        Encoding.UTF8.GetString(csvResult.Value).Should().Contain("2026-12-15T14:30:00.0000000Z");
+    }
 }

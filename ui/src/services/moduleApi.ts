@@ -1,5 +1,5 @@
 import { apiClient } from './apiClient';
-import type { BackendDocumentReferenceDto, PagedResponse } from './credentialingApi';
+import type { BackendDocumentReferenceDto, BackendSalesforcePushResponse, PagedResponse } from './credentialingApi';
 
 export interface DocumentReferenceDto extends BackendDocumentReferenceDto {
   documentId: string;
@@ -319,7 +319,10 @@ export const moduleApi = {
     return apiClient.get<SalesforcePreflightResponse>(`/api/v1/salesforce/preflight/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}`);
   },
   pushSalesforce(entityType: string, id: string) {
-    return apiClient.post<unknown>(`/api/v1/salesforce/push/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}`);
+    return apiClient.post<BackendSalesforcePushResponse>(
+      `/api/v1/salesforce/push/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}`,
+      { idempotencyKey: null, targetEnvironment: null },
+    );
   },
   batchPush(items: Array<{ entityType: string; entityId: string }>) {
     return apiClient.post<BatchSyncResponseDto>('/api/v1/sync-queue/batch-push', { items });

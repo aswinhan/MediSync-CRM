@@ -6,6 +6,7 @@ import {
   ConfirmDeleteModal,
   StatusBadge,
 } from '../../components/ui';
+import { parseUtcTimestamp } from '../../utils/dateFormat';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import {
   credentialingApi,
@@ -334,7 +335,7 @@ export function DashboardPage() {
         completionPercent: pct,
         status: displayStatus,
         savedAgoLabel: formatRelativeTimeFromUtc(rawTimestamp),
-        sortStamp: Date.parse(rawTimestamp) || 0,
+        sortStamp: parseUtcTimestamp(rawTimestamp)?.getTime() ?? 0,
       });
     }
 
@@ -366,7 +367,7 @@ export function DashboardPage() {
         completionPercent: pct,
         status: displayStatus,
         savedAgoLabel: formatRelativeTimeFromUtc(rawTimestamp),
-        sortStamp: Date.parse(rawTimestamp) || 0,
+        sortStamp: parseUtcTimestamp(rawTimestamp)?.getTime() ?? 0,
       });
     }
 

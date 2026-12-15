@@ -15,5 +15,6 @@ public sealed class IdentityAccessDbContext(
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema(SchemaName);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityAccessDbContext).Assembly);
+        modelBuilder.ApplyUtcDateTimeConversions();
     }
 }

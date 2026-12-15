@@ -16,6 +16,8 @@ import {
 import { ApiError, extractApiErrorMessage } from '../../../services/apiClient';
 import {
   credentialingApi,
+  formatSalesforcePushError,
+  isSalesforcePushFailure,
   type BackendOrganizationDetailDto,
 } from '../../../services/credentialingApi';
 import {
@@ -89,6 +91,7 @@ export function OrganizationWizardPage() {
   >([]);
   const [isActionSubmitting, setIsActionSubmitting] = useState<boolean>(false);
   const [isSyncDrawerOpen, setIsSyncDrawerOpen] = useState<boolean>(false);
+  const [pushErrorMessage, setPushErrorMessage] = useState<string>('');
   const { showToast } = useToast();
 
   const currentEtagRef = useRef<string>('');
@@ -348,6 +351,7 @@ export function OrganizationWizardPage() {
   async function handlePushToSalesforce() {
     if (!activeProfileId) return;
     setIsActionSubmitting(true);
+    setPushErrorMessage('');
     try {
       await persistDraftNow();
       const pushResult = await credentialingApi.pushToSalesforce(
@@ -356,23 +360,24 @@ export function OrganizationWizardPage() {
       );
       const refreshed = await credentialingApi.getOrganization(activeProfileId);
       applyBackendDetail(refreshed.data, refreshed.etag);
-      setIsSyncDrawerOpen(false);
-      if (pushResult.errorMessage) {
+      if (isSalesforcePushFailure(pushResult)) {
+        const formattedError = formatSalesforcePushError(pushResult);
+        setPushErrorMessage(formattedError);
         showToast(
-          `Salesforce sync failed: ${pushResult.errorMessage}`,
+          `Salesforce sync failed: ${formattedError}`,
           TOAST_VARIANT.ERROR,
         );
       } else {
+        setIsSyncDrawerOpen(false);
         showToast(
           'Organization profile synced to Salesforce successfully.',
           TOAST_VARIANT.SUCCESS,
         );
       }
     } catch (error) {
-      showToast(
-        extractApiErrorMessage(error, 'Salesforce sync failed.'),
-        TOAST_VARIANT.ERROR,
-      );
+      const formattedError = extractApiErrorMessage(error, 'Salesforce sync failed.');
+      setPushErrorMessage(formattedError);
+      showToast(formattedError, TOAST_VARIANT.ERROR);
     } finally {
       setIsActionSubmitting(false);
     }
@@ -408,13 +413,17 @@ export function OrganizationWizardPage() {
         drawer={
           <PreFlightSyncDrawer
             isOpen={isSyncDrawerOpen}
-            onClose={() => setIsSyncDrawerOpen(false)}
+            onClose={() => {
+              setIsSyncDrawerOpen(false);
+              setPushErrorMessage('');
+            }}
             entityType="organization"
             entityId={watchedValues.recordId}
             entityDisplayName={watchedValues.legalOrganizationName?.trim() || 'Organization'}
-            isProfileCompleted={watchedValues.profileStatus === PROFILE_STATUS.COMPLETED}
+            isProfileCompleted={watchedValues.profileStatus === PROFILE_STATUS.COMPLETED || watchedValues.profileStatus === PROFILE_STATUS.AMENDMENT_DRAFT}
             validationIssueCount={publishValidationCount}
             hasPushPermission={canPushSalesforce}
+            pushErrorMessage={pushErrorMessage}
             onPushToSalesforce={() => void handlePushToSalesforce()}
           />
         }
