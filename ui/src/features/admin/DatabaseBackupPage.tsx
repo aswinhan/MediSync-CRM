@@ -11,11 +11,13 @@ import { useNavigate } from 'react-router-dom';
 import {
   columnVisibilityFeature,
   createColumnHelper,
+  rowSelectionFeature,
   rowSortingFeature,
   tableFeatures,
   useTable,
   type ColumnVisibilityState,
   type PaginationState,
+  type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
 import {
@@ -35,6 +37,7 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -42,6 +45,7 @@ import { DataTablePagination } from '../../components/directory';
 import {
   AnchoredPortalMenu,
   Button,
+  ConfirmDeleteModal,
   CustomCheckbox,
   CustomSelect,
   FormInput,
@@ -49,6 +53,7 @@ import {
   TOAST_VARIANT,
   useToast,
 } from '../../components/ui';
+import { BACKEND_ROLE_NAME, useAuth } from '../auth';
 import { ApiError, extractApiErrorMessage } from '../../services/apiClient';
 import {
   moduleApi,
@@ -94,6 +99,7 @@ const COLUMN_LABEL_MAP: Record<string, string> = {
 
 const backupTableFeatures = tableFeatures({
   columnVisibilityFeature,
+  rowSelectionFeature,
   rowSortingFeature,
 });
 
@@ -136,6 +142,8 @@ function ShimmerBar({ className = '' }: { className?: string }) {
 
 export function DatabaseBackupPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.roles.includes(BACKEND_ROLE_NAME.SUPER_ADMIN) ?? false;
   const { showToast } = useToast();
 
   const [summary, setSummary] = useState<DatabaseBackupSummaryDto | null>(null);
@@ -178,6 +186,10 @@ export function DatabaseBackupPage() {
   });
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [deleteTarget, setDeleteTarget] = useState<DatabaseBackupHistoryDto | null>(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState<boolean>(false);
+  const [isDeletingBackup, setIsDeletingBackup] = useState<boolean>(false);
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState<boolean>(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
 
@@ -428,8 +440,13 @@ export function DatabaseBackupPage() {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }
 
-  function buildExportRows() {
-    return historyRows.map((row) => ({
+  const selectedHistoryRows = useMemo(
+    () => historyRows.filter((row) => Boolean(rowSelection[row.id])),
+    [historyRows, rowSelection],
+  );
+
+  function buildExportRows(source: readonly DatabaseBackupHistoryDto[]) {
+    return source.map((row) => ({
       id: row.id,
       timestampUtc: row.timestampUtc,
       operation: normalizeOperation(row.operation),
@@ -444,10 +461,16 @@ export function DatabaseBackupPage() {
     }));
   }
 
-  function handleExportCsv() {
+  function handleExportCsv(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedHistoryRows.length > 0 ? selectedHistoryRows : historyRows;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more backup history rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportMenuOpen(false);
+      return;
+    }
     exportRecordsAsCsv(
       `medisync-database-backup-history-${new Date().toISOString().slice(0, 10)}.csv`,
-      buildExportRows(),
+      buildExportRows(source),
       [
         { key: 'timestampUtc', header: 'Timestamp (UTC)' },
         { key: 'operation', header: 'Operation' },
@@ -462,14 +485,85 @@ export function DatabaseBackupPage() {
       ],
     );
     setIsExportMenuOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedHistoryRows.length > 0 ? 'selected ' : ''}backup history record(s) to CSV.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
-  function handleExportJson() {
+  function handleExportJson(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedHistoryRows.length > 0 ? selectedHistoryRows : historyRows;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more backup history rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportMenuOpen(false);
+      return;
+    }
     exportRecordsAsJson(
       `medisync-database-backup-history-${new Date().toISOString().slice(0, 10)}.json`,
-      buildExportRows(),
+      buildExportRows(source),
     );
     setIsExportMenuOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedHistoryRows.length > 0 ? 'selected ' : ''}backup history record(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
+  }
+
+  async function handleConfirmSingleDelete(reason: string) {
+    if (!deleteTarget || !isSuperAdmin) return;
+    setIsDeletingBackup(true);
+    try {
+      const response = await moduleApi.deleteDatabaseBackup(deleteTarget.id, {
+        reason,
+        deleteFile: true,
+      });
+      setDeleteTarget(null);
+      setRowSelection((prev) => {
+        const next = { ...prev };
+        delete next[response.data.deletedId];
+        return next;
+      });
+      showToast(
+        response.data.fileDeleted
+          ? `Deleted backup record and .bak file '${response.data.fileName}'.`
+          : `Deleted backup history record '${response.data.fileName}'.`,
+        TOAST_VARIANT.SUCCESS,
+      );
+      await Promise.all([loadSummaryAndFiles(), loadHistory()]);
+    } catch (error) {
+      showToast(
+        extractApiErrorMessage(error, 'Failed to delete database backup record.'),
+        TOAST_VARIANT.ERROR,
+      );
+    } finally {
+      setIsDeletingBackup(false);
+    }
+  }
+
+  async function handleConfirmBulkDelete(reason: string) {
+    if (!isSuperAdmin || selectedHistoryRows.length === 0) return;
+    setIsDeletingBackup(true);
+    try {
+      const response = await moduleApi.bulkDeleteDatabaseBackups({
+        ids: selectedHistoryRows.map((row) => row.id),
+        reason,
+        deleteFiles: true,
+      });
+      setIsBulkDeleteOpen(false);
+      setRowSelection({});
+      showToast(
+        `Deleted ${response.data.deletedCount} backup record(s) and ${response.data.filesDeletedCount} .bak file(s).`,
+        TOAST_VARIANT.SUCCESS,
+      );
+      await Promise.all([loadSummaryAndFiles(), loadHistory()]);
+    } catch (error) {
+      showToast(
+        extractApiErrorMessage(error, 'Failed to delete selected database backup records.'),
+        TOAST_VARIANT.ERROR,
+      );
+    } finally {
+      setIsDeletingBackup(false);
+    }
   }
 
   const serverFileOptions = useMemo(
@@ -484,6 +578,25 @@ export function DatabaseBackupPage() {
   const columns = useMemo(
     () =>
       columnHelper.columns([
+        columnHelper.display({
+          id: 'select',
+          enableHiding: false,
+          header: ({ table }) => (
+            <CustomCheckbox
+              aria-label="Select all backup history records"
+              checked={table.getIsAllRowsSelected()}
+              indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
+              onChange={table.getToggleAllRowsSelectedHandler()}
+            />
+          ),
+          cell: ({ row }) => (
+            <CustomCheckbox
+              aria-label={`Select ${row.original.fileName}`}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+            />
+          ),
+        }),
         columnHelper.accessor('timestampUtc', {
           header: 'Timestamp',
           cell: ({ row }) => (
@@ -620,12 +733,22 @@ export function DatabaseBackupPage() {
                     View Audit Entry
                   </Button>
                 ) : null}
+                {isSuperAdmin && (
+                  <Button
+                    variant={BUTTON_VARIANT.DESTRUCTIVE}
+                    size={BUTTON_SIZE.SM}
+                    leftIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
+                    onClick={() => setDeleteTarget(item)}
+                  >
+                    Delete
+                  </Button>
+                )}
               </div>
             );
           },
         }),
       ]),
-    [downloadingId, handleDownloadSnapshot, handlePreselectSnapshot, navigate],
+    [downloadingId, handleDownloadSnapshot, handlePreselectSnapshot, isSuperAdmin, navigate],
   );
 
   const table = useTable({
@@ -637,12 +760,14 @@ export function DatabaseBackupPage() {
     state: {
       sorting,
       columnVisibility,
+      rowSelection,
     },
     onSortingChange: (updater) => {
       setSorting(updater);
       setPagination((prev) => ({ ...prev, pageIndex: 0 }));
     },
     onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
   });
 
   const totalPageCount = Math.max(
@@ -1108,14 +1233,37 @@ export function DatabaseBackupPage() {
       >
         <div className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md">
           <div className="flex flex-wrap items-center justify-between gap-sm">
-            <div>
-              <h2 className="font-headline text-headline-sm text-on-surface">
-                Backup &amp; Restore History
-              </h2>
-              <p className="font-body text-body-sm text-on-surface-muted tabular-nums">
-                {totalHistoryCount} recorded operation{totalHistoryCount === 1 ? '' : 's'}
-              </p>
+            <div className="flex flex-wrap items-center gap-sm">
+              <div>
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Backup &amp; Restore History
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-muted tabular-nums">
+                  {totalHistoryCount} recorded operation{totalHistoryCount === 1 ? '' : 's'}
+                </p>
+              </div>
+              {selectedHistoryRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setRowSelection({})}
+                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-90"
+                >
+                  <span>{selectedHistoryRows.length} selected</span>
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
+
+            {isSuperAdmin && selectedHistoryRows.length > 0 && (
+              <Button
+                variant={BUTTON_VARIANT.DESTRUCTIVE}
+                size={BUTTON_SIZE.SM}
+                leftIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
+                onClick={() => setIsBulkDeleteOpen(true)}
+              >
+                Delete Selected ({selectedHistoryRows.length})
+              </Button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-sm">
@@ -1221,31 +1369,49 @@ export function DatabaseBackupPage() {
                   setIsExportMenuOpen((prev) => !prev);
                 }}
               >
-                Export
+                {selectedHistoryRows.length > 0
+                  ? `Export (${selectedHistoryRows.length} selected)`
+                  : 'Export'}
               </Button>
 
               <AnchoredPortalMenu
                 isOpen={isExportMenuOpen}
                 onClose={() => setIsExportMenuOpen(false)}
                 anchorRef={exportMenuRef}
-                minWidth={170}
+                minWidth={220}
                 align="right"
                 className="p-xs flex flex-col"
               >
                 <button
                   type="button"
-                  onClick={handleExportCsv}
+                  onClick={() => handleExportCsv(false)}
                   className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export CSV
+                  {selectedHistoryRows.length > 0
+                    ? `Export Selected CSV (${selectedHistoryRows.length})`
+                    : `Export Page CSV (${historyRows.length})`}
                 </button>
                 <button
                   type="button"
-                  onClick={handleExportJson}
+                  onClick={() => handleExportJson(false)}
                   className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export JSON
+                  {selectedHistoryRows.length > 0
+                    ? `Export Selected JSON (${selectedHistoryRows.length})`
+                    : `Export Page JSON (${historyRows.length})`}
                 </button>
+                {selectedHistoryRows.length === 0 && (
+                  <>
+                    <div className="my-xs border-t border-border-subtle" />
+                    <button
+                      type="button"
+                      onClick={() => handleExportCsv(true)}
+                      className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface-muted hover:bg-surface-subtle"
+                    >
+                      Export Selected Only (0 selected)
+                    </button>
+                  </>
+                )}
               </AnchoredPortalMenu>
             </div>
           </div>
@@ -1369,6 +1535,37 @@ export function DatabaseBackupPage() {
         sourceLabel={restoreSourceLabel}
         reason={restoreReason.trim()}
         isSubmitting={isRestoring}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={deleteTarget !== null}
+        onClose={() => {
+          if (!isDeletingBackup) {
+            setDeleteTarget(null);
+          }
+        }}
+        onConfirm={handleConfirmSingleDelete}
+        entityLabel={deleteTarget?.fileName ?? 'Database Snapshot'}
+        entityIdentifier={deleteTarget ? normalizeOperation(deleteTarget.operation) : undefined}
+        title="Delete Database Backup Snapshot"
+        warningMessage="This permanently removes the backup history entry and deletes the associated .bak snapshot file from server storage (unless referenced by another snapshot). This action is logged to the HIPAA Activity Audit Trail."
+        confirmButtonLabel="Delete Backup"
+        isSubmitting={isDeletingBackup}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={isBulkDeleteOpen}
+        onClose={() => {
+          if (!isDeletingBackup) {
+            setIsBulkDeleteOpen(false);
+          }
+        }}
+        onConfirm={handleConfirmBulkDelete}
+        entityLabel={`${selectedHistoryRows.length} selected backup record(s)`}
+        title="Delete Selected Database Backups"
+        warningMessage="This permanently removes the selected backup history entries and deletes their unreferenced .bak snapshot files from server storage while preserving newer snapshots. Recorded permanently in Activity Audit."
+        confirmButtonLabel={`Delete ${selectedHistoryRows.length} Backup(s)`}
+        isSubmitting={isDeletingBackup}
       />
     </div>
   );

@@ -52,6 +52,7 @@ import {
   credentialingApi,
   formatRelativeTimeFromUtc,
   formatSalesforcePushError,
+  formatSalesforcePushSuccess,
   isSalesforcePushFailure,
   normalizeProfileStatusLabel,
   normalizePsvStatusLabel,
@@ -380,10 +381,10 @@ export function OrganizationDirectoryPage() {
             TOAST_VARIANT.ERROR,
           );
         } else {
-          showToast(
-            `Synced ${record.organizationName} to Salesforce successfully.`,
-            TOAST_VARIANT.SUCCESS,
-          );
+          showToast(formatSalesforcePushSuccess(record.organizationName, result), {
+            variant: TOAST_VARIANT.SUCCESS,
+            durationMs: 6000,
+          });
         }
         await fetchOrganizations();
       } catch (error) {
@@ -458,8 +459,18 @@ export function OrganizationDirectoryPage() {
     }
   }
 
-  function handleExportCsv() {
-    exportRecordsAsCsv('medisync-organizations.csv', rowsData, [
+  const selectedRows = useMemo(
+    () => rowsData.filter((row) => Boolean(rowSelection[row.id])),
+    [rowsData, rowSelection],
+  );
+
+  function exportOrganizationCsv(records: readonly OrganizationDirectoryRow[], isSelectedOnly = false) {
+    if (isSelectedOnly && records.length === 0) {
+      showToast('Select one or more organization rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    exportRecordsAsCsv('medisync-organizations.csv', records, [
       { key: 'organizationName', header: 'Organization Name' },
       { key: 'primaryContactName', header: 'Primary Contact' },
       { key: 'taxIdLast4', header: 'Tax ID Last 4' },
@@ -471,13 +482,32 @@ export function OrganizationDirectoryPage() {
       { key: 'salesforceProfileId', header: 'Salesforce Profile ID' },
     ]);
     setIsExportPopoverOpen(false);
-    showToast(`Exported ${rowsData.length} organization records to CSV.`, TOAST_VARIANT.SUCCESS);
+    showToast(
+      `Exported ${records.length} ${selectedRows.length > 0 ? 'selected ' : ''}organization record(s) to CSV.`,
+      TOAST_VARIANT.SUCCESS,
+    );
+  }
+
+  function exportOrganizationJson(records: readonly OrganizationDirectoryRow[], isSelectedOnly = false) {
+    if (isSelectedOnly && records.length === 0) {
+      showToast('Select one or more organization rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    exportRecordsAsJson('medisync-organizations.json', records);
+    setIsExportPopoverOpen(false);
+    showToast(
+      `Exported ${records.length} ${selectedRows.length > 0 ? 'selected ' : ''}organization record(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
+  }
+
+  function handleExportCsv() {
+    exportOrganizationCsv(selectedRows.length > 0 ? selectedRows : rowsData);
   }
 
   function handleExportJson() {
-    exportRecordsAsJson('medisync-organizations.json', rowsData);
-    setIsExportPopoverOpen(false);
-    showToast(`Exported ${rowsData.length} organization records to JSON.`, TOAST_VARIANT.SUCCESS);
+    exportOrganizationJson(selectedRows.length > 0 ? selectedRows : rowsData);
   }
 
   const columns = useMemo(
@@ -664,7 +694,7 @@ export function OrganizationDirectoryPage() {
                   disabled={!canEdit}
                   onClick={() => navigate(`/organizations/${record.id}/edit`)}
                 >
-                  Edit
+                <Edit3 className="size-4 text-on-surface-muted" aria-hidden="true" />
                 </Button>
 
                 <button
@@ -868,15 +898,15 @@ export function OrganizationDirectoryPage() {
                   setIsExportPopoverOpen((previous) => !previous);
                 }}
               >
-                Export CSV/JSON
+                {selectedRows.length > 0 ? `Export (${selectedRows.length} selected)` : 'Export CSV/JSON'}
               </Button>
 
               <AnchoredPortalMenu
                 isOpen={isExportPopoverOpen}
                 onClose={() => setIsExportPopoverOpen(false)}
                 anchorRef={exportMenuRef}
-                minWidth={180}
-                estimatedHeight={110}
+                minWidth={230}
+                estimatedHeight={150}
                 className="py-xs flex flex-col"
               >
                 <button
@@ -884,15 +914,31 @@ export function OrganizationDirectoryPage() {
                   onClick={handleExportCsv}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Current Page CSV
+                  {selectedRows.length > 0
+                    ? `Export Selected CSV (${selectedRows.length})`
+                    : `Export Current Page CSV (${rowsData.length})`}
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Current Page JSON
+                  {selectedRows.length > 0
+                    ? `Export Selected JSON (${selectedRows.length})`
+                    : `Export Current Page JSON (${rowsData.length})`}
                 </button>
+                {selectedRows.length === 0 && (
+                  <>
+                    <div className="my-xs border-t border-border-subtle" />
+                    <button
+                      type="button"
+                      onClick={() => exportOrganizationCsv(selectedRows, true)}
+                      className="px-md py-sm text-left text-body-sm text-on-surface-muted hover:bg-surface-subtle"
+                    >
+                      Export Selected Only (0 selected)
+                    </button>
+                  </>
+                )}
               </AnchoredPortalMenu>
             </div>
           </div>
@@ -971,9 +1017,21 @@ export function OrganizationDirectoryPage() {
             ))}
           </div>
 
-          <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {rowsData.length} of {totalCount} matching organizations
-          </span>
+          <div className="flex items-center gap-sm">
+            {selectedRows.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRowSelection({})}
+                className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-90"
+              >
+                <span>{selectedRows.length} selected</span>
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+              Showing {rowsData.length} of {totalCount} matching organizations
+            </span>
+          </div>
         </div>
       </section>
 

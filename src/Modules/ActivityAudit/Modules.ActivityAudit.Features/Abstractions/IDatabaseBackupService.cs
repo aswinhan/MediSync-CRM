@@ -54,4 +54,15 @@ public interface IDatabaseBackupService
     Task<Result<DatabaseBackupDownloadDescriptor>> GetDownloadDescriptorAsync(
         Guid id,
         CancellationToken cancellationToken);
+
+    Task<Result<DeleteDatabaseBackupResponse>> DeleteBackupAsync(
+        Guid id,
+        DeleteDatabaseBackupRequest request,
+        DatabaseBackupActorContext actorContext,
+        CancellationToken cancellationToken);
+
+    Task<Result<BulkDeleteDatabaseBackupsResponse>> BulkDeleteBackupsAsync(
+        BulkDeleteDatabaseBackupsRequest request,
+        DatabaseBackupActorContext actorContext,
+        CancellationToken cancellationToken);
 }

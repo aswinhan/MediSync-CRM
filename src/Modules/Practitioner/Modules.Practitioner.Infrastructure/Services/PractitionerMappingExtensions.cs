@@ -181,7 +181,8 @@ internal static class PractitionerMappingExtensions
     public static PractitionerDocumentDto ToContractDto(
         this PractitionerProfileDocument document,
         string? maskedTaxId = null,
-        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null,
+        DateOnly? today = null) =>
         new(
             new SubmissionDetailsDto(
                 document.SubmissionDetails.SubmissionDate,
@@ -225,7 +226,7 @@ internal static class PractitionerMappingExtensions
             document.LicensesAndCertifications.Select(item =>
             {
                 var effectiveExpirationDate = item.ExpirationDate ?? item.DocumentRef?.ExpirationDate;
-                var computedStatus = ComputeLicenseStatus(effectiveExpirationDate);
+                var computedStatus = ComputeLicenseStatus(effectiveExpirationDate, today);
                 return new LicenseCertificationDto(
                     (LicenseCertificationTypeCode)item.LicenseCertificationType,
                     item.LaraLicenseType,
@@ -339,7 +340,8 @@ internal static class PractitionerMappingExtensions
 
     public static PractitionerDetailDto ToDetailDto(
         this PractitionerProfileEntity entity,
-        IReadOnlyDictionary<Guid, long>? documentSizesById = null) =>
+        IReadOnlyDictionary<Guid, long>? documentSizesById = null,
+        DateOnly? today = null) =>
         new(
             entity.Id,
             entity.SalesforceProfileId,
@@ -352,8 +354,8 @@ internal static class PractitionerMappingExtensions
             entity.CompletionPercentage,
             entity.NearestDocumentExpiryUtc,
             Convert.ToBase64String(entity.RowVersion),
-            entity.ProfileDocument.ToContractDto(documentSizesById: documentSizesById),
-            entity.LastPublishedSnapshot?.ToContractDto(documentSizesById: documentSizesById),
+            entity.ProfileDocument.ToContractDto(documentSizesById: documentSizesById, today: today),
+            entity.LastPublishedSnapshot?.ToContractDto(documentSizesById: documentSizesById, today: today),
             entity.CreatedAtUtc,
             entity.UpdatedAtUtc);
 

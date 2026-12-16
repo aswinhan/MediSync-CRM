@@ -126,6 +126,10 @@
     {
       "key": "sfServiceListingId",
       "value": ""
+    },
+    {
+      "key": "backupId",
+      "value": ""
     }
   ],
   "item": [
@@ -429,7 +433,7 @@
             "description": "Updates permission codes for a role and evicts Redis permission caches.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"permissionCodes\": [\n    \"practitioner:read\",\n    \"practitioner:create\",\n    \"practitioner:edit-cvo\",\n    \"organization:read\",\n    \"organization:create\",\n    \"organization:edit-cvo\",\n    \"documents:upload\",\n    \"documents:download\",\n    \"salesforce:pull\",\n    \"audit:view\"\n  ]\n}",
+              "raw": "{\n  \"permissionCodes\": [\n    \"practitioner:read\",\n    \"practitioner:create\",\n    \"practitioner:edit_cvo\",\n    \"organization:read\",\n    \"organization:create\",\n    \"organization:edit_cvo\",\n    \"documents:upload\",\n    \"documents:download\",\n    \"salesforce:pull\",\n    \"audit:view\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1610,9 +1614,20 @@
                   "type": "text"
                 },
                 {
+                  "key": "documentCategory",
+                  "value": "CvoApplication",
+                  "type": "text"
+                },
+                {
                   "key": "childItemKey",
                   "value": "license-1",
                   "type": "text"
+                },
+                {
+                  "key": "documentSlotName",
+                  "value": "LARA License",
+                  "type": "text",
+                  "disabled": true
                 },
                 {
                   "key": "expirationDate",
@@ -1842,7 +1857,7 @@
                 "{{entityId}}"
               ]
             },
-            "description": "Evaluates strict publish rules, Base64 PDF sizes, subrequest counts, DispatchTier, and Complete_ChangeLog__c preview."
+            "description": "Evaluates strict publish rules, Base64 PDF sizes, subrequest counts, DispatchTier, Complete_ChangeLog__c summary, and complete compositeRequestPreviewJson payload (allOrNone + compositeRequest subrequests)."
           },
           "response": []
         },
@@ -1909,7 +1924,7 @@
             "description": "Queries Salesforce Credentialing_Profile__c/{Id}, inspects Application_Status__c for EditLock, and syncs local state.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"salesforceProfileId\": \"{{sfProfileId}}\",\n  \"targetEnvironment\": 0\n}",
+              "raw": "{\n  \"salesforceProfileId\": \"{{sfProfileId}}\",\n  \"targetEnvironment\": 0,\n  \"localProfileId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2124,7 +2139,7 @@
                 "sync-catalog"
               ]
             },
-            "description": "Refreshes Service_Listing__c and RecordType metadata into Redis and updates LastCatalogSyncUtc."
+            "description": "Refreshes Service_Listing__c, RecordType, and ContentVersion.UC_Document_Type__c picklist metadata into Redis and updates LastCatalogSyncUtc."
           },
           "response": []
         }
@@ -2185,6 +2200,26 @@
                   "key": "entityType",
                   "value": "All",
                   "disabled": false
+                },
+                {
+                  "key": "readinessStatus",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "payloadTier",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "lastActivityUtc",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "disabled": true
                 },
                 {
                   "key": "page",
@@ -2383,6 +2418,11 @@
                   "disabled": true
                 },
                 {
+                  "key": "eventId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
                   "key": "action",
                   "value": "",
                   "disabled": true
@@ -2529,6 +2569,379 @@
               ]
             },
             "description": "Streams CSV export of filtered audit records (requires Permissions.AuditExport)."
+          },
+          "response": []
+        },
+        {
+          "name": "Purge Activity Audit Logs (SuperAdmin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit"
+              ]
+            },
+            "description": "Strictly restricted to SuperAdmin role. Purges older activity logs by olderThanUtc and/or eventIds and appends an immutable AuditLogsPurged record preserving hash-chain integrity.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"olderThanUtc\": null,\n  \"eventIds\": [\n    \"{{auditEventId}}\"\n  ],\n  \"reason\": \"Pruning obsolete audit log entries to keep database lightweight.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09 - Database Backup & Restore (Admin / SuperAdmin)",
+      "description": "SQL Server database backup creation, snapshot listing/download, destructive restore, and SuperAdmin-only backup deletion.",
+      "item": [
+        {
+          "name": "Get Database Backup Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "summary"
+              ]
+            },
+            "description": "Returns last backup timestamp, file size, default backup directory, total recorded backups, and confirmation phrase."
+          },
+          "response": []
+        },
+        {
+          "name": "List Server .bak Files",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/files",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "files"
+              ]
+            },
+            "description": "Lists available .bak snapshot files in the allowed backup directory."
+          },
+          "response": []
+        },
+        {
+          "name": "Query Backup & Restore History (Paged)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/history?page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "operation",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "timestampUtc",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Returns paged backup and restore history entries."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const page = pm.response.json();",
+                  "if (page.items && page.items.length > 0) {",
+                  "  pm.collectionVariables.set('backupId', page.items[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create SQL Server Backup (.bak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "create"
+              ]
+            },
+            "description": "Executes a SQL Server BACKUP DATABASE snapshot and records an audit event.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetDirectory\": null,\n  \"fileName\": null,\n  \"notes\": \"Pre-deployment snapshot via Postman\",\n  \"useCompression\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.id) pm.collectionVariables.set('backupId', res.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download Backup Snapshot (.bak)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/{{backupId}}/download",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "{{backupId}}",
+                "download"
+              ]
+            },
+            "description": "Streams the .bak snapshot file for download."
+          },
+          "response": []
+        },
+        {
+          "name": "Restore Database from Server .bak",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "restore"
+              ]
+            },
+            "description": "Restores the SQL Server database from an existing server .bak file path with mandatory audit reason.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"existingFilePath\": \"D:\\\\Project\\\\MediSync CRM\\\\backups\\\\MediSyncDb_snapshot.bak\",\n  \"reason\": \"Restoring verified pre-migration snapshot.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Restore Database from Uploaded .bak (Multipart)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "restore"
+              ]
+            },
+            "description": "Uploads a local .bak file and restores the database with mandatory reason.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "reason",
+                  "value": "Restoring uploaded .bak snapshot.",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Backup History & .bak File (SuperAdmin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/{{backupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "{{backupId}}"
+              ]
+            },
+            "description": "Strictly restricted to SuperAdmin role. Deletes the backup history entry and its unreferenced .bak file while keeping newer snapshots.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Deleting obsolete backup snapshot while keeping newer snapshots.\",\n  \"deleteFile\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Bulk Delete Backups (SuperAdmin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/database-backup/bulk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "database-backup",
+                "bulk"
+              ]
+            },
+            "description": "Strictly restricted to SuperAdmin role. Deletes multiple selected backup history records and unreferenced .bak files.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{backupId}}\"\n  ],\n  \"reason\": \"Bulk pruning older backup snapshots while retaining latest.\",\n  \"deleteFiles\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "response": []
         }

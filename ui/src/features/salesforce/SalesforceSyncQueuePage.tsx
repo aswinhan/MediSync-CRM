@@ -26,6 +26,7 @@ import {
   CheckCircle2,
   CloudUpload,
   Columns3,
+  Copy,
   Download,
   ExternalLink,
   FileCode2,
@@ -54,6 +55,7 @@ import { formatUsDateTime } from '../../utils/dateFormat';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import {
   formatSalesforcePushError,
+  formatSalesforcePushSuccess,
   isSalesforcePushFailure,
 } from '../../services/credentialingApi';
 import { moduleApi, type SalesforcePreflightResponse, type SyncQueueItemDto, type SyncQueueSummaryDto } from '../../services/moduleApi';
@@ -65,6 +67,7 @@ import {
   type EntityType,
 } from '../../types/constants';
 import {
+  downloadTextFile,
   exportRecordsAsCsv,
   exportRecordsAsJson,
 } from '../../utils/exportHelpers';
@@ -253,6 +256,8 @@ export function SalesforceSyncQueuePage() {
   const [preflightError, setPreflightError] = useState<string>('');
   const [isLoadingPreflight, setIsLoadingPreflight] = useState<boolean>(false);
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
+  const [copiedPayload, setCopiedPayload] = useState<boolean>(false);
+  const [payloadViewMode, setPayloadViewMode] = useState<'both' | 'composite' | 'summary'>('both');
 
   const columnsMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -499,7 +504,10 @@ export function SalesforceSyncQueuePage() {
         }
         setRowSelection((prev) => { const next = { ...prev }; delete next[item.rowKey]; return next; });
         setInspectedRowKey(null);
-        showToast(`Synced ${item.displayName} to Salesforce.`, TOAST_VARIANT.SUCCESS);
+        showToast(formatSalesforcePushSuccess(item.displayName, pushResult.data), {
+          variant: TOAST_VARIANT.SUCCESS,
+          durationMs: 6000,
+        });
         await loadQueue();
       } catch (error) {
         const msg = extractApiErrorMessage(error, 'Salesforce sync failed.');
@@ -558,8 +566,19 @@ export function SalesforceSyncQueuePage() {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }
 
-  function handleExportCsv() {
-    exportRecordsAsCsv('medisync-salesforce-sync-queue.csv', filteredRows, [
+  const selectedRows = useMemo(
+    () => filteredRows.filter((item) => Boolean(rowSelection[item.rowKey])),
+    [filteredRows, rowSelection],
+  );
+
+  function handleExportCsv(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedRows.length > 0 ? selectedRows : filteredRows;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more sync queue rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    exportRecordsAsCsv('medisync-salesforce-sync-queue.csv', source, [
       { key: 'displayName', header: 'Entity Name' },
       { key: 'entityType', header: 'Entity Type' },
       { key: 'salesforceProfileId', header: 'Salesforce Profile ID' },
@@ -569,13 +588,25 @@ export function SalesforceSyncQueuePage() {
       { key: 'lastAttemptLabel', header: 'Last Attempt / Timestamp' },
     ]);
     setIsExportPopoverOpen(false);
-    showToast(`Exported ${filteredRows.length} sync queue records to CSV.`, TOAST_VARIANT.SUCCESS);
+    showToast(
+      `Exported ${source.length} ${selectedRows.length > 0 ? 'selected ' : ''}sync queue record(s) to CSV.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
-  function handleExportJson() {
-    exportRecordsAsJson('medisync-salesforce-sync-queue.json', filteredRows);
+  function handleExportJson(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedRows.length > 0 ? selectedRows : filteredRows;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more sync queue rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    exportRecordsAsJson('medisync-salesforce-sync-queue.json', source);
     setIsExportPopoverOpen(false);
-    showToast(`Exported ${filteredRows.length} sync queue records to JSON.`, TOAST_VARIANT.SUCCESS);
+    showToast(
+      `Exported ${source.length} ${selectedRows.length > 0 ? 'selected ' : ''}sync queue record(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
   const columns = useMemo(
@@ -591,7 +622,6 @@ export function SalesforceSyncQueuePage() {
               indeterminate={
                 table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
               }
-              disabled={queueView === QUEUE_VIEW.HISTORY}
               onChange={table.getToggleAllRowsSelectedHandler()}
             />
           ),
@@ -600,7 +630,6 @@ export function SalesforceSyncQueuePage() {
               <CustomCheckbox
                 aria-label={`Select ${row.original.displayName}`}
                 checked={row.getIsSelected()}
-                disabled={row.original.isHistory || row.original.preFlightErrors > 0}
                 onChange={row.getToggleSelectedHandler()}
               />
             </div>
@@ -977,31 +1006,47 @@ export function SalesforceSyncQueuePage() {
                   setIsExportPopoverOpen((prev) => !prev);
                 }}
               >
-                Export
+                {selectedRows.length > 0 ? `Export (${selectedRows.length} selected)` : 'Export'}
               </Button>
 
               <AnchoredPortalMenu
                 isOpen={isExportPopoverOpen}
                 onClose={() => setIsExportPopoverOpen(false)}
                 anchorRef={exportMenuRef}
-                minWidth={180}
-                estimatedHeight={110}
+                minWidth={230}
+                estimatedHeight={150}
                 className="py-xs flex flex-col"
               >
                 <button
                   type="button"
-                  onClick={handleExportCsv}
+                  onClick={() => handleExportCsv(false)}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered CSV
+                  {selectedRows.length > 0
+                    ? `Export Selected CSV (${selectedRows.length})`
+                    : `Export Filtered CSV (${filteredRows.length})`}
                 </button>
                 <button
                   type="button"
-                  onClick={handleExportJson}
+                  onClick={() => handleExportJson(false)}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered JSON
+                  {selectedRows.length > 0
+                    ? `Export Selected JSON (${selectedRows.length})`
+                    : `Export Filtered JSON (${filteredRows.length})`}
                 </button>
+                {selectedRows.length === 0 && (
+                  <>
+                    <div className="my-xs border-t border-border-subtle" />
+                    <button
+                      type="button"
+                      onClick={() => handleExportCsv(true)}
+                      className="px-md py-sm text-left text-body-sm text-on-surface-muted hover:bg-surface-subtle"
+                    >
+                      Export Selected Only (0 selected)
+                    </button>
+                  </>
+                )}
               </AnchoredPortalMenu>
             </div>
           </div>
@@ -1083,9 +1128,21 @@ export function SalesforceSyncQueuePage() {
             ))}
           </div>
 
-          <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {filteredRows.length} of {totalCount} records
-          </span>
+          <div className="flex items-center gap-sm">
+            {selectedRows.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRowSelection({})}
+                className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-90"
+              >
+                <span>{selectedRows.length} selected</span>
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+              Showing {filteredRows.length} of {totalCount} records
+            </span>
+          </div>
         </div>
       </section>
 
@@ -1196,11 +1253,11 @@ export function SalesforceSyncQueuePage() {
         />
       </section>
 
-      {/* Pre-Flight Multi-Site Sync & ChangeLog Slide-Over Drawer */}
+      {/* Pre-Flight Multi-Site Sync & ChangeLog Centered Modal */}
       <SlideOverDrawer
         isOpen={inspectedRow !== null}
         onClose={() => { setInspectedRowKey(null); setPreflight(null); }}
-        widthClassName="w-135"
+        widthClassName="max-w-5xl"
         title="Pre-Flight Sync & ChangeLog"
         headerBadge={
           inspectedRow ? (
@@ -1558,30 +1615,143 @@ export function SalesforceSyncQueuePage() {
               </div>
             </div>
 
-            {/* Complete_ChangeLog__c & JSON Preview */}
-            <div className="flex flex-col gap-xs">
-              <h3 className="inline-flex items-center gap-xs font-label text-label-md uppercase text-on-surface-muted">
-                <FileDiff className="size-3.5" aria-hidden="true" />
-                <span>Complete_ChangeLog__c &amp; v59.0 Payload Preview</span>
-              </h3>
-              <pre className="rounded-lg border border-border bg-secondary text-on-secondary p-sm text-micro/relaxed mono-id overflow-x-auto">
-{JSON.stringify(
-  {
-    apiVersion: 'v59.0',
-    allOrNone: true,
-    dispatchTier: preflight?.dispatchTier ?? inspectedRow.dispatchTierLabel,
-    totalSubrequests: preflight?.totalSubrequests ?? inspectedRow.nodeCount,
-    totalAttachments: preflight?.totalAttachments ?? 0,
-    FirstPublishLocationId: '@{refProfile.id}',
-    Complete_ChangeLog__c: preflight?.generatedChangeLogSummary ?? inspectedRow.changeLogSummary,
-    warnings: preflight?.warnings ?? [],
-    authorization: '[REDACTED]',
-  },
-  null,
-  2,
-)}
-              </pre>
-            </div>
+            {/* Complete_ChangeLog__c & Full Composite JSON Preview */}
+            {(() => {
+              const metadataSummary = {
+                apiVersion: 'v59.0',
+                allOrNone: true,
+                dispatchTier: preflight?.dispatchTier ?? inspectedRow.dispatchTierLabel,
+                totalSubrequests: preflight?.totalSubrequests ?? inspectedRow.nodeCount,
+                totalAttachments: preflight?.totalAttachments ?? 0,
+                FirstPublishLocationId: '@{thisCredentialingProfile.Id}',
+                Complete_ChangeLog__c: preflight?.generatedChangeLogSummary ?? inspectedRow.changeLogSummary,
+                warnings: preflight?.warnings ?? [],
+                authorization: '[REDACTED]',
+              };
+              const rawCompositeJson = preflight?.compositeRequestPreviewJson ?? '';
+              let parsedComposite: Record<string, unknown> | null = null;
+              if (rawCompositeJson) {
+                try {
+                  parsedComposite = JSON.parse(rawCompositeJson) as Record<string, unknown>;
+                } catch {
+                  parsedComposite = null;
+                }
+              }
+              const fullCompositePayloadDisplay = parsedComposite
+                ? JSON.stringify(parsedComposite, null, 2)
+                : rawCompositeJson;
+
+              return (
+                <div className="flex flex-col gap-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-sm">
+                    <h3 className="inline-flex items-center gap-xs font-label text-label-md uppercase text-on-surface-muted">
+                      <FileDiff className="size-3.5" aria-hidden="true" />
+                      <span>Complete_ChangeLog__c &amp; v59.0 Payload Preview</span>
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-xs">
+                      <div className="inline-flex rounded-md border border-border-subtle bg-surface-subtle p-0.5 text-label-sm">
+                        <button
+                          type="button"
+                          onClick={() => setPayloadViewMode('both')}
+                          className={`rounded px-2 py-0.5 font-label transition-colors ${payloadViewMode === 'both' ? 'bg-surface text-on-surface shadow-xs' : 'text-on-surface-muted hover:text-on-surface'}`}
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPayloadViewMode('composite')}
+                          className={`rounded px-2 py-0.5 font-label transition-colors ${payloadViewMode === 'composite' ? 'bg-surface text-on-surface shadow-xs' : 'text-on-surface-muted hover:text-on-surface'}`}
+                        >
+                          Full Composite
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPayloadViewMode('summary')}
+                          className={`rounded px-2 py-0.5 font-label transition-colors ${payloadViewMode === 'summary' ? 'bg-surface text-on-surface shadow-xs' : 'text-on-surface-muted hover:text-on-surface'}`}
+                        >
+                          Summary
+                        </button>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={BUTTON_VARIANT.SECONDARY}
+                        size={BUTTON_SIZE.SM}
+                        disabled={!fullCompositePayloadDisplay}
+                        leftIcon={<Copy className="size-3.5" aria-hidden="true" />}
+                        onClick={() => {
+                          if (!fullCompositePayloadDisplay) return;
+                          void navigator.clipboard?.writeText(fullCompositePayloadDisplay)
+                            .then(() => {
+                              setCopiedPayload(true);
+                              showToast('Copied full Salesforce compositeRequest JSON payload.', TOAST_VARIANT.SUCCESS);
+                              window.setTimeout(() => setCopiedPayload(false), 1800);
+                            })
+                            .catch(() => {
+                              showToast('Could not copy Composite JSON payload. Check clipboard permissions.', TOAST_VARIANT.ERROR);
+                            });
+                        }}
+                      >
+                        {copiedPayload ? 'Copied JSON' : 'Copy JSON'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={BUTTON_VARIANT.SECONDARY}
+                        size={BUTTON_SIZE.SM}
+                        disabled={!fullCompositePayloadDisplay}
+                        leftIcon={<Download className="size-3.5" aria-hidden="true" />}
+                        onClick={() => {
+                          if (!fullCompositePayloadDisplay) return;
+                          const safeName = inspectedRow.displayName
+                            .toLowerCase()
+                            .replaceAll(/[^a-z0-9]+/g, '-')
+                            .replaceAll(/^-|-$/g, '');
+                          downloadTextFile(
+                            `medisync-preflight-composite-${safeName || inspectedRow.entityId}.json`,
+                            fullCompositePayloadDisplay,
+                            'application/json;charset=utf-8;',
+                          );
+                          showToast('Downloaded full Salesforce compositeRequest JSON payload.', TOAST_VARIANT.SUCCESS);
+                        }}
+                      >
+                        Download JSON
+                      </Button>
+                    </div>
+                  </div>
+
+                  {(payloadViewMode === 'both' || payloadViewMode === 'summary') && (
+                    <div className="flex flex-col gap-xs">
+                      <span className="font-label text-label-sm text-on-surface-muted">
+                        Metadata &amp; Complete_ChangeLog__c Summary
+                      </span>
+                      <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-secondary text-on-secondary p-sm text-micro/relaxed mono-id">
+                        {JSON.stringify(metadataSummary, null, 2)}
+                      </pre>
+                    </div>
+                  )}
+
+                  {(payloadViewMode === 'both' || payloadViewMode === 'composite') && (
+                    <div className="flex flex-col gap-xs">
+                      <span className="font-label text-label-sm text-on-surface-muted">
+                        Full Salesforce v59.0 Composite Request Payload (allOrNone + compositeRequest)
+                      </span>
+                      {fullCompositePayloadDisplay ? (
+                        <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-secondary text-on-secondary p-sm text-micro/relaxed mono-id">
+                          {fullCompositePayloadDisplay}
+                        </pre>
+                      ) : (
+                        <div className="rounded-lg border border-border-subtle bg-surface-subtle p-md text-body-sm text-on-surface-muted">
+                          {isLoadingPreflight
+                            ? 'Loading full compositeRequest JSON payload...'
+                            : inspectedRow.isHistory
+                              ? 'Live compositeRequest payload generation is available for profiles in the Ready / Amendment queue.'
+                              : 'Complete profile validation and pre-flight checks to generate the full compositeRequest JSON payload.'}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
       </SlideOverDrawer>

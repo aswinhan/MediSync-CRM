@@ -14,6 +14,13 @@ public sealed record AuditQueryParameters(
     string? SortDir = null,
     Guid? EventId = null);
 
+public sealed record AuditActorContext(
+    Guid ActorUserId,
+    string ActorEmail,
+    string ActorRoleSnapshot,
+    string ClientIp,
+    string CorrelationId);
+
 public interface IAuditQueryAndExportService
 {
     Task<Result<AuditSummaryDto>> GetSummaryAsync(
@@ -40,5 +47,10 @@ public interface IAuditQueryAndExportService
         AuditQueryParameters query,
         Guid currentUserId,
         bool hasFullAuditAccess,
+        CancellationToken cancellationToken);
+
+    Task<Result<PurgeAuditLogsResponse>> PurgeAuditLogsAsync(
+        PurgeAuditLogsRequest request,
+        AuditActorContext actorContext,
         CancellationToken cancellationToken);
 }

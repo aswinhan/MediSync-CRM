@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
+  rowSelectionFeature,
   rowSortingFeature,
   tableFeatures,
   useTable,
   type ColumnVisibilityState,
   type PaginationState,
+  type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
 import {
@@ -233,6 +235,7 @@ const PERMISSION_GROUPS: readonly PermissionGroupSpec[] = [
 
 const rbacTableFeatures = tableFeatures({
   columnVisibilityFeature,
+  rowSelectionFeature,
   rowSortingFeature,
 });
 
@@ -317,6 +320,7 @@ export function RbacPage() {
   });
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
   const { showToast } = useToast();
   const [errorBanner, setErrorBanner] = useState<string>('');
@@ -568,8 +572,13 @@ export function RbacPage() {
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
   }
 
-  function buildExportRows() {
-    return users.map((userItem) => ({
+  const selectedUsers = useMemo(
+    () => users.filter((userItem) => Boolean(rowSelection[userItem.userId])),
+    [users, rowSelection],
+  );
+
+  function buildExportRows(source: readonly UserSummaryDto[]) {
+    return source.map((userItem) => ({
       id: userItem.userId,
       fullName: userItem.fullName,
       email: userItem.email,
@@ -579,10 +588,16 @@ export function RbacPage() {
     }));
   }
 
-  function handleExportCsv() {
+  function handleExportCsv(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedUsers.length > 0 ? selectedUsers : users;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more user rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
     exportRecordsAsCsv(
       `medisync-users-rbac-${new Date().toISOString().slice(0, 10)}.csv`,
-      buildExportRows(),
+      buildExportRows(source),
       [
         { key: 'id', header: 'User ID' },
         { key: 'fullName', header: 'Full Name' },
@@ -593,14 +608,28 @@ export function RbacPage() {
       ],
     );
     setIsExportPopoverOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedUsers.length > 0 ? 'selected ' : ''}user account(s) to CSV.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
-  function handleExportJson() {
+  function handleExportJson(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedUsers.length > 0 ? selectedUsers : users;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more user rows to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
     exportRecordsAsJson(
       `medisync-users-rbac-${new Date().toISOString().slice(0, 10)}.json`,
-      buildExportRows(),
+      buildExportRows(source),
     );
     setIsExportPopoverOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedUsers.length > 0 ? 'selected ' : ''}user account(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
   async function handleInviteUser() {
@@ -648,6 +677,25 @@ export function RbacPage() {
   const columns = useMemo(
     () =>
       columnHelper.columns([
+        columnHelper.display({
+          id: 'select',
+          enableHiding: false,
+          header: ({ table }) => (
+            <CustomCheckbox
+              aria-label="Select all users"
+              checked={table.getIsAllRowsSelected()}
+              indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
+              onChange={table.getToggleAllRowsSelectedHandler()}
+            />
+          ),
+          cell: ({ row }) => (
+            <CustomCheckbox
+              aria-label={`Select ${row.original.fullName}`}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+            />
+          ),
+        }),
         columnHelper.accessor('fullName', {
           header: 'User & Email',
           cell: ({ row }) => {
@@ -772,12 +820,14 @@ export function RbacPage() {
     state: {
       sorting,
       columnVisibility,
+      rowSelection,
     },
     onSortingChange: (updater) => {
       setSorting(updater);
       setPagination((prev) => ({ ...prev, pageIndex: 0 }));
     },
     onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
   });
 
   const totalPageCount = Math.max(
@@ -1240,31 +1290,49 @@ export function RbacPage() {
                     setIsExportPopoverOpen((previous) => !previous);
                   }}
                 >
-                  Export CSV/JSON
+                  {selectedUsers.length > 0
+                    ? `Export (${selectedUsers.length} selected)`
+                    : 'Export CSV/JSON'}
                 </Button>
 
                 <AnchoredPortalMenu
                   isOpen={isExportPopoverOpen}
                   onClose={() => setIsExportPopoverOpen(false)}
                   anchorRef={exportMenuRef}
-                  minWidth={180}
-                  estimatedHeight={110}
+                  minWidth={220}
+                  estimatedHeight={150}
                   className="py-xs flex flex-col"
                 >
                   <button
                     type="button"
-                    onClick={handleExportCsv}
+                    onClick={() => handleExportCsv(false)}
                     className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                   >
-                    Export Page CSV
+                    {selectedUsers.length > 0
+                      ? `Export Selected CSV (${selectedUsers.length})`
+                      : `Export Page CSV (${users.length})`}
                   </button>
                   <button
                     type="button"
-                    onClick={handleExportJson}
+                    onClick={() => handleExportJson(false)}
                     className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                   >
-                    Export Page JSON
+                    {selectedUsers.length > 0
+                      ? `Export Selected JSON (${selectedUsers.length})`
+                      : `Export Page JSON (${users.length})`}
                   </button>
+                  {selectedUsers.length === 0 && (
+                    <>
+                      <div className="my-xs border-t border-border-subtle" />
+                      <button
+                        type="button"
+                        onClick={() => handleExportCsv(true)}
+                        className="px-md py-sm text-left text-body-sm text-on-surface-muted hover:bg-surface-subtle"
+                      >
+                        Export Selected Only (0 selected)
+                      </button>
+                    </>
+                  )}
                 </AnchoredPortalMenu>
               </div>
             </div>
@@ -1324,11 +1392,23 @@ export function RbacPage() {
               ))}
             </div>
 
-            <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-              {isLoadingUsers
-                ? 'Loading users...'
-                : `${totalUsersCount} matching account${totalUsersCount === 1 ? '' : 's'}`}
-            </span>
+            <div className="flex items-center gap-sm">
+              {selectedUsers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setRowSelection({})}
+                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-90"
+                >
+                  <span>{selectedUsers.length} selected</span>
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+              <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+                {isLoadingUsers
+                  ? 'Loading users...'
+                  : `${totalUsersCount} matching account${totalUsersCount === 1 ? '' : 's'}`}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -1441,13 +1521,14 @@ export function RbacPage() {
         </div>
       </section>
 
-      {/* Add Staff User Slide-Over Drawer */}
+      {/* Add Staff User Centered Modal */}
       <SlideOverDrawer
         isOpen={isInviteDrawerOpen}
         onClose={() => setIsInviteDrawerOpen(false)}
         title="Add Credentialing Team Member"
+        widthClassName="max-w-4xl"
         footer={
-          <div className="flex items-center justify-end gap-sm">
+          <div className="flex w-full items-center justify-end gap-sm">
             <Button
               type="button"
               variant={BUTTON_VARIANT.SECONDARY}
@@ -1469,7 +1550,7 @@ export function RbacPage() {
           </div>
         }
       >
-        <div className="flex flex-col gap-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
           <FormInput
             label="Full Name"
             required
@@ -1505,7 +1586,7 @@ export function RbacPage() {
             value={inviteTemporaryPassword}
             onChange={(event) => setInviteTemporaryPassword(event.target.value)}
           />
-          <p className="font-body text-body-sm text-on-surface-muted">
+          <p className="md:col-span-2 font-body text-body-sm text-on-surface-muted">
             Password must be at least 12 characters with uppercase, lowercase,
             digit, and special character.
           </p>

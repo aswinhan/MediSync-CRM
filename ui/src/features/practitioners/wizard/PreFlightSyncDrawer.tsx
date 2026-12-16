@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, CloudUpload, Copy, FileDiff, ShieldAlert } from 'lucide-react';
-import { Button, SlideOverDrawer, StatusBadge } from '../../../components/ui';
+import { CheckCircle2, CloudUpload, Copy, Download, FileDiff, ShieldAlert } from 'lucide-react';
+import { Button, SlideOverDrawer, StatusBadge, TOAST_VARIANT, useToast } from '../../../components/ui';
 import { extractApiErrorMessage } from '../../../services/apiClient';
 import {
   formatSalesforceDispatchTier,
@@ -8,6 +8,7 @@ import {
   type SalesforcePreflightResponse,
 } from '../../../services/moduleApi';
 import { BADGE_VARIANT, BUTTON_SIZE, BUTTON_VARIANT } from '../../../types/constants';
+import { downloadTextFile } from '../../../utils/exportHelpers';
 
 export interface PreFlightSyncDrawerProps {
   isOpen: boolean;
@@ -46,6 +47,7 @@ export function PreFlightSyncDrawer({
   pushErrorMessage,
   onPushToSalesforce,
 }: PreFlightSyncDrawerProps) {
+  const { showToast } = useToast();
   const [preflight, setPreflight] = useState<SalesforcePreflightResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [preflightError, setPreflightError] = useState('');
@@ -85,7 +87,12 @@ export function PreFlightSyncDrawer({
     }
   }, [preflight?.compositeRequestPreviewJson]);
 
-  const previewJson = preflight?.compositeRequestPreviewJson ?? '';
+  const previewJson = useMemo(() => {
+    if (preview) {
+      return JSON.stringify(preview, null, 2);
+    }
+    return preflight?.compositeRequestPreviewJson ?? '';
+  }, [preview, preflight?.compositeRequestPreviewJson]);
   const validationErrors = preflight?.validationErrors ?? [];
   const hasValidationErrors = validationErrors.length > 0;
   const canPush = Boolean(
@@ -95,13 +102,28 @@ export function PreFlightSyncDrawer({
   const validationPassed = validationIssueCount === 0 && isProfileCompleted;
 
   async function copyPreview() {
+    if (!previewJson) return;
     try {
       await navigator.clipboard.writeText(previewJson);
       setCopied(true);
+      showToast('Copied full Salesforce compositeRequest JSON payload.', TOAST_VARIANT.SUCCESS);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setPreflightError('Could not copy the Composite JSON preview. Check clipboard permissions and try again.');
     }
+  }
+
+  function downloadPreviewJson() {
+    if (!previewJson) return;
+    const safeSlug = (entityDisplayName || entityType)
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9]+/g, '-')
+      .replaceAll(/^-|-$/g, '');
+    downloadTextFile(
+      `medisync-composite-preflight-${safeSlug || entityType}.json`,
+      previewJson,
+      'application/json;charset=utf-8;',
+    );
   }
 
   return (
@@ -109,6 +131,7 @@ export function PreFlightSyncDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title="Salesforce Pre-Flight & Push"
+      widthClassName="max-w-5xl"
       headerBadge={(
         <StatusBadge
           variant={preflight ? BADGE_VARIANT.VERIFIED : BADGE_VARIANT.INFO}
@@ -116,7 +139,7 @@ export function PreFlightSyncDrawer({
         />
       )}
       footer={(
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex w-full items-center justify-between gap-3">
           <Button type="button" variant={BUTTON_VARIANT.SECONDARY} size={BUTTON_SIZE.MD} onClick={onClose}>
             Cancel
           </Button>
@@ -210,13 +233,18 @@ export function PreFlightSyncDrawer({
             </section>
 
             <section className="rounded-lg border border-border-subtle p-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-label text-label-lg">Composite JSON preview</h2>
-                <Button type="button" variant={BUTTON_VARIANT.SECONDARY} size={BUTTON_SIZE.SM} leftIcon={<Copy className="size-4" />} onClick={() => void copyPreview()}>
-                  {copied ? 'Copied' : 'Copy'}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-label text-label-lg">Complete Composite JSON payload (v59.0)</h2>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant={BUTTON_VARIANT.SECONDARY} size={BUTTON_SIZE.SM} disabled={!previewJson} leftIcon={<Copy className="size-4" />} onClick={() => void copyPreview()}>
+                    {copied ? 'Copied JSON' : 'Copy JSON'}
+                  </Button>
+                  <Button type="button" variant={BUTTON_VARIANT.SECONDARY} size={BUTTON_SIZE.SM} disabled={!previewJson} leftIcon={<Download className="size-4" />} onClick={downloadPreviewJson}>
+                    Download JSON
+                  </Button>
+                </div>
               </div>
-              <pre className="mt-3 max-h-80 overflow-auto rounded bg-surface-subtle p-3 text-body-xs">{previewJson}</pre>
+              <pre className="mt-3 max-h-96 overflow-auto rounded-lg border border-border bg-secondary p-3 font-mono text-body-xs text-slate-100">{previewJson}</pre>
               <p className="mt-2 text-body-xs text-on-surface-muted">PDF content is represented by byte-length metadata here; the server attaches Base64 only when dispatching.</p>
             </section>
           </>

@@ -50,13 +50,13 @@ export const CustomCheckbox = forwardRef<HTMLInputElement, CustomCheckboxProps>(
           ref={setRefs}
           type="checkbox"
           disabled={disabled}
-          className="peer sr-only"
+          className="peer absolute inset-0 z-10 m-0 h-full w-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
           {...rest}
         />
         <span
           aria-hidden="true"
           className={[
-            'inline-flex size-4.5 items-center justify-center rounded-checkbox border-checkbox transition-all duration-150',
+            'pointer-events-none inline-flex size-4.5 items-center justify-center rounded-checkbox border-checkbox transition-all duration-150',
             'border-border dark:border-slate-700 bg-surface-input',
             'peer-hover:border-primary dark:peer-hover:border-indigo-500',
             'peer-focus-visible:ring-3 peer-focus-visible:ring-indigo-100 dark:peer-focus-visible:ring-indigo-900',

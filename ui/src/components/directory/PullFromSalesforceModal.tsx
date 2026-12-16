@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { CloudDownload, X } from 'lucide-react';
 import { BUTTON_VARIANT, ENTITY_TYPE, type EntityType } from '../../types/constants';
 import { Button } from '../ui/Button';
@@ -21,7 +22,18 @@ export function PullFromSalesforceModal({
   const [salesforceId, setSalesforceId] = useState<string>('');
   const [validationError, setValidationError] = useState<string>('');
 
-  if (!isOpen) {
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
@@ -45,16 +57,21 @@ export function PullFromSalesforceModal({
     onClose();
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 bg-surface-dark/40 flex items-center justify-center p-md"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-subtle flex items-center justify-center p-4 sm:p-6"
     >
       <form
         onSubmit={handleFormSubmit}
-        className="w-full max-w-115 bg-surface border border-border-subtle rounded-lg p-lg shadow-overlay flex flex-col gap-md"
+        className="w-[min(42rem,calc(100vw-2rem))] shrink-0 max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-xl p-6 shadow-overlay flex flex-col gap-md"
         noValidate
       >
         <header className="flex items-center justify-between gap-sm">
@@ -122,6 +139,7 @@ export function PullFromSalesforceModal({
           </Button>
         </footer>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

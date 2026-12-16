@@ -19,37 +19,3 @@ dotnet user-secrets set "Salesforce:Password" "REPLACE_WITH_LOCAL_VALUE" --proje
 
 we can build one ai tool to extract that PSV file and we can append in our Practitioner or organization page and then we can add remaining details which are all missing just like how we had the button that pull the salesforce like that we had we can have one upload button to upload the psv document data from that we can extract and append the details in to our practitioner pages similarly we can do the same for the organization as well in their pages. 
 this is our next plan 
-
-# Task: Fix MediSync CRM UI Modals/Toasts, DataTable Selection & Selected Export, Document Vault Count, Super Admin Backup/Audit Log Deletion, Pre-Flight Full Composite JSON Preview, & Postman Collection in D:\Project\MediSync CRM
-
-Apply all fixes across `src/Modules/`, `src/MediSync.Host/`, `ui/`, and the Postman collection in `D:\Project\MediSync CRM` (leaving `notes and checklists.txt` untouched):
-
-## 1. Fix Toast Notifications & Convert Right-Side Drawers/Popups to Centered Large Modals
-* **Toast / Alert Visibility:** Fix toast notification positioning, `z-index`, and viewport clipping across the app so success/error/info toasts (including post-sync success notifications and details) always display cleanly inside the visible viewport without clipping or disappearing off-edge.
-* **Centered Large Modals:** Refactor right-side slide-over drawers and popups—including **Pre-Flight Sync & ChangeLog**, Practitioner & Organization forms/modals, **Add Picklist Item**, **Add Credentialing Team Member**, and other modal popups—to open as **centered, spacious modals** (`max-w-5xl` / wide responsive modal dialog with clean internal scrolling, clear visual hierarchy, and accessible close/backdrop handling) instead of narrow right-side panels.
-
-## 2. Fix DataTable Row Selection & "Export Selected" Across All Tables
-* Enable row selection checkboxes (`Select All` + per-row checkboxes) on data tables that currently lack them, including:
-  * **Activity Audit Trail**
-  * **Master Data**
-  * **Users & Role-Based Access Control**
-  * **SQL Server Database Backup & Restore**
-* Fix any blocked/disabled (`not-allowed` / `disabled`) checkbox state or broken selection wiring on **Practitioners**, **Organizations**, **Document Vault**, and **Salesforce Sync Queue**.
-* Ensure export actions (CSV / JSON / Manifest) export **only the selected rows** when one or more rows are selected (and clearly indicate selected count vs. all/filtered rows, with a clear message if no rows are selected when a "selected-only" export is triggered).
-
-## 3. Fix `${totalCount} files` Literal Bug in Document Vault
-* In `DocumentVaultPage.tsx`, fix the badge next to **Document Vault** that currently renders literal `${totalCount} files` so it interpolates the actual document count (`{totalCount} files` / `{totalCount} file` matching the active total count).
-
-## 4. Super Admin Delete for DB Backups & Activity Log History
-* **Database Backups Delete (`Super Admin` only):** Add backend (`DELETE` endpoint + RBAC policy check for `Super Admin`) and UI delete action (with confirmation modal) on **SQL Server Database Backup & Restore** so a `Super Admin` can delete older backup history records and their `.bak` files while keeping newer snapshots.
-* **Activity Log History Delete (`Super Admin` only):** Add backend (`DELETE` endpoint restricted strictly to `Super Admin`, with an immutable audit entry recording the purge/deletion action) and UI delete/purge controls (with confirmation modal) on **Activity Audit Trail** so a `Super Admin` can prune old activity logs to keep the database lightweight while non-Super-Admin roles cannot access or invoke deletion.
-
-## 5. Include Complete Salesforce Composite JSON Payload in Pre-Flight Sync & ChangeLog Preview
-* In the **Complete_ChangeLog__c & v59.0 Payload Preview** section of the Pre-Flight Sync & ChangeLog modal, display **both** the metadata/change-log summary **and** the complete `compositeRequest` JSON payload structure (`allOrNone`, `compositeRequest` array with `GET`, `PATCH updateCredentialingProfile` including `Complete_ChangeLog__c`, `Education__c` / `PLC*`, `credFile*`, PSV record, and `psvFile*` subrequests) with copy and download-JSON actions so the full payload can be reviewed and saved for future reference.
-
-## 6. Update Postman Collection with Current Endpoints & Payloads
-* Locate the Postman collection file(s) in the repository (or create/update the MediSync CRM Postman collection JSON in the repo) with all current `MediSync.Host` endpoints (Practitioners, Organizations, Documents, Salesforce Sync Queue / Pre-Flight / Metadata / `ContentVersion` picklist discovery, Activity Audit, Master Data, Users & RBAC, and Database Backup & Restore) and up-to-date request/response JSON bodies.
-
-## 7. Verification
-1. Stop any running `MediSync.Host` / `MediSync.AppHost` process if needed before running .NET build/test commands.
-2. Run `npx tsc --noEmit` & `npm run build` in `ui/`, plus `dotnet build MediSync.slnx` and `dotnet test MediSync.slnx` — confirm 0 errors and all tests passing.

@@ -314,12 +314,38 @@ public sealed class AuditModuleApi(
             .OrderBy(activityEvent => activityEvent.SequenceNumber)
             .ToListAsync(cancellationToken);
 
+        var authorizedBridges = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in orderedRows)
+        {
+            if (row.Action == AuditAction.AuditLogsPurged && row.BeforeAfterDiff is { Count: > 0 })
+            {
+                var recomputedPurgeRowHash = AuditHashChainCalculator.ComputeEntityHash(row);
+                if (!string.Equals(row.CurrentRowHash, recomputedPurgeRowHash, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                foreach (var diff in row.BeforeAfterDiff)
+                {
+                    if (string.Equals(diff.FieldPath, "AuthorizedChainBridge", StringComparison.Ordinal) &&
+                        !string.IsNullOrWhiteSpace(diff.AfterValue))
+                    {
+                        authorizedBridges.Add(diff.AfterValue);
+                    }
+                }
+            }
+        }
+
         var expectedPreviousHash = AuditHashChainCalculator.GenesisHash;
         long verifiedCount = 0;
 
         foreach (var row in orderedRows)
         {
-            if (!string.Equals(row.PreviousRowHash, expectedPreviousHash, StringComparison.Ordinal))
+            var bridgeToken = $"{row.SequenceNumber.ToString(CultureInfo.InvariantCulture)}:{row.PreviousRowHash}";
+            var isExpectedLink = string.Equals(row.PreviousRowHash, expectedPreviousHash, StringComparison.Ordinal)
+                || authorizedBridges.Contains(bridgeToken);
+
+            if (!isExpectedLink)
             {
                 return Result.Success(new AuditChainVerificationResponse(
                     IsValid: false,
@@ -344,6 +370,164 @@ public sealed class AuditModuleApi(
             IsValid: true,
             VerifiedCount: verifiedCount,
             BrokenAtSequenceNumber: null));
+    }
+
+    public async Task<Result<PurgeAuditLogsResponse>> PurgeAuditLogsAsync(
+        PurgeAuditLogsRequest request,
+        AuditActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Error.Validation(
+                "ActivityAudit.PurgeReasonRequired",
+                "A mandatory purge reason is required for audit compliance.");
+        }
+
+        var hasCutoff = request.OlderThanUtc.HasValue;
+        var hasIds = request.EventIds is { Count: > 0 };
+        if (!hasCutoff && !hasIds)
+        {
+            return Error.Validation(
+                "ActivityAudit.PurgeCriteriaRequired",
+                "Specify either a cutoff date (OlderThanUtc) or one or more EventIds to purge.");
+        }
+
+        var trimmedReason = request.Reason.Trim();
+        var normalizedCutoffUtc = request.OlderThanUtc.HasValue
+            ? (request.OlderThanUtc.Value.Kind == DateTimeKind.Utc
+                ? request.OlderThanUtc.Value
+                : request.OlderThanUtc.Value.ToUniversalTime())
+            : (DateTime?)null;
+        var targetIdSet = request.EventIds is { Count: > 0 }
+            ? request.EventIds.ToHashSet()
+            : null;
+
+        await AppendGate.WaitAsync(cancellationToken);
+        try
+        {
+            var allEvents = await dbContext.ActivityEvents
+                .OrderBy(activityEvent => activityEvent.SequenceNumber)
+                .ToListAsync(cancellationToken);
+
+            var toDelete = allEvents
+                .Where(activityEvent =>
+                    (normalizedCutoffUtc.HasValue && activityEvent.TimestampUtc < normalizedCutoffUtc.Value) ||
+                    (targetIdSet is not null && targetIdSet.Contains(activityEvent.EventId)))
+                .ToList();
+
+            if (toDelete.Count == 0)
+            {
+                return Error.Validation(
+                    "ActivityAudit.NoMatchingEvents",
+                    "No activity log events matched the specified purge criteria.");
+            }
+
+            var deleteIds = toDelete.Select(e => e.EventId).ToHashSet();
+            var remaining = allEvents
+                .Where(e => !deleteIds.Contains(e.EventId))
+                .ToList();
+
+            var purgeDiffs = new List<AuditFieldDiff>
+            {
+                new()
+                {
+                    FieldPath = "PurgedCount",
+                    FieldLabel = "Purged Events Count",
+                    BeforeValue = allEvents.Count.ToString(CultureInfo.InvariantCulture),
+                    AfterValue = remaining.Count.ToString(CultureInfo.InvariantCulture),
+                },
+                new()
+                {
+                    FieldPath = "PurgeCriteria",
+                    FieldLabel = "Purge Criteria",
+                    BeforeValue = string.Empty,
+                    AfterValue = normalizedCutoffUtc.HasValue
+                        ? $"OlderThanUtc < {normalizedCutoffUtc.Value:O}"
+                        : $"Selected EventIds ({toDelete.Count})",
+                },
+            };
+
+            if (remaining.Count > 0 &&
+                !string.Equals(remaining[0].PreviousRowHash, AuditHashChainCalculator.GenesisHash, StringComparison.Ordinal))
+            {
+                purgeDiffs.Add(new AuditFieldDiff
+                {
+                    FieldPath = "AuthorizedChainBridge",
+                    FieldLabel = $"Retained Chain Start #{remaining[0].SequenceNumber}",
+                    BeforeValue = "Purged",
+                    AfterValue = $"{remaining[0].SequenceNumber.ToString(CultureInfo.InvariantCulture)}:{remaining[0].PreviousRowHash}",
+                });
+            }
+
+            for (var index = 1; index < remaining.Count; index++)
+            {
+                if (!string.Equals(remaining[index].PreviousRowHash, remaining[index - 1].CurrentRowHash, StringComparison.Ordinal))
+                {
+                    purgeDiffs.Add(new AuditFieldDiff
+                    {
+                        FieldPath = "AuthorizedChainBridge",
+                        FieldLabel = $"Retained Chain Bridge #{remaining[index].SequenceNumber}",
+                        BeforeValue = "Purged",
+                        AfterValue = $"{remaining[index].SequenceNumber.ToString(CultureInfo.InvariantCulture)}:{remaining[index].PreviousRowHash}",
+                    });
+                }
+            }
+
+            dbContext.ActivityEvents.RemoveRange(toDelete);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            var previousRowHash = remaining.Count > 0
+                ? remaining[^1].CurrentRowHash
+                : AuditHashChainCalculator.GenesisHash;
+
+            var purgeEventId = Guid.NewGuid();
+            var timestampUtc = dateTimeProvider.UtcNow;
+            var displayName = $"Purged {toDelete.Count} Audit Event(s)";
+            var currentRowHash = AuditHashChainCalculator.ComputeRowHash(
+                previousRowHash,
+                purgeEventId,
+                timestampUtc,
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategory.DatabaseMaintenance,
+                AuditAction.AuditLogsPurged,
+                "ActivityAudit",
+                purgeEventId,
+                displayName,
+                trimmedReason,
+                purgeDiffs);
+
+            var purgeAuditEntity = ActivityEventEntity.Create(
+                purgeEventId,
+                timestampUtc,
+                actorContext.ActorUserId,
+                actorContext.ActorEmail,
+                actorContext.ActorRoleSnapshot,
+                actorContext.ClientIp,
+                actorContext.CorrelationId,
+                AuditCategory.DatabaseMaintenance,
+                AuditAction.AuditLogsPurged,
+                "ActivityAudit",
+                purgeEventId,
+                displayName,
+                trimmedReason,
+                purgeDiffs,
+                previousRowHash,
+                currentRowHash);
+
+            dbContext.ActivityEvents.Add(purgeAuditEntity);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            return Result.Success(new PurgeAuditLogsResponse(toDelete.Count, purgeEventId));
+        }
+        finally
+        {
+            AppendGate.Release();
+        }
     }
 
     public async Task<Result<byte[]>> ExportFilteredCsvAsync(

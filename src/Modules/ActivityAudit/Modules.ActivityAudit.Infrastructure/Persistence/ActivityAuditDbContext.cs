@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
 namespace Modules.ActivityAudit.Infrastructure.Persistence;
 
 public sealed class ActivityAuditDbContext(
@@ -97,9 +99,32 @@ public sealed class ActivityAuditDbContext(
                 .IsFixedLength()
                 .IsRequired();
 
-            entityBuilder.ComplexCollection(
-                activityEvent => activityEvent.BeforeAfterDiff,
-                diffBuilder => diffBuilder.ToJson());
+            if (Database.IsRelational())
+            {
+                entityBuilder.ComplexCollection(
+                    activityEvent => activityEvent.BeforeAfterDiff,
+                    diffBuilder => diffBuilder.ToJson());
+            }
+            else
+            {
+                var diffsComparer = new ValueComparer<List<AuditFieldDiff>>(
+                    (left, right) =>
+                        JsonSerializer.Serialize(left, (JsonSerializerOptions?)null) ==
+                        JsonSerializer.Serialize(right, (JsonSerializerOptions?)null),
+                    diffs => JsonSerializer.Serialize(diffs, (JsonSerializerOptions?)null)
+                        .GetHashCode(StringComparison.Ordinal),
+                    diffs => JsonSerializer.Deserialize<List<AuditFieldDiff>>(
+                        JsonSerializer.Serialize(diffs, (JsonSerializerOptions?)null),
+                        (JsonSerializerOptions?)null) ?? new List<AuditFieldDiff>());
+
+                entityBuilder.Property(activityEvent => activityEvent.BeforeAfterDiff)
+                    .HasConversion(
+                        diffs => JsonSerializer.Serialize(diffs, (JsonSerializerOptions?)null),
+                        json => string.IsNullOrEmpty(json)
+                            ? new List<AuditFieldDiff>()
+                            : JsonSerializer.Deserialize<List<AuditFieldDiff>>(json, (JsonSerializerOptions?)null) ?? new List<AuditFieldDiff>(),
+                        diffsComparer);
+            }
         });
 
         modelBuilder.Entity<DatabaseBackupHistoryEntity>(entityBuilder =>

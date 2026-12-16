@@ -409,8 +409,18 @@ export function DocumentVaultPage() {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }
 
-  function handleExportCsv() {
-    exportRecordsAsCsv('medisync-document-vault.csv', filteredDocuments, [
+  const selectedDocuments = useMemo(
+    () => filteredDocuments.filter((doc) => Boolean(rowSelection[doc.id])),
+    [filteredDocuments, rowSelection],
+  );
+
+  function exportDocumentsCsv(records: readonly VaultDocumentRecord[], isSelectedOnly = false) {
+    if (isSelectedOnly && records.length === 0) {
+      showToast('Select one or more documents to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    exportRecordsAsCsv('medisync-document-vault.csv', records, [
       { key: 'fileName', header: 'File Name' },
       { key: 'ucDocumentType', header: 'Document Type' },
       { key: 'ownerEntityType', header: 'Entity Type' },
@@ -422,13 +432,32 @@ export function DocumentVaultPage() {
       { key: 'sha256Short', header: 'SHA-256' },
     ]);
     setIsExportPopoverOpen(false);
-    showToast(`Exported ${filteredDocuments.length} documents to CSV.`, TOAST_VARIANT.SUCCESS);
+    showToast(
+      `Exported ${records.length} ${selectedDocuments.length > 0 ? 'selected ' : ''}document(s) to CSV.`,
+      TOAST_VARIANT.SUCCESS,
+    );
+  }
+
+  function exportDocumentsJson(records: readonly VaultDocumentRecord[], isSelectedOnly = false) {
+    if (isSelectedOnly && records.length === 0) {
+      showToast('Select one or more documents to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    exportRecordsAsJson('medisync-document-vault.json', records);
+    setIsExportPopoverOpen(false);
+    showToast(
+      `Exported ${records.length} ${selectedDocuments.length > 0 ? 'selected ' : ''}document(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
+  }
+
+  function handleExportCsv() {
+    exportDocumentsCsv(selectedDocuments.length > 0 ? selectedDocuments : filteredDocuments);
   }
 
   function handleExportJson() {
-    exportRecordsAsJson('medisync-document-vault.json', filteredDocuments);
-    setIsExportPopoverOpen(false);
-    showToast(`Exported ${filteredDocuments.length} documents to JSON.`, TOAST_VARIANT.SUCCESS);
+    exportDocumentsJson(selectedDocuments.length > 0 ? selectedDocuments : filteredDocuments);
   }
 
   function handleUploadNewFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -627,7 +656,6 @@ export function DocumentVaultPage() {
                   leftIcon={<Eye className="size-3.5" aria-hidden="true" />}
                   onClick={() => setPreviewDocId(doc.id)}
                 >
-                  Preview
                 </Button>
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
@@ -636,7 +664,6 @@ export function DocumentVaultPage() {
                   disabled={!canUpload || doc.isSuperseded}
                   onClick={() => setRenewDocId(doc.id)}
                 >
-                  Renew / Replace
                 </Button>
                 <button
                   type="button"
@@ -698,7 +725,7 @@ export function DocumentVaultPage() {
             </h1>
             <StatusBadge
               variant={BADGE_VARIANT.INFO}
-              label={`$              {totalCount} files`}
+              label={`${totalCount} ${totalCount === 1 ? 'file' : 'files'}`}
               isTabular
             />
           </div>
@@ -714,7 +741,9 @@ export function DocumentVaultPage() {
             leftIcon={<Download className="size-4" aria-hidden="true" />}
             onClick={handleExportCsv}
           >
-            Export Manifest
+            {selectedDocuments.length > 0
+              ? `Export Manifest (${selectedDocuments.length} selected)`
+              : 'Export Manifest'}
           </Button>
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
@@ -875,15 +904,15 @@ export function DocumentVaultPage() {
                   setIsExportPopoverOpen((prev) => !prev);
                 }}
               >
-                Export
+                {selectedDocuments.length > 0 ? `Export (${selectedDocuments.length} selected)` : 'Export'}
               </Button>
 
               <AnchoredPortalMenu
                 isOpen={isExportPopoverOpen}
                 onClose={() => setIsExportPopoverOpen(false)}
                 anchorRef={exportMenuRef}
-                minWidth={180}
-                estimatedHeight={110}
+                minWidth={230}
+                estimatedHeight={150}
                 className="py-xs flex flex-col"
               >
                 <button
@@ -891,15 +920,31 @@ export function DocumentVaultPage() {
                   onClick={handleExportCsv}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered CSV
+                  {selectedDocuments.length > 0
+                    ? `Export Selected CSV (${selectedDocuments.length})`
+                    : `Export Filtered CSV (${filteredDocuments.length})`}
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered JSON
+                  {selectedDocuments.length > 0
+                    ? `Export Selected JSON (${selectedDocuments.length})`
+                    : `Export Filtered JSON (${filteredDocuments.length})`}
                 </button>
+                {selectedDocuments.length === 0 && (
+                  <>
+                    <div className="my-xs border-t border-border-subtle" />
+                    <button
+                      type="button"
+                      onClick={() => exportDocumentsCsv(selectedDocuments, true)}
+                      className="px-md py-sm text-left text-body-sm text-on-surface-muted hover:bg-surface-subtle"
+                    >
+                      Export Selected Only (0 selected)
+                    </button>
+                  </>
+                )}
               </AnchoredPortalMenu>
             </div>
           </div>
@@ -1263,14 +1308,14 @@ export function DocumentVaultPage() {
         }}
       />
 
-      {/* Upload New Document Drawer */}
+      {/* Upload New Document Modal */}
       <SlideOverDrawer
         isOpen={isUploadDrawerOpen}
         onClose={() => setIsUploadDrawerOpen(false)}
         title="Upload Credentialing Document"
-        widthClassName="w-115"
+        widthClassName="max-w-4xl"
         footer={
-          <div className="flex items-center justify-end gap-sm">
+          <div className="flex w-full items-center justify-end gap-sm">
             <Button
               variant={BUTTON_VARIANT.SECONDARY}
               onClick={() => setIsUploadDrawerOpen(false)}
@@ -1287,7 +1332,7 @@ export function DocumentVaultPage() {
           </div>
         }
       >
-        <div className="flex flex-col gap-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
           <CustomSelect
             label="Owner Entity Type"
             searchable={false}
@@ -1345,7 +1390,7 @@ export function DocumentVaultPage() {
             onChange={(nextDate) => setUploadExpirationDate(nextDate)}
           />
 
-          <div className="flex flex-col gap-xs">
+          <div className="flex flex-col gap-xs md:col-span-2">
             <span className="font-label text-label-lg text-on-surface">
               Select PDF File
             </span>

@@ -159,7 +159,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             aria-live="polite"
             aria-label="Notifications"
-            className="fixed top-4 right-4 z-50 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+            className="fixed top-4 right-4 z-[10000] flex flex-col gap-2 w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto pointer-events-none"
           >
             {toasts.map((toast) => {
               const style = TOAST_VARIANT_STYLES[toast.variant];
@@ -173,16 +173,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   key={toast.id}
                   role={toast.variant === 'error' ? 'alert' : 'status'}
                   className={[
-                    'pointer-events-auto relative overflow-hidden rounded-lg border shadow-overlay backdrop-blur-sm animate-toast-in',
+                    'pointer-events-auto relative min-w-0 overflow-hidden rounded-lg border shadow-overlay backdrop-blur-sm animate-toast-in',
                     style.containerClass,
                   ].join(' ')}
                 >
-                  <div className="flex items-start gap-2.5 px-3.5 py-3">
+                  <div className="flex items-start gap-2.5 px-3.5 py-3 min-w-0">
                     <Icon
                       className={`size-4.5 shrink-0 mt-0.5 ${style.iconClass}`}
                       aria-hidden="true"
                     />
-                    <p className="flex-1 font-body text-body-sm font-medium leading-snug">
+                    <p className="flex-1 min-w-0 font-body text-body-sm font-medium leading-snug break-words whitespace-pre-wrap">
                       {toast.message}
                     </p>
                     <button

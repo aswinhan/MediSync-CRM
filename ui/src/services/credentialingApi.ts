@@ -553,6 +553,28 @@ export function formatSalesforcePushError(
     : `${prefix}: ${baseMessage}`;
 }
 
+export function formatSalesforcePushSuccess(
+  entityLabel: string,
+  pushResult: BackendSalesforcePushResponse,
+): string {
+  const details: string[] = [];
+  if (pushResult.salesforceProfileId) {
+    details.push(`Profile ${pushResult.salesforceProfileId}`);
+  }
+  if (pushResult.totalSubrequests > 0) {
+    details.push(`${pushResult.totalSubrequests} subrequest(s)`);
+  }
+  const uploadedDocsCount = pushResult.documentToContentVersionIdMap
+    ? Object.keys(pushResult.documentToContentVersionIdMap).length
+    : 0;
+  if (uploadedDocsCount > 0) {
+    details.push(`${uploadedDocsCount} PDF(s) synced`);
+  }
+  return details.length > 0
+    ? `Synced ${entityLabel} to Salesforce (${details.join(' • ')}).`
+    : `Synced ${entityLabel} to Salesforce successfully.`;
+}
+
 export function normalizeProfileStatusLabel(
   rawValue: number | string | null | undefined,
 ): ProfileStatus {

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import { Button, StatusBadge } from '../../components/ui';
 import { BADGE_VARIANT, BUTTON_VARIANT } from '../../types/constants';
@@ -49,7 +50,7 @@ export function RestoreConfirmModal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isSubmitting, onClose]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
@@ -57,14 +58,19 @@ export function RestoreConfirmModal({
   const isPhraseMatched =
     typedPhrase.trim().toUpperCase() === normalizedExpected.toUpperCase();
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 bg-surface-dark/55 backdrop-blur-subtle flex items-center justify-center p-md"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-subtle flex items-center justify-center p-4 sm:p-6"
     >
-      <div className="w-full max-w-136 bg-surface border border-border-subtle rounded-lg p-lg shadow-overlay flex flex-col gap-md">
+      <div className="w-[min(42rem,calc(100vw-2rem))] shrink-0 max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-xl p-6 shadow-overlay flex flex-col gap-md">
         <header className="flex items-start justify-between gap-sm">
           <div className="flex items-center gap-sm">
             <div className="size-9 rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">
@@ -173,6 +179,7 @@ export function RestoreConfirmModal({
           </Button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

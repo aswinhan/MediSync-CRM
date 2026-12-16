@@ -242,6 +242,41 @@ export interface RestoreDatabaseBackupRequest {
   reason: string;
 }
 
+export interface PurgeAuditLogsRequest {
+  olderThanUtc?: string | null;
+  eventIds?: string[] | null;
+  reason: string;
+}
+
+export interface PurgeAuditLogsResponse {
+  deletedCount: number;
+  purgeAuditEventId: string;
+}
+
+export interface DeleteDatabaseBackupRequest {
+  reason: string;
+  deleteFile: boolean;
+}
+
+export interface DeleteDatabaseBackupResponse {
+  deletedId: string;
+  fileName: string;
+  fileDeleted: boolean;
+  auditEventId: string | null;
+}
+
+export interface BulkDeleteDatabaseBackupsRequest {
+  ids: string[];
+  reason: string;
+  deleteFiles: boolean;
+}
+
+export interface BulkDeleteDatabaseBackupsResponse {
+  deletedCount: number;
+  filesDeletedCount: number;
+  auditEventId: string | null;
+}
+
 export function formatSalesforceDispatchTier(tier: string | number): string {
   const normalized = String(tier).toLowerCase();
   if (normalized === '2' || normalized.includes('graph')) return 'Tier 3: Composite Graph';
@@ -345,6 +380,9 @@ export const moduleApi = {
   exportAudit(params: Record<string, string | number | undefined>) {
     return apiClient.downloadBlob(`/api/v1/audit/export${queryString(params)}`);
   },
+  purgeAuditLogs(body: PurgeAuditLogsRequest) {
+    return apiClient.delete<PurgeAuditLogsResponse>('/api/v1/audit', body);
+  },
   getDatabaseBackupSummary() {
     return apiClient.get<DatabaseBackupSummaryDto>('/api/v1/admin/database-backup/summary');
   },
@@ -365,5 +403,11 @@ export const moduleApi = {
   },
   downloadDatabaseBackup(id: string) {
     return apiClient.downloadBlob(`/api/v1/admin/database-backup/${encodeURIComponent(id)}/download`);
+  },
+  deleteDatabaseBackup(id: string, body: DeleteDatabaseBackupRequest) {
+    return apiClient.delete<DeleteDatabaseBackupResponse>(`/api/v1/admin/database-backup/${encodeURIComponent(id)}`, body);
+  },
+  bulkDeleteDatabaseBackups(body: BulkDeleteDatabaseBackupsRequest) {
+    return apiClient.delete<BulkDeleteDatabaseBackupsResponse>('/api/v1/admin/database-backup/bulk', body);
   },
 };

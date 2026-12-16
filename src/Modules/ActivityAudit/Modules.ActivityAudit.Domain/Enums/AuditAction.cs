@@ -29,4 +29,6 @@ public enum AuditAction
     BackupFailed = 24,
     DatabaseRestored = 25,
     RestoreFailed = 26,
+    BackupDeleted = 27,
+    AuditLogsPurged = 28,
 }

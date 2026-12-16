@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import { BADGE_VARIANT, BUTTON_VARIANT } from '../../types/constants';
 import { Button } from './Button';
@@ -59,21 +60,30 @@ function ConfirmDeleteDialogContent({
     await onConfirm(trimmedReason);
   }
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 bg-surface-dark/45 flex items-center justify-center p-md"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-subtle flex items-center justify-center p-4 sm:p-6"
     >
-      <div className="w-full max-w-128 bg-surface border border-border-subtle rounded-lg p-lg shadow-overlay flex flex-col gap-md">
+      <div className="w-[min(42rem,calc(100vw-2rem))] shrink-0 max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-xl p-6 shadow-overlay flex flex-col gap-md">
         <header className="flex items-start justify-between gap-sm">
           <div className="flex items-center gap-sm">
             <div className="size-9 rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">
               <ShieldAlert className="size-5" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-sm">
+              <div className="flex flex-wrap items-center gap-sm">
                 <h2 id={titleId} className="font-headline text-headline-md text-on-surface">
                   {title}
                 </h2>
@@ -130,7 +140,7 @@ function ConfirmDeleteDialogContent({
               }
             }}
             placeholder="Document why this credentialing record is being removed (e.g., Duplicate NPI entry created in error)..."
-            className="p-md rounded-md border border-border bg-surface text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle"
+            className="w-full p-md rounded-md border border-border bg-surface text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle"
           />
           {validationError ? (
             <p role="alert" className="font-body text-body-sm text-error">
@@ -160,7 +170,8 @@ function ConfirmDeleteDialogContent({
           </Button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

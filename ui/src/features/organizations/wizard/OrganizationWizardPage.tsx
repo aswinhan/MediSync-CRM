@@ -17,6 +17,7 @@ import { ApiError, extractApiErrorMessage } from '../../../services/apiClient';
 import {
   credentialingApi,
   formatSalesforcePushError,
+  formatSalesforcePushSuccess,
   isSalesforcePushFailure,
   type BackendOrganizationDetailDto,
 } from '../../../services/credentialingApi';
@@ -373,10 +374,12 @@ export function OrganizationWizardPage() {
         );
       } else {
         setIsSyncDrawerOpen(false);
-        showToast(
-          'Organization profile synced to Salesforce successfully.',
-          TOAST_VARIANT.SUCCESS,
-        );
+        const displayName =
+          watchedValues.legalOrganizationName?.trim() || 'Organization profile';
+        showToast(formatSalesforcePushSuccess(displayName, pushResult), {
+          variant: TOAST_VARIANT.SUCCESS,
+          durationMs: 6000,
+        });
       }
     } catch (error) {
       const formattedError = extractApiErrorMessage(error, 'Salesforce sync failed.');

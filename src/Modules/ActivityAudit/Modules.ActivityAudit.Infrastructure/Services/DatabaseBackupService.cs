@@ -455,6 +455,185 @@ public sealed class DatabaseBackupService(
             historyEntry.FileName));
     }
 
+    public async Task<Result<DeleteDatabaseBackupResponse>> DeleteBackupAsync(
+        Guid id,
+        DeleteDatabaseBackupRequest request,
+        DatabaseBackupActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Error.Validation(
+                "DatabaseBackup.ReasonRequired",
+                "A mandatory deletion reason is required for audit compliance.");
+        }
+
+        var trimmedReason = request.Reason.Trim();
+        var entity = await dbContext.DatabaseBackupHistory
+            .SingleOrDefaultAsync(entry => entry.Id == id, cancellationToken);
+
+        if (entity is null)
+        {
+            return Error.NotFound(
+                "DatabaseBackup.HistoryNotFound",
+                $"Backup history entry '{id}' was not found.");
+        }
+
+        var allowedRoots = await GetAllowedBackupRootsAsync(cancellationToken);
+        var fileDeleted = false;
+        var filePathToDelete = entity.FilePath;
+        var fileName = entity.FileName;
+
+        dbContext.DatabaseBackupHistory.Remove(entity);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (request.DeleteFile && !string.IsNullOrWhiteSpace(filePathToDelete))
+        {
+            fileDeleted = await TryDeleteUnreferencedBackupFileAsync(
+                filePathToDelete,
+                allowedRoots,
+                cancellationToken);
+        }
+
+        var auditSnapshot = JsonSerializer.Serialize(new
+        {
+            DeletedId = id,
+            FileName = fileName,
+            FilePath = filePathToDelete,
+            FileDeleted = fileDeleted,
+            Operation = entity.Operation.ToString(),
+            Status = entity.Status.ToString(),
+        });
+
+        var auditEventId = await RecordBackupAuditAsync(
+            actorContext,
+            AuditActionCode.BackupDeleted,
+            id,
+            fileName,
+            trimmedReason,
+            auditSnapshot,
+            cancellationToken);
+
+        return Result.Success(new DeleteDatabaseBackupResponse(
+            id,
+            fileName,
+            fileDeleted,
+            auditEventId));
+    }
+
+    public async Task<Result<BulkDeleteDatabaseBackupsResponse>> BulkDeleteBackupsAsync(
+        BulkDeleteDatabaseBackupsRequest request,
+        DatabaseBackupActorContext actorContext,
+        CancellationToken cancellationToken)
+    {
+        if (request is null || request.Ids is null || request.Ids.Count == 0)
+        {
+            return Error.Validation(
+                "DatabaseBackup.IdsRequired",
+                "Select at least one backup history record to delete.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Error.Validation(
+                "DatabaseBackup.ReasonRequired",
+                "A mandatory deletion reason is required for audit compliance.");
+        }
+
+        var trimmedReason = request.Reason.Trim();
+        var distinctIds = request.Ids.Distinct().ToArray();
+        var entities = await dbContext.DatabaseBackupHistory
+            .Where(entry => distinctIds.Contains(entry.Id))
+            .ToListAsync(cancellationToken);
+
+        if (entities.Count == 0)
+        {
+            return Error.NotFound(
+                "DatabaseBackup.HistoryNotFound",
+                "None of the selected backup history entries were found.");
+        }
+
+        var allowedRoots = await GetAllowedBackupRootsAsync(cancellationToken);
+        var candidateFilePaths = entities
+            .Select(e => e.FilePath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .ToArray();
+
+        var deletedFileNames = entities.Select(e => e.FileName).ToArray();
+        dbContext.DatabaseBackupHistory.RemoveRange(entities);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var filesDeletedCount = 0;
+        if (request.DeleteFiles)
+        {
+            foreach (var filePath in candidateFilePaths)
+            {
+                if (await TryDeleteUnreferencedBackupFileAsync(filePath, allowedRoots, cancellationToken))
+                {
+                    filesDeletedCount++;
+                }
+            }
+        }
+
+        var auditSnapshot = JsonSerializer.Serialize(new
+        {
+            DeletedIds = entities.Select(e => e.Id).ToArray(),
+            DeletedCount = entities.Count,
+            FilesDeletedCount = filesDeletedCount,
+            FileNames = deletedFileNames,
+        });
+
+        var auditEventId = await RecordBackupAuditAsync(
+            actorContext,
+            AuditActionCode.BackupDeleted,
+            entities[0].Id,
+            $"{entities.Count} backup record(s)",
+            trimmedReason,
+            auditSnapshot,
+            cancellationToken);
+
+        return Result.Success(new BulkDeleteDatabaseBackupsResponse(
+            entities.Count,
+            filesDeletedCount,
+            auditEventId));
+    }
+
+    private async Task<bool> TryDeleteUnreferencedBackupFileAsync(
+        string rawFilePath,
+        IReadOnlyList<string> allowedRoots,
+        CancellationToken cancellationToken)
+    {
+        var pathValidation = DatabaseBackupPathValidator.ValidateExistingBackupFilePath(rawFilePath, allowedRoots);
+        if (pathValidation.IsFailure)
+        {
+            return false;
+        }
+
+        var canonicalPath = pathValidation.Value;
+        var pathComparer = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        var remainingPaths = await dbContext.DatabaseBackupHistory
+            .AsNoTracking()
+            .Select(entry => entry.FilePath)
+            .ToListAsync(cancellationToken);
+
+        if (remainingPaths.Any(path => string.Equals(Path.GetFullPath(path), canonicalPath, pathComparer)))
+        {
+            return false;
+        }
+
+        if (!File.Exists(canonicalPath))
+        {
+            return false;
+        }
+
+        File.Delete(canonicalPath);
+        return true;
+    }
+
     private async Task<Result<DatabaseBackupHistoryDto>> ExecuteRestoreCoreAsync(
         string canonicalBackupPath,
         string displayFileName,

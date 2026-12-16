@@ -159,6 +159,18 @@ export function AppShellLayout({
       requiredPermission: PERMISSION_KEY.ORGANIZATION_READ,
     },
     {
+      key: APP_NAV_KEY.SYNC_QUEUE,
+      label: 'Salesforce Sync',
+      to: ROUTE_PATH.SYNC_QUEUE,
+      icon: <RefreshCw className="size-4.5 shrink-0" aria-hidden="true" />,
+      badgeCount: counts.syncQueue,
+      badgeVariant: BADGE_VARIANT.INFO,
+      requiredAnyPermissions: [
+        PERMISSION_KEY.SALESFORCE_PULL,
+        PERMISSION_KEY.SALESFORCE_PUSH,
+      ],
+    },
+    {
       key: APP_NAV_KEY.DOCUMENTS,
       label: 'Document Vault',
       to: ROUTE_PATH.DOCUMENTS,
@@ -170,28 +182,9 @@ export function AppShellLayout({
         PERMISSION_KEY.ORGANIZATION_READ,
       ],
     },
-    {
-      key: APP_NAV_KEY.SYNC_QUEUE,
-      label: 'Salesforce Sync Queue',
-      to: ROUTE_PATH.SYNC_QUEUE,
-      icon: <RefreshCw className="size-4.5 shrink-0" aria-hidden="true" />,
-      badgeCount: counts.syncQueue,
-      badgeVariant: BADGE_VARIANT.INFO,
-      requiredAnyPermissions: [
-        PERMISSION_KEY.SALESFORCE_PULL,
-        PERMISSION_KEY.SALESFORCE_PUSH,
-      ],
-    },
   ];
 
   const adminNavItems: SidebarNavItem[] = [
-    {
-      key: APP_NAV_KEY.ACTIVITY_AUDIT,
-      label: 'Activity Audit',
-      to: ROUTE_PATH.AUDIT,
-      icon: <History className="size-4.5 shrink-0" aria-hidden="true" />,
-      requiredPermission: PERMISSION_KEY.AUDIT_VIEW,
-    },
     {
       key: APP_NAV_KEY.MASTER_DATA,
       label: 'Master Data',
@@ -219,6 +212,13 @@ export function AppShellLayout({
       to: ROUTE_PATH.ADMIN_DATABASE_BACKUP,
       icon: <Database className="size-4.5 shrink-0" aria-hidden="true" />,
       requiredPermission: PERMISSION_KEY.DATABASE_BACKUP_MANAGE,
+    },
+    {
+      key: APP_NAV_KEY.ACTIVITY_AUDIT,
+      label: 'Activity Audit',
+      to: ROUTE_PATH.AUDIT,
+      icon: <History className="size-4.5 shrink-0" aria-hidden="true" />,
+      requiredPermission: PERMISSION_KEY.AUDIT_VIEW,
     },
   ];
 

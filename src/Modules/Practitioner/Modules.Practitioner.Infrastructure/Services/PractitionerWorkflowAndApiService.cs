@@ -172,7 +172,9 @@ public sealed class PractitionerWorkflowAndApiService(
             documentSizesById = docsResult.Value.ToDictionary(doc => doc.DocumentId, doc => doc.SizeBytes);
         }
 
-        return Result.Success(entity.ToDetailDto(documentSizesById));
+        return Result.Success(entity.ToDetailDto(
+            documentSizesById,
+            DateOnly.FromDateTime(dateTimeProvider.UtcNow)));
     }
 
     public async Task<Result<PractitionerDetailDto>> CreateDraftAsync(
@@ -214,7 +216,7 @@ public sealed class PractitionerWorkflowAndApiService(
                 CurrentSnapshotJson: JsonSerializer.Serialize(entity.ProfileDocument)),
             cancellationToken);
 
-        return Result.Success(entity.ToDetailDto());
+        return Result.Success(entity.ToDetailDto(today: today));
     }
 
     public async Task<Result<PractitionerDetailDto>> PatchDraftAsync(
@@ -315,7 +317,7 @@ public sealed class PractitionerWorkflowAndApiService(
                 currentJson),
             cancellationToken);
 
-        return Result.Success(entity.ToDetailDto());
+        return Result.Success(entity.ToDetailDto(today: today));
     }
 
     public async Task<Result<PractitionerDetailDto>> PatchPsvAsync(
@@ -374,7 +376,7 @@ public sealed class PractitionerWorkflowAndApiService(
                 currentJson),
             cancellationToken);
 
-        return Result.Success(entity.ToDetailDto());
+        return Result.Success(entity.ToDetailDto(today: DateOnly.FromDateTime(dateTimeProvider.UtcNow)));
     }
 
     public async Task<Result<PractitionerDetailDto>> CompleteAsync(
@@ -393,7 +395,8 @@ public sealed class PractitionerWorkflowAndApiService(
         }
 
         var decryptedTaxId = taxIdProtector.Unprotect(entity.TaxIdEncrypted);
-        var documentForValidation = entity.ProfileDocument.ToContractDto(decryptedTaxId);
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
+        var documentForValidation = entity.ProfileDocument.ToContractDto(decryptedTaxId, today: today);
 
         var strictValidationResult = await completeValidator.ValidateAsync(
             documentForValidation,
@@ -438,7 +441,7 @@ public sealed class PractitionerWorkflowAndApiService(
                 ]),
             cancellationToken);
 
-        return Result.Success(entity.ToDetailDto());
+        return Result.Success(entity.ToDetailDto(today: today));
     }
 
     public async Task<Result<PractitionerDetailDto>> AmendAsync(
@@ -486,7 +489,7 @@ public sealed class PractitionerWorkflowAndApiService(
                 ]),
             cancellationToken);
 
-        return Result.Success(entity.ToDetailDto());
+        return Result.Success(entity.ToDetailDto(today: DateOnly.FromDateTime(dateTimeProvider.UtcNow)));
     }
 
     public async Task<Result> SoftDeleteAsync(
@@ -550,6 +553,7 @@ public sealed class PractitionerWorkflowAndApiService(
 
         var decryptedTaxId = taxIdProtector.Unprotect(entity.TaxIdEncrypted);
 
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
         return Result.Success(new PractitionerSnapshotForSyncDto(
             entity.Id,
             entity.SalesforceProfileId,
@@ -560,8 +564,8 @@ public sealed class PractitionerWorkflowAndApiService(
             (PractitionerProfileStatusCode)entity.ProfileStatus,
             (PractitionerPsvStatusCode)entity.PsvStatus,
             (PractitionerSyncStatusCode)entity.SyncStatus,
-            entity.ProfileDocument.ToContractDto(decryptedTaxId),
-            entity.LastPublishedSnapshot?.ToContractDto(decryptedTaxId)));
+            entity.ProfileDocument.ToContractDto(decryptedTaxId, today: today),
+            entity.LastPublishedSnapshot?.ToContractDto(decryptedTaxId, today: today)));
     }
 
     public async Task<Result> UpdateSyncOutcomeAsync(
@@ -667,7 +671,8 @@ public sealed class PractitionerWorkflowAndApiService(
 
         if (existingEntity is null)
         {
-            var domainDoc = request.PulledDocument.ToDomainDocument();
+            var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
+            var domainDoc = request.PulledDocument.ToDomainDocument(today);
             domainDoc.SubmissionDetails.SalesforceProfileId = trimmedSfId;
 
             var createdEntity = PractitionerProfileEntity.CreateDraft(
@@ -680,12 +685,13 @@ public sealed class PractitionerWorkflowAndApiService(
             createdEntity.ApplySyncOutcome(PractitionerSyncStatus.Synced, trimmedSfId, domainDoc);
             dbContext.PractitionerProfiles.Add(createdEntity);
             await dbContext.SaveChangesAsync(cancellationToken);
-            return Result.Success(createdEntity.ToDetailDto());
+            return Result.Success(createdEntity.ToDetailDto(today: today));
         }
 
+        var mergedToday = DateOnly.FromDateTime(dateTimeProvider.UtcNow);
         var mergedDoc = MergePulledPractitionerDocument(
             existingEntity.ProfileDocument,
-            request.PulledDocument.ToDomainDocument(),
+            request.PulledDocument.ToDomainDocument(mergedToday),
             trimmedSfId,
             populated);
 
@@ -703,7 +709,7 @@ public sealed class PractitionerWorkflowAndApiService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(existingEntity.ToDetailDto());
+        return Result.Success(existingEntity.ToDetailDto(today: mergedToday));
     }
 
     public async Task<Result<IReadOnlyDictionary<Guid, string>>> GetDisplayNamesByIdsAsync(

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Modules.ActivityAudit.Features.Features.Audit;
 
 public sealed class GetAuditSummaryEndpoint : IApiEndpoint
@@ -222,6 +224,86 @@ public sealed class ExportAuditCsvEndpoint : IApiEndpoint
                 })
             .RequireAuthorization(IdentityPermissionCodes.AuditExport)
             .WithName(nameof(ExportAuditCsvEndpoint))
+            .WithTags("ActivityAudit");
+    }
+}
+
+public sealed class PurgeAuditLogsEndpoint : IApiEndpoint
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public void MapEndpoint(IEndpointRouteBuilder routeBuilder)
+    {
+        routeBuilder.MapDelete(
+                "/audit",
+                async (
+                    [FromQuery] DateTime? olderThanUtc,
+                    [FromQuery] string? reason,
+                    HttpContext httpContext,
+                    IAuditQueryAndExportService auditQueryService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var userPrincipal = httpContext.User;
+                    if (!AuditAuthorizationHelper.TryGetActorUserId(userPrincipal, out var actorUserId))
+                    {
+                        return Results.Unauthorized();
+                    }
+
+                    if (!userPrincipal.IsInRole("SuperAdmin"))
+                    {
+                        return Results.Forbid();
+                    }
+
+                    PurgeAuditLogsRequest? bodyRequest = null;
+                    if (httpContext.Request.ContentLength is > 0 ||
+                        (!string.IsNullOrWhiteSpace(httpContext.Request.ContentType) &&
+                         httpContext.Request.ContentType.Contains("json", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        try
+                        {
+                            bodyRequest = await JsonSerializer.DeserializeAsync<PurgeAuditLogsRequest>(
+                                httpContext.Request.Body,
+                                JsonOptions,
+                                cancellationToken);
+                        }
+                        catch (JsonException)
+                        {
+                            return Result.Failure<PurgeAuditLogsResponse>(
+                                Error.Validation("ActivityAudit.InvalidPayload", "Invalid JSON purge request payload."))
+                                .ToHttpResult();
+                        }
+                    }
+
+                    var effectiveRequest = bodyRequest ?? new PurgeAuditLogsRequest(
+                        olderThanUtc,
+                        null,
+                        reason ?? string.Empty);
+
+                    var actorEmail = userPrincipal.FindFirstValue(ClaimTypes.Email)
+                        ?? userPrincipal.Identity?.Name
+                        ?? "anonymous@medisync.local";
+                    var roles = userPrincipal.FindAll(ClaimTypes.Role)
+                        .Select(claim => claim.Value)
+                        .ToArray();
+                    var roleSnapshot = roles.Length > 0 ? string.Join(", ", roles) : "SuperAdmin";
+                    var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+
+                    var actorContext = new AuditActorContext(
+                        actorUserId,
+                        actorEmail,
+                        roleSnapshot,
+                        clientIp,
+                        httpContext.TraceIdentifier);
+
+                    var result = await auditQueryService.PurgeAuditLogsAsync(
+                        effectiveRequest,
+                        actorContext,
+                        cancellationToken);
+
+                    return result.ToHttpResult();
+                })
+            .RequireAuthorization(policy => policy.RequireRole("SuperAdmin"))
+            .WithName(nameof(PurgeAuditLogsEndpoint))
             .WithTags("ActivityAudit");
     }
 }

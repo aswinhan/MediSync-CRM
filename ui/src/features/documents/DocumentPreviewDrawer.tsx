@@ -97,7 +97,7 @@ export function DocumentPreviewDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={documentRecord.fileName}
-      widthClassName="w-120"
+      widthClassName="max-w-5xl"
       headerBadge={
         <StatusBadge
           variant={

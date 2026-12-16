@@ -166,6 +166,70 @@ public sealed class DatabaseBackupEndpoints : IApiEndpoint
                             enableRangeProcessing: true));
                 })
             .WithName("DownloadDatabaseBackup");
+
+        group.MapDelete(
+                "/{id:guid}",
+                async (
+                    Guid id,
+                    [FromQuery] string? reason,
+                    [FromQuery] bool? deleteFile,
+                    HttpContext httpContext,
+                    IDatabaseBackupService service,
+                    CancellationToken cancellationToken) =>
+                {
+                    if (!httpContext.User.IsInRole("SuperAdmin"))
+                    {
+                        return Results.Forbid();
+                    }
+
+                    DeleteDatabaseBackupRequest? bodyRequest = null;
+                    if (httpContext.Request.ContentLength is > 0 ||
+                        (!string.IsNullOrWhiteSpace(httpContext.Request.ContentType) &&
+                         httpContext.Request.ContentType.Contains("json", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        try
+                        {
+                            bodyRequest = await JsonSerializer.DeserializeAsync<DeleteDatabaseBackupRequest>(
+                                httpContext.Request.Body,
+                                JsonOptions,
+                                cancellationToken);
+                        }
+                        catch (JsonException)
+                        {
+                            return Result.Failure<DeleteDatabaseBackupResponse>(
+                                Error.Validation("DatabaseBackup.InvalidPayload", "Invalid JSON delete request payload."))
+                                .ToHttpResult();
+                        }
+                    }
+
+                    var effectiveRequest = bodyRequest ?? new DeleteDatabaseBackupRequest(
+                        reason ?? string.Empty,
+                        deleteFile ?? true);
+
+                    var actor = ResolveActor(httpContext);
+                    return (await service.DeleteBackupAsync(id, effectiveRequest, actor, cancellationToken)).ToHttpResult();
+                })
+            .RequireAuthorization(policy => policy.RequireRole("SuperAdmin"))
+            .WithName("DeleteDatabaseBackup");
+
+        group.MapDelete(
+                "/bulk",
+                async (
+                    [FromBody] BulkDeleteDatabaseBackupsRequest request,
+                    HttpContext httpContext,
+                    IDatabaseBackupService service,
+                    CancellationToken cancellationToken) =>
+                {
+                    if (!httpContext.User.IsInRole("SuperAdmin"))
+                    {
+                        return Results.Forbid();
+                    }
+
+                    var actor = ResolveActor(httpContext);
+                    return (await service.BulkDeleteBackupsAsync(request, actor, cancellationToken)).ToHttpResult();
+                })
+            .RequireAuthorization(policy => policy.RequireRole("SuperAdmin"))
+            .WithName("BulkDeleteDatabaseBackups");
     }
 
     private static DatabaseBackupActorContext ResolveActor(HttpContext httpContext)

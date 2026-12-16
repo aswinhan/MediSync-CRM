@@ -21,7 +21,7 @@ export function MdHhsGuidelinesDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title="MDHHS Compliance Guidelines"
-      widthClassName="w-110"
+      widthClassName="max-w-4xl"
       headerBadge={
         <StatusBadge
           variant={BADGE_VARIANT.PSV}

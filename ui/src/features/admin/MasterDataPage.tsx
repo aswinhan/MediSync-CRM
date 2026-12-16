@@ -3,11 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   columnVisibilityFeature,
   createColumnHelper,
+  rowSelectionFeature,
   rowSortingFeature,
   tableFeatures,
   useTable,
   type ColumnVisibilityState,
   type PaginationState,
+  type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
 import {
@@ -18,6 +20,7 @@ import {
   Download,
   Plus,
   Search,
+  X,
 } from 'lucide-react';
 import { DataTablePagination } from '../../components/directory';
 import {
@@ -58,6 +61,7 @@ const NEW_CATEGORY_OPTION = '__new_category__';
 
 const masterDataTableFeatures = tableFeatures({
   columnVisibilityFeature,
+  rowSelectionFeature,
   rowSortingFeature,
 });
 
@@ -93,6 +97,7 @@ export function MasterDataPage() {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'label', desc: false }]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const columnsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -164,17 +169,40 @@ export function MasterDataPage() {
       })
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }));
   }, [items, searchQuery, categoryFilter, statusFilter]);
-  const exportRows = useMemo<MasterDataExportRow[]>(
-    () => filteredItems.map((item) => ({
+  const selectedItems = useMemo(
+    () => filteredItems.filter((item) => Boolean(rowSelection[item.id])),
+    [filteredItems, rowSelection],
+  );
+
+  function toExportRows(source: readonly MasterPicklistItemDto[]): MasterDataExportRow[] {
+    return source.map((item) => ({
       category: item.category,
       label: item.label,
       status: item.isActive ? 'Active' : 'Inactive',
-    })),
-    [filteredItems],
-  );
+    }));
+  }
 
   const columns = useMemo(
     () => columnHelper.columns([
+      columnHelper.display({
+        id: 'select',
+        enableHiding: false,
+        header: ({ table }) => (
+          <CustomCheckbox
+            aria-label="Select all picklist items"
+            checked={table.getIsAllRowsSelected()}
+            indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
+            onChange={table.getToggleAllRowsSelectedHandler()}
+          />
+        ),
+        cell: ({ row }) => (
+          <CustomCheckbox
+            aria-label={`Select ${row.original.label}`}
+            checked={row.getIsSelected()}
+            onChange={row.getToggleSelectedHandler()}
+          />
+        ),
+      }),
       columnHelper.accessor('category', {
         header: 'Category',
         cell: ({ row }) => <span className="font-label text-label-md text-on-surface">{row.original.category}</span>,
@@ -231,12 +259,13 @@ export function MasterDataPage() {
     columns,
     data: filteredItems,
     getRowId: (item) => item.id,
-    state: { sorting, columnVisibility },
+    state: { sorting, columnVisibility, rowSelection },
     onSortingChange: (updater) => {
       setSorting(updater);
       setPagination((previous) => ({ ...previous, pageIndex: 0 }));
     },
     onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
   });
 
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pagination.pageSize));
@@ -283,18 +312,38 @@ export function MasterDataPage() {
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
   }
 
-  function exportCsv() {
-    exportRecordsAsCsv('medisync-master-data.csv', exportRows, [
+  function exportCsv(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedItems.length > 0 ? selectedItems : filteredItems;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more picklist items to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportMenuOpen(false);
+      return;
+    }
+    exportRecordsAsCsv('medisync-master-data.csv', toExportRows(source), [
       { key: 'category', header: 'Category' },
       { key: 'label', header: 'Label' },
       { key: 'status', header: 'Status' },
     ]);
     setIsExportMenuOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedItems.length > 0 ? 'selected ' : ''}picklist item(s) to CSV.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
-  function exportJson() {
-    exportRecordsAsJson('medisync-master-data.json', exportRows);
+  function exportJson(isSelectedOnly = false) {
+    const source = isSelectedOnly || selectedItems.length > 0 ? selectedItems : filteredItems;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more picklist items to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportMenuOpen(false);
+      return;
+    }
+    exportRecordsAsJson('medisync-master-data.json', toExportRows(source));
     setIsExportMenuOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedItems.length > 0 ? 'selected ' : ''}picklist item(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
   }
 
   return (
@@ -328,6 +377,16 @@ export function MasterDataPage() {
                 <h2 className="font-headline text-headline-sm text-on-surface">Picklist Options</h2>
                 <p className="font-body text-body-sm text-on-surface-muted">{filteredItems.length} matching option{filteredItems.length === 1 ? '' : 's'}</p>
               </div>
+              {selectedItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setRowSelection({})}
+                  className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-90"
+                >
+                  <span>{selectedItems.length} selected</span>
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -414,18 +473,30 @@ export function MasterDataPage() {
                   setIsExportMenuOpen((previous) => !previous);
                 }}
               >
-                Export
+                {selectedItems.length > 0 ? `Export (${selectedItems.length} selected)` : 'Export'}
               </Button>
               <AnchoredPortalMenu
                 isOpen={isExportMenuOpen}
                 onClose={() => setIsExportMenuOpen(false)}
                 anchorRef={exportMenuRef}
-                minWidth={170}
+                minWidth={220}
                 align="right"
                 className="p-xs flex flex-col"
               >
-                <button type="button" onClick={exportCsv} className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface hover:bg-surface-subtle">Export CSV</button>
-                <button type="button" onClick={exportJson} className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface hover:bg-surface-subtle">Export JSON</button>
+                <button type="button" onClick={() => exportCsv(false)} className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface hover:bg-surface-subtle">
+                  {selectedItems.length > 0 ? `Export Selected CSV (${selectedItems.length})` : `Export Filtered CSV (${filteredItems.length})`}
+                </button>
+                <button type="button" onClick={() => exportJson(false)} className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface hover:bg-surface-subtle">
+                  {selectedItems.length > 0 ? `Export Selected JSON (${selectedItems.length})` : `Export Filtered JSON (${filteredItems.length})`}
+                </button>
+                {selectedItems.length === 0 && (
+                  <>
+                    <div className="my-xs border-t border-border-subtle" />
+                    <button type="button" onClick={() => exportCsv(true)} className="rounded-md px-sm py-sm text-left font-body text-body-sm text-on-surface-muted hover:bg-surface-subtle">
+                      Export Selected Only (0 selected)
+                    </button>
+                  </>
+                )}
               </AnchoredPortalMenu>
             </div>
           </div>
@@ -489,7 +560,7 @@ export function MasterDataPage() {
         isOpen={isDrawerOpen}
         onClose={closeDrawer}
         title={editingItem ? 'Edit Picklist Item' : 'Add Picklist Item'}
-        widthClassName="w-128"
+        widthClassName="max-w-3xl"
         footer={(
           <div className="flex w-full justify-end gap-sm">
             <Button variant={BUTTON_VARIANT.SECONDARY} onClick={closeDrawer}>Cancel</Button>

@@ -55,3 +55,23 @@ public sealed record CreateDatabaseBackupRequest(
 public sealed record RestoreDatabaseBackupRequest(
     string? ExistingFilePath,
     string Reason);
+
+public sealed record DeleteDatabaseBackupRequest(
+    string Reason,
+    bool DeleteFile = true);
+
+public sealed record BulkDeleteDatabaseBackupsRequest(
+    IReadOnlyList<Guid> Ids,
+    string Reason,
+    bool DeleteFiles = true);
+
+public sealed record DeleteDatabaseBackupResponse(
+    Guid DeletedId,
+    string FileName,
+    bool FileDeleted,
+    Guid? AuditEventId);
+
+public sealed record BulkDeleteDatabaseBackupsResponse(
+    int DeletedCount,
+    int FilesDeletedCount,
+    Guid? AuditEventId);

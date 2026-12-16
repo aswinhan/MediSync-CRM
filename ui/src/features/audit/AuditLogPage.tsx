@@ -6,6 +6,7 @@ import {
   createPaginatedRowModel,
   createSortedRowModel,
   rowPaginationFeature,
+  rowSelectionFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
   sortFn_basic,
@@ -14,6 +15,7 @@ import {
   useTable,
   type ColumnVisibilityState,
   type PaginationState,
+  type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
 import {
@@ -32,17 +34,21 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react';
 import { DataTablePagination } from '../../components/directory';
 import {
   AnchoredPortalMenu,
   Button,
+  ConfirmDeleteModal,
   CustomCheckbox,
   CustomDatePicker,
   CustomSelect,
   SlideOverDrawer,
   StatusBadge,
+  TOAST_VARIANT,
+  useToast,
 } from '../../components/ui';
 import {
   AUDIT_ACTION_TYPE,
@@ -62,8 +68,8 @@ import {
   type BadgeVariant,
   USER_ROLE,
 } from '../../types/constants';
-import { exportRecordsAsJson } from '../../utils/exportHelpers';
-import { PERMISSION_KEY, useAuth } from '../auth';
+import { exportRecordsAsCsv, exportRecordsAsJson } from '../../utils/exportHelpers';
+import { BACKEND_ROLE_NAME, PERMISSION_KEY, useAuth } from '../auth';
 
 const AUDIT_CATEGORY = {
   ALL: 'ALL',
@@ -237,6 +243,7 @@ const COLUMN_LABEL_MAP: Record<string, string> = {
 
 const auditTableFeatures = tableFeatures({
   columnVisibilityFeature,
+  rowSelectionFeature,
   rowSortingFeature,
   rowPaginationFeature,
   sortedRowModel: createSortedRowModel(),
@@ -272,7 +279,7 @@ function mapAuditAction(value: string | number): AuditActionType {
   if (normalized === '9' || normalized === '10' || normalized === 'pushqueued' || normalized === 'pushsucceeded' || normalized.includes('push')) return AUDIT_ACTION_TYPE.SALESFORCE_PUSH;
   if (normalized === '11' || normalized === 'pushfailed') return AUDIT_ACTION_TYPE.SALESFORCE_SYNC_FAILED;
   if (normalized === '20' || normalized === 'servicecatalogsynced') return AUDIT_ACTION_TYPE.CATALOG_SYNC;
-  if (normalized === '4' || normalized === '18' || normalized === 'softdeleted' || normalized === 'documentarchived') return AUDIT_ACTION_TYPE.DELETE;
+  if (normalized === '4' || normalized === '18' || normalized === '27' || normalized === '28' || normalized === 'softdeleted' || normalized === 'documentarchived' || normalized === 'backupdeleted' || normalized === 'auditlogspurged') return AUDIT_ACTION_TYPE.DELETE;
   if (normalized === '5' || normalized === '6' || normalized === '7' || normalized.includes('document')) return AUDIT_ACTION_TYPE.PSV_VERIFY;
   return AUDIT_ACTION_TYPE.UPDATE;
 }
@@ -358,8 +365,10 @@ const AUDIT_ACTION_TO_API_MAP: Record<string, string> = {
 };
 
 export function AuditLogPage() {
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const canExportAudit = hasPermission(PERMISSION_KEY.AUDIT_EXPORT);
+  const isSuperAdmin = user?.roles.includes(BACKEND_ROLE_NAME.SUPER_ADMIN) ?? false;
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const eventIdParam = searchParams.get('eventId')?.trim() || '';
 
@@ -388,6 +397,16 @@ export function AuditLogPage() {
   });
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [isDeleteSelectedOpen, setIsDeleteSelectedOpen] = useState<boolean>(false);
+  const [isPruneModalOpen, setIsPruneModalOpen] = useState<boolean>(false);
+  const [pruneCutoffDate, setPruneCutoffDate] = useState<string>(() => {
+    const d = new Date(Date.now() - 30 * 86_400_000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [pruneReason, setPruneReason] = useState<string>('');
+  const [pruneValidationError, setPruneValidationError] = useState<string>('');
+  const [isPurgingLogs, setIsPurgingLogs] = useState<boolean>(false);
 
   const [selectedEvent, setSelectedEvent] =
     useState<AuditTrailEventRecord | null>(null);
@@ -458,8 +477,13 @@ export function AuditLogPage() {
     setPagination((previous) => ({ ...previous, pageIndex: 0 }));
   }
 
-  function buildExportRows() {
-    return filteredEvents.map((eventItem) => ({
+  const selectedEvents = useMemo(
+    () => filteredEvents.filter((eventItem) => Boolean(rowSelection[eventItem.id])),
+    [filteredEvents, rowSelection],
+  );
+
+  function buildExportRows(source: readonly AuditTrailEventRecord[] = filteredEvents) {
+    return source.map((eventItem) => ({
       id: eventItem.id,
       timestamp: eventItem.timestampIso,
       actor: eventItem.actorName,
@@ -475,8 +499,36 @@ export function AuditLogPage() {
     }));
   }
 
-  async function handleExportCsv() {
+  async function handleExportCsv(isSelectedOnly = false) {
     if (!canExportAudit) return;
+    if (isSelectedOnly && selectedEvents.length === 0) {
+      showToast('Select one or more audit events to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
+      return;
+    }
+    if (selectedEvents.length > 0) {
+      exportRecordsAsCsv(
+        `medisync-audit-trail-selected-${new Date().toISOString().slice(0, 10)}.csv`,
+        buildExportRows(selectedEvents),
+        [
+          { key: 'id', header: 'Event ID' },
+          { key: 'timestamp', header: 'Timestamp (UTC)' },
+          { key: 'actor', header: 'Actor' },
+          { key: 'role', header: 'Role' },
+          { key: 'category', header: 'Category' },
+          { key: 'actionType', header: 'Action' },
+          { key: 'entityType', header: 'Entity Type' },
+          { key: 'entityLabel', header: 'Target Entity' },
+          { key: 'summary', header: 'Summary' },
+          { key: 'correlationId', header: 'Correlation ID' },
+          { key: 'sha256Hash', header: 'SHA-256 Hash' },
+          { key: 'reason', header: 'Reason' },
+        ],
+      );
+      setIsExportPopoverOpen(false);
+      showToast(`Exported ${selectedEvents.length} selected audit event(s) to CSV.`, TOAST_VARIANT.SUCCESS);
+      return;
+    }
     const category = mapCategoryFilterToApiParam(categoryFilter);
     try {
       const blob = await moduleApi.exportAudit({
@@ -495,6 +547,7 @@ export function AuditLogPage() {
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       setIsExportPopoverOpen(false);
+      showToast('Exported filtered audit trail to CSV.', TOAST_VARIANT.SUCCESS);
     } catch (error) {
       setAuditError(extractApiErrorMessage(error, 'Audit CSV export failed.'));
     }
@@ -529,15 +582,82 @@ export function AuditLogPage() {
     }
   }
 
-  function handleExportJson() {
+  function handleExportJson(isSelectedOnly = false) {
     if (!canExportAudit) {
+      return;
+    }
+    const source = isSelectedOnly || selectedEvents.length > 0 ? selectedEvents : filteredEvents;
+    if (isSelectedOnly && source.length === 0) {
+      showToast('Select one or more audit events to export selected records.', TOAST_VARIANT.WARNING);
+      setIsExportPopoverOpen(false);
       return;
     }
     exportRecordsAsJson(
       `medisync-audit-trail-${new Date().toISOString().slice(0, 10)}.json`,
-      buildExportRows(),
+      buildExportRows(source),
     );
     setIsExportPopoverOpen(false);
+    showToast(
+      `Exported ${source.length} ${selectedEvents.length > 0 ? 'selected ' : ''}audit event(s) to JSON.`,
+      TOAST_VARIANT.SUCCESS,
+    );
+  }
+
+  async function handleConfirmDeleteSelected(reason: string) {
+    if (!isSuperAdmin || selectedEvents.length === 0) return;
+    setIsPurgingLogs(true);
+    try {
+      const response = await moduleApi.purgeAuditLogs({
+        eventIds: selectedEvents.map((e) => e.id),
+        reason,
+      });
+      setIsDeleteSelectedOpen(false);
+      setRowSelection({});
+      showToast(
+        `Purged ${response.data.deletedCount} audit event(s). Immutable purge record created.`,
+        TOAST_VARIANT.SUCCESS,
+      );
+      await loadAudit();
+    } catch (error) {
+      showToast(extractApiErrorMessage(error, 'Failed to purge selected audit events.'), TOAST_VARIANT.ERROR);
+    } finally {
+      setIsPurgingLogs(false);
+    }
+  }
+
+  async function handleConfirmPruneByDate() {
+    if (!isSuperAdmin) return;
+    const trimmedReason = pruneReason.trim();
+    if (!pruneCutoffDate) {
+      setPruneValidationError('Choose a cutoff date before pruning older activity logs.');
+      return;
+    }
+    if (trimmedReason.length < 10) {
+      setPruneValidationError('Please enter a purge reason of at least 10 characters for audit compliance.');
+      return;
+    }
+    setPruneValidationError('');
+    setIsPurgingLogs(true);
+    try {
+      const response = await moduleApi.purgeAuditLogs({
+        olderThanUtc: `${pruneCutoffDate}T00:00:00Z`,
+        reason: trimmedReason,
+      });
+      setIsPruneModalOpen(false);
+      setPruneReason('');
+      setRowSelection({});
+      showToast(
+        `Pruned ${response.data.deletedCount} activity log(s) older than ${pruneCutoffDate}.`,
+        TOAST_VARIANT.SUCCESS,
+      );
+      await loadAudit();
+    } catch (error) {
+      const msg = extractApiErrorMessage(error, 'Failed to prune activity logs.');
+      setPruneValidationError(msg);
+      showToast(msg, TOAST_VARIANT.ERROR);
+    } finally {
+      setIsPurgingLogs(false);
+    }
   }
 
   function handleCopyChangeLog(textContent: string) {
@@ -549,6 +669,25 @@ export function AuditLogPage() {
   const columns = useMemo(
     () =>
       columnHelper.columns([
+        columnHelper.display({
+          id: 'select',
+          enableHiding: false,
+          header: ({ table }) => (
+            <CustomCheckbox
+              aria-label="Select all audit events"
+              checked={table.getIsAllRowsSelected()}
+              indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
+              onChange={table.getToggleAllRowsSelectedHandler()}
+            />
+          ),
+          cell: ({ row }) => (
+            <CustomCheckbox
+              aria-label={`Select audit event ${row.original.entityLabel}`}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+            />
+          ),
+        }),
         columnHelper.accessor('timestampIso', {
           header: 'Timestamp',
           cell: ({ row }) => {
@@ -683,12 +822,14 @@ export function AuditLogPage() {
       sorting,
       pagination: { pageIndex: 0, pageSize: 200 },
       columnVisibility,
+      rowSelection,
     },
     onSortingChange: (updater) => {
       setSorting(updater);
       setPagination((previous) => ({ ...previous, pageIndex: 0 }));
     },
     onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
   });
 
   const currentPageIndex = pagination.pageIndex;
@@ -777,6 +918,30 @@ export function AuditLogPage() {
             field diffs.
           </p>
         </div>
+
+        {isSuperAdmin && (
+          <div className="flex flex-wrap items-center gap-sm">
+            {selectedEvents.length > 0 && (
+              <Button
+                variant={BUTTON_VARIANT.DESTRUCTIVE}
+                leftIcon={<Trash2 className="size-4" aria-hidden="true" />}
+                onClick={() => setIsDeleteSelectedOpen(true)}
+              >
+                Delete Selected ({selectedEvents.length})
+              </Button>
+            )}
+            <Button
+              variant={BUTTON_VARIANT.SECONDARY}
+              leftIcon={<Trash2 className="size-4 text-error" aria-hidden="true" />}
+              onClick={() => {
+                setPruneValidationError('');
+                setIsPruneModalOpen(true);
+              }}
+            >
+              Prune Old Logs...
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Telemetry KPI Row matching DashboardPage anatomy */}
@@ -950,31 +1115,49 @@ export function AuditLogPage() {
                   setIsExportPopoverOpen((previous) => !previous);
                 }}
               >
-                Export CSV/JSON
+                {selectedEvents.length > 0
+                  ? `Export (${selectedEvents.length} selected)`
+                  : 'Export CSV/JSON'}
               </Button>
 
               <AnchoredPortalMenu
                 isOpen={isExportPopoverOpen}
                 onClose={() => setIsExportPopoverOpen(false)}
                 anchorRef={exportMenuRef}
-                minWidth={180}
-                estimatedHeight={110}
+                minWidth={220}
+                estimatedHeight={150}
                 className="py-xs flex flex-col"
               >
                 <button
                   type="button"
-                  onClick={handleExportCsv}
+                  onClick={() => void handleExportCsv(false)}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered CSV
+                  {selectedEvents.length > 0
+                    ? `Export Selected CSV (${selectedEvents.length})`
+                    : `Export Filtered CSV (${totalCount})`}
                 </button>
                 <button
                   type="button"
-                  onClick={handleExportJson}
+                  onClick={() => handleExportJson(false)}
                   className="px-md py-sm text-left text-body-sm text-on-surface hover:bg-surface-subtle"
                 >
-                  Export Filtered JSON
+                  {selectedEvents.length > 0
+                    ? `Export Selected JSON (${selectedEvents.length})`
+                    : `Export Filtered JSON (${filteredEvents.length})`}
                 </button>
+                {selectedEvents.length === 0 && (
+                  <>
+                    <div className="my-xs border-t border-border-subtle" />
+                    <button
+                      type="button"
+                      onClick={() => void handleExportCsv(true)}
+                      className="px-md py-sm text-left text-body-sm text-on-surface-muted hover:bg-surface-subtle"
+                    >
+                      Export Selected Only (0 selected)
+                    </button>
+                  </>
+                )}
               </AnchoredPortalMenu>
             </div>
           </div>
@@ -1065,9 +1248,21 @@ export function AuditLogPage() {
             ))}
           </div>
 
-          <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            Showing {filteredEvents.length} of {totalCount} matching events
-          </span>
+          <div className="flex items-center gap-sm">
+            {selectedEvents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRowSelection({})}
+                className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-90"
+              >
+                <span>{selectedEvents.length} selected</span>
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
+              Showing {filteredEvents.length} of {totalCount} matching events
+            </span>
+          </div>
         </div>
       </section>
 
@@ -1176,11 +1371,12 @@ export function AuditLogPage() {
         />
       </section>
 
-      {/* 480px Right Slide-Over Diff & Complete_ChangeLog__c Inspector */}
+      {/* Centered Diff & Complete_ChangeLog__c Inspector Modal */}
       <SlideOverDrawer
         isOpen={selectedEvent !== null}
         onClose={() => setSelectedEvent(null)}
         title="Audit Event Diff Inspector"
+        widthClassName="max-w-5xl"
         headerBadge={
           selectedEvent ? (
             <StatusBadge
@@ -1190,7 +1386,7 @@ export function AuditLogPage() {
           ) : null
         }
         footer={
-          <div className="flex justify-end">
+          <div className="flex w-full justify-end">
             <Button
               type="button"
               variant={BUTTON_VARIANT.SECONDARY}
@@ -1322,6 +1518,98 @@ export function AuditLogPage() {
           </div>
         ) : null}
       </SlideOverDrawer>
+
+      {isSuperAdmin && (
+        <>
+          <ConfirmDeleteModal
+            isOpen={isDeleteSelectedOpen}
+            onClose={() => {
+              if (!isPurgingLogs) {
+                setIsDeleteSelectedOpen(false);
+              }
+            }}
+            onConfirm={handleConfirmDeleteSelected}
+            entityLabel={`${selectedEvents.length} selected audit event(s)`}
+            title="Purge Selected Audit Log Entries"
+            warningMessage="Super Admin Only: Permanently deletes the selected activity log entries to keep the database lightweight and appends an immutable AuditLogsPurged entry to preserve chain verifiability."
+            confirmButtonLabel={`Purge ${selectedEvents.length} Event(s)`}
+            isSubmitting={isPurgingLogs}
+          />
+
+          <SlideOverDrawer
+            isOpen={isPruneModalOpen}
+            onClose={() => {
+              if (!isPurgingLogs) {
+                setIsPruneModalOpen(false);
+              }
+            }}
+            title="Prune Old Activity Logs"
+            widthClassName="w-[min(42rem,calc(100vw-2rem))]"
+            headerBadge={<StatusBadge variant={BADGE_VARIANT.ERROR} label="Super Admin Only" />}
+            footer={
+              <div className="flex w-full items-center justify-end gap-sm">
+                <Button
+                  type="button"
+                  variant={BUTTON_VARIANT.SECONDARY}
+                  disabled={isPurgingLogs}
+                  onClick={() => setIsPruneModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant={BUTTON_VARIANT.DESTRUCTIVE}
+                  isLoading={isPurgingLogs}
+                  onClick={() => void handleConfirmPruneByDate()}
+                >
+                  Prune Logs Before Cutoff
+                </Button>
+              </div>
+            }
+          >
+            <div className="flex flex-col gap-md">
+              <div className="rounded-md bg-error-subtle border border-border-subtle border-l-3 border-l-error p-md text-body-sm text-on-error-subtle">
+                All activity events recorded strictly before the selected UTC date (00:00:00Z) will be permanently purged. An immutable <code className="mono-id">AuditLogsPurged</code> record will be appended so hash-chain verification remains valid.
+              </div>
+
+              <CustomDatePicker
+                label="Purge Events Older Than (UTC Date)"
+                value={pruneCutoffDate}
+                onChange={(nextDate) => {
+                  setPruneCutoffDate(nextDate);
+                  if (pruneValidationError) setPruneValidationError('');
+                }}
+              />
+
+              <div className="flex flex-col gap-xs">
+                <label
+                  htmlFor="audit-prune-reason"
+                  className="font-label text-label-lg text-on-surface"
+                >
+                  Mandatory Purge Reason <span className="text-error">*</span>
+                </label>
+                <textarea
+                  id="audit-prune-reason"
+                  rows={3}
+                  disabled={isPurgingLogs}
+                  value={pruneReason}
+                  onChange={(event) => {
+                    setPruneReason(event.target.value);
+                    if (pruneValidationError) setPruneValidationError('');
+                  }}
+                  placeholder="Document retention policy or storage maintenance reason (min 10 characters)..."
+                  className="w-full p-md rounded-md border border-border bg-surface text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                {pruneValidationError && (
+                  <p role="alert" className="font-body text-body-sm text-error">
+                    {pruneValidationError}
+                  </p>
+                )}
+              </div>
+            </div>
+          </SlideOverDrawer>
+        </>
+      )}
     </div>
   );
 }

@@ -39,6 +39,8 @@ public enum AuditActionCode
     BackupFailed = 24,
     DatabaseRestored = 25,
     RestoreFailed = 26,
+    BackupDeleted = 27,
+    AuditLogsPurged = 28,
 }
 
 public sealed record AuditFieldDiffDto(
@@ -125,3 +127,12 @@ public sealed record AuditChainVerificationResponse(
     bool IsValid,
     long VerifiedCount,
     long? BrokenAtSequenceNumber);
+
+public sealed record PurgeAuditLogsRequest(
+    DateTime? OlderThanUtc,
+    IReadOnlyList<Guid>? EventIds,
+    string Reason);
+
+public sealed record PurgeAuditLogsResponse(
+    int DeletedCount,
+    Guid PurgeAuditEventId);

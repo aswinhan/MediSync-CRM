@@ -277,6 +277,164 @@ public sealed class MasterDataAuditAndDatabaseBackupRbacTests
     }
 
     [TestMethod]
+    public async Task BackupDelete_And_AuditPurge_Should_Require_SuperAdmin_And_Preserve_HashChain()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"medisync-it-del-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            await using var app = await BuildTestApiAppAsync(tempDir);
+            var client = app.GetTestClient();
+            client.BaseAddress = new Uri("https://localhost");
+
+            Dictionary<string, Guid> roleUserIds;
+            using (var scope = app.Services.CreateScope())
+            {
+                var identityDb = scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>();
+                var seeder = scope.ServiceProvider.GetRequiredService<IdentityAccessSeeder>();
+                await seeder.SeedAsync(CancellationToken.None);
+                roleUserIds = await SeedUsersPerRoleAsync(identityDb);
+            }
+
+            var superAdminId = roleUserIds[DefaultRoleNames.SuperAdmin];
+            var superCsrf = await GetCsrfPairAsync(client, superAdminId, DefaultRoleNames.SuperAdmin);
+
+            // Create two backups (older + newer)
+            var oldCreateResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Post,
+                "/api/v1/admin/database-backup/create",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin,
+                superCsrf,
+                JsonContent.Create(new CreateDatabaseBackupRequest(null, "old_snapshot.bak", "Older snapshot", true)));
+            oldCreateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var oldBackup = (await oldCreateResp.Content.ReadFromJsonAsync<DatabaseBackupHistoryDto>())!;
+
+            var newCreateResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Post,
+                "/api/v1/admin/database-backup/create",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin,
+                superCsrf,
+                JsonContent.Create(new CreateDatabaseBackupRequest(null, "new_snapshot.bak", "Newer snapshot", true)));
+            newCreateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var newBackup = (await newCreateResp.Content.ReadFromJsonAsync<DatabaseBackupHistoryDto>())!;
+
+            File.Exists(oldBackup.FilePath).Should().BeTrue();
+            File.Exists(newBackup.FilePath).Should().BeTrue();
+
+            // Non-SuperAdmin roles (including CredentialingAdmin & ComplianceAuditor) must get 403 Forbidden
+            string[] nonSuperAdminRoles =
+            [
+                DefaultRoleNames.CredentialingAdmin,
+                DefaultRoleNames.ComplianceAuditor,
+                DefaultRoleNames.CvoSpecialist,
+                DefaultRoleNames.PsvVerifier,
+                DefaultRoleNames.ReadOnlyViewer,
+            ];
+
+            foreach (var roleName in nonSuperAdminRoles)
+            {
+                var userId = roleUserIds[roleName];
+                var csrf = await GetCsrfPairAsync(client, userId, roleName);
+
+                var delBakResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Delete,
+                    $"/api/v1/admin/database-backup/{oldBackup.Id}",
+                    userId,
+                    roleName,
+                    csrf,
+                    JsonContent.Create(new DeleteDatabaseBackupRequest("Unauthorized cleanup attempt", true)));
+                delBakResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not delete backups");
+
+                var bulkDelBakResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Delete,
+                    "/api/v1/admin/database-backup/bulk",
+                    userId,
+                    roleName,
+                    csrf,
+                    JsonContent.Create(new BulkDeleteDatabaseBackupsRequest([oldBackup.Id], "Unauthorized bulk cleanup", true)));
+                bulkDelBakResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not bulk-delete backups");
+
+                var purgeAuditResp = await SendWithIdentityAsync(
+                    client,
+                    HttpMethod.Delete,
+                    "/api/v1/audit",
+                    userId,
+                    roleName,
+                    csrf,
+                    JsonContent.Create(new PurgeAuditLogsRequest(DateTime.UtcNow.AddDays(1), null, "Unauthorized audit purge")));
+                purgeAuditResp.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{roleName} must not purge audit logs");
+            }
+
+            // SuperAdmin deletes old backup & its .bak file while keeping newer snapshot
+            var superDeleteBakResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Delete,
+                $"/api/v1/admin/database-backup/{oldBackup.Id}",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin,
+                superCsrf,
+                JsonContent.Create(new DeleteDatabaseBackupRequest("Removing obsolete snapshot while retaining latest", true)));
+            superDeleteBakResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var delPayload = (await superDeleteBakResp.Content.ReadFromJsonAsync<DeleteDatabaseBackupResponse>())!;
+            delPayload.DeletedId.Should().Be(oldBackup.Id);
+            delPayload.FileDeleted.Should().BeTrue();
+            delPayload.AuditEventId.Should().NotBeNull();
+            File.Exists(oldBackup.FilePath).Should().BeFalse();
+            File.Exists(newBackup.FilePath).Should().BeTrue();
+
+            // SuperAdmin purges the older audit event(s) and verifies immutable purge entry + intact hash chain
+            var auditBeforePurgeResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Get,
+                "/api/v1/audit?page=1&pageSize=50",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin);
+            auditBeforePurgeResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var auditBeforePage = (await auditBeforePurgeResp.Content.ReadFromJsonAsync<PagedResult<AuditEventSummaryDto>>())!;
+            auditBeforePage.Items.Should().HaveCountGreaterThanOrEqualTo(3);
+
+            var oldestEventId = auditBeforePage.Items.OrderBy(e => e.SequenceNumber).First().EventId;
+            var purgeResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Delete,
+                "/api/v1/audit",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin,
+                superCsrf,
+                JsonContent.Create(new PurgeAuditLogsRequest(null, [oldestEventId], "Prune oldest audit entry to keep DB lightweight")));
+            purgeResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var purgePayload = (await purgeResp.Content.ReadFromJsonAsync<PurgeAuditLogsResponse>())!;
+            purgePayload.DeletedCount.Should().Be(1);
+            purgePayload.PurgeAuditEventId.Should().NotBeEmpty();
+
+            var verifyResp = await SendWithIdentityAsync(
+                client,
+                HttpMethod.Get,
+                "/api/v1/audit/verify-chain",
+                superAdminId,
+                DefaultRoleNames.SuperAdmin);
+            verifyResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var verifyPayload = (await verifyResp.Content.ReadFromJsonAsync<AuditChainVerificationResponse>())!;
+            verifyPayload.IsValid.Should().BeTrue($"BrokenAt={verifyPayload.BrokenAtSequenceNumber}, Verified={verifyPayload.VerifiedCount}");
+            verifyPayload.BrokenAtSequenceNumber.Should().BeNull();
+            verifyPayload.VerifiedCount.Should().BeGreaterThanOrEqualTo(3);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
     public async Task DatabaseBackupEndpoints_With_ContainerMapping_Should_Translate_SqlPaths_And_Download_From_Host()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), $"medisync-it-dockerbak-{Guid.NewGuid():N}");

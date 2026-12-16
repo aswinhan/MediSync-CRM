@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export interface SlideOverDrawerProps {
@@ -12,6 +13,19 @@ export interface SlideOverDrawerProps {
   widthClassName?: string;
 }
 
+function resolveModalWidthClass(widthClassName?: string): string {
+  if (!widthClassName) {
+    return 'max-w-5xl';
+  }
+  if (widthClassName === 'max-w-2xl') {
+    return 'w-[min(42rem,calc(100vw-2rem))]';
+  }
+  if (widthClassName.includes('max-w-') || widthClassName.includes('w-[')) {
+    return widthClassName;
+  }
+  return 'max-w-5xl';
+}
+
 export function SlideOverDrawer({
   isOpen,
   onClose,
@@ -19,13 +33,18 @@ export function SlideOverDrawer({
   headerBadge,
   children,
   footer,
-  closeLabel = 'Close drawer',
-  widthClassName = 'w-120',
+  closeLabel = 'Close modal',
+  widthClassName = 'max-w-5xl',
 }: SlideOverDrawerProps) {
+  const titleId = useId();
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -36,30 +55,39 @@ export function SlideOverDrawer({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+  const resolvedWidthClass = resolveModalWidthClass(widthClassName);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      role="presentation"
+    >
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-surface-dark/25 transition-opacity"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-subtle transition-opacity"
       />
 
-      <aside
+      <div
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className={`relative z-10 h-full ${widthClassName} max-w-full bg-surface border-l border-border-subtle shadow-overlay flex flex-col`}
+        aria-labelledby={titleId}
+        className={`relative z-10 w-full ${resolvedWidthClass} shrink-0 max-h-[90vh] bg-surface border border-border-subtle rounded-xl shadow-overlay flex flex-col overflow-hidden`}
       >
-        <header className="p-lg border-b border-border-subtle flex items-center justify-between gap-sm shrink-0">
-          <div className="flex items-center gap-sm min-w-0">
-            <h2 className="font-headline text-headline-md text-on-surface truncate">
+        <header className="px-6 py-4 border-b border-border-subtle bg-surface-subtle/40 flex items-center justify-between gap-sm shrink-0">
+          <div className="flex flex-wrap items-center gap-sm min-w-0">
+            <h2
+              id={titleId}
+              className="font-headline text-headline-lg text-on-surface truncate"
+            >
               {title}
             </h2>
             {headerBadge && <div className="shrink-0">{headerBadge}</div>}
@@ -75,16 +103,17 @@ export function SlideOverDrawer({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-lg flex flex-col gap-md">
+        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-md">
           {children}
         </div>
 
         {footer && (
-          <footer className="p-lg border-t border-border-subtle bg-surface flex items-center gap-sm shrink-0">
+          <footer className="px-6 py-4 border-t border-border-subtle bg-surface-subtle/30 flex items-center justify-end gap-sm shrink-0">
             {footer}
           </footer>
         )}
-      </aside>
-    </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
