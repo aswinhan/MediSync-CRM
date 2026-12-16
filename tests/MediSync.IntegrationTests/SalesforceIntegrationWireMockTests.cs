@@ -1688,7 +1688,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
                         {
                           "body": [{
                             "errorCode": "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST",
-                            "message": "UC Document Type: bad value for restricted picklist field: Ichat Background Check",
+                            "message": "UC Document Type: bad value for restricted picklist field: Criminal Background Check",
                             "fields": ["UC_Document_Type__c"]
                           }],
                           "httpHeaders": {},
@@ -1746,8 +1746,8 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         failedPush.Value.FailedSubrequestReferenceId.Should().Be("psvFile1");
         failedPush.Value.ErrorCode.Should().Be("INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST");
         failedPush.Value.FailedFields.Should().Contain("UC_Document_Type__c");
-        failedPush.Value.RejectedValue.Should().Be("Ichat Background Check");
-        failedPush.Value.ErrorMessage.Should().Contain("Subrequest 'psvFile1' · INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST · field UC_Document_Type__c · rejected value 'Ichat Background Check'");
+        failedPush.Value.RejectedValue.Should().Be("Criminal Background Check");
+        failedPush.Value.ErrorMessage.Should().Contain("Subrequest 'psvFile1' · INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST · field UC_Document_Type__c · rejected value 'Criminal Background Check'");
 
         var syncQueueService = scope.ServiceProvider.GetRequiredService<Modules.Submissions.Features.Abstractions.ISyncQueueWorkflowService>();
         var readyQueue = await syncQueueService.QuerySyncQueueAsync("ready_and_failed", null, "All", 1, 25, CancellationToken.None);
@@ -1755,7 +1755,7 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
         var queueItem = readyQueue.Value.Items.Should().ContainSingle(i => i.EntityId == practitionerId).Subject;
         queueItem.FailedSubrequestReferenceId.Should().Be("psvFile1");
         queueItem.ErrorCode.Should().Be("INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST");
-        queueItem.ErrorMessage.Should().Contain("rejected value 'Ichat Background Check'");
+        queueItem.ErrorMessage.Should().Contain("rejected value 'Criminal Background Check'");
     }
 
     [TestMethod]
@@ -1847,6 +1847,146 @@ public sealed class SalesforceIntegrationWireMockTests : IDisposable
             .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("ICHAT Background Check");
         subrequests.Single(r => r.GetProperty("referenceId").GetString() == "psvFile2")
             .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("Configured Workforce Check");
+    }
+
+    [TestMethod]
+    public async Task ContentVersion_Describe_AutoSync_Should_Validate_Defaults_For_CredFiles_And_PsvFiles()
+    {
+        ConfigureStandardOAuthMock();
+        ConfigureRecordTypesMock();
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/sobjects/ContentVersion/describe").UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "name": "ContentVersion",
+                      "fields": [
+                        {
+                          "name": "Title",
+                          "picklistValues": []
+                        },
+                        {
+                          "name": "UC_Document_Type__c",
+                          "picklistValues": [
+                            { "active": true, "value": "Certificate of Liability", "label": "Certificate of Liability" },
+                            { "active": true, "value": "Current Malpractice Insurance Coverage", "label": "Current Malpractice Insurance Coverage" },
+                            { "active": true, "value": "Five year work history", "label": "Five year work history" },
+                            { "active": true, "value": "License", "label": "License" },
+                            { "active": true, "value": "Certification", "label": "Certification" },
+                            { "active": true, "value": "Nursing", "label": "Nursing" },
+                            { "active": true, "value": "Criminal Background Check", "label": "Criminal Background Check" },
+                            { "active": true, "value": "LARA License Verification", "label": "LARA License Verification" },
+                            { "active": false, "value": "Ichat Background Check", "label": "Ichat Background Check" }
+                          ]
+                        }
+                      ]
+                    }
+                    """));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/query/").UsingGet()
+                .WithParam("q", new WireMock.Matchers.WildcardMatcher("*Primary_Source_Verification__c*")))
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{ "totalSize": 0, "done": true, "records": [] }"""));
+
+        _mockServer
+            .Given(Request.Create().WithPath("/services/data/v59.0/composite").UsingPost())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""
+                    {
+                      "compositeResponse": [
+                        { "body": { "Id": "a20cs00000MftThAAJ", "Provider_Name__c": "001PROV001" }, "httpHeaders": {}, "httpStatusCode": 200, "referenceId": "thisCredentialingProfile" },
+                        { "body": null, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updateCredentialingProfile" },
+                        { "body": { "id": "a25PLC001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "PLC1" },
+                        { "body": { "id": "068CVCRED1", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile1" },
+                        { "body": { "id": "068CVCRED2", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile2" },
+                        { "body": { "id": "068CVCRED3", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile3" },
+                        { "body": { "id": "068CVCRED4", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile4" },
+                        { "body": { "id": "068CVCRED5", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "credFile5" },
+                        { "body": { "id": "a26PSV001", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "newPSVRecord" },
+                        { "body": null, "httpHeaders": {}, "httpStatusCode": 204, "referenceId": "updatePSVRecord" },
+                        { "body": { "id": "068CVPSV1", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "psvFile1" },
+                        { "body": { "id": "068CVPSV2", "success": true }, "httpHeaders": {}, "httpStatusCode": 201, "referenceId": "psvFile2" }
+                      ]
+                    }
+                    """));
+
+        var practitionerId = Guid.NewGuid();
+        var practitionerApi = Substitute.For<IPractitionerModuleApi>();
+        practitionerApi.GetCanonicalSnapshotAsync(practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(CreatePractitionerSnapshot(practitionerId, isAmendment: false, educationCount: 0, licenseCount: 1)));
+        practitionerApi.UpdateSyncOutcomeAsync(practitionerId, Arg.Any<ApplySalesforceSyncResultRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var documentsApi = Substitute.For<IDocumentsModuleApi>();
+        documentsApi.GetHydratedBase64DocumentsAsync(CredentialingEntityType.Practitioner, practitionerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<HydratedBase64DocumentDto>>(
+            [
+                CreateTestDocument("Certificate of Liability", "a20cs00000MftThAAJ_COI.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.CertificateOfLiability),
+                CreateTestDocument("Current Malpractice Insurance Coverage", "a20cs00000MftThAAJ_Malpractice.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.CurrentMalpracticeInsuranceCoverage),
+                CreateTestDocument("Five year work history", "a20cs00000MftThAAJ_WorkHistory.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.FiveYearWorkHistory),
+                CreateTestDocument("LARA License", "a20cs00000MftThAAJ_License_Social_Worker.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.LaraLicense, "license-0"),
+                CreateTestDocument("Certification", "a20cs00000MftThAAJ_Board_Certification.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.Certification, "certification-0"),
+                CreateTestDocument("Ichat Background Check", "a20cs00000MftThAAJ_Ichat_Background_Check.pdf", DocumentCategoryCode.PsvVerification, UcDocumentTypeCode.IchatBackgroundCheck, "psv-ichat"),
+                CreateTestDocument("LARA License", "a20cs00000MftThAAJ_PSV_LARA_License.pdf", DocumentCategoryCode.PsvVerification, UcDocumentTypeCode.LaraLicense, "psv-laraLicense"),
+            ]));
+
+        var auditApi = Substitute.For<IAuditModuleApi>();
+        auditApi.RecordEventAsync(Arg.Any<RecordAuditEventRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(Guid.NewGuid()));
+
+        using var provider = BuildServiceProvider(
+            practitionerApi,
+            Substitute.For<IOrganizationModuleApi>(),
+            documentsApi,
+            auditApi,
+            loadHostAppSettings: true);
+        await using var scope = provider.CreateAsyncScope();
+        var workflow = scope.ServiceProvider.GetRequiredService<ISalesforceSyncWorkflowService>();
+        var metadataService = scope.ServiceProvider.GetRequiredService<SalesforceMetadataService>();
+
+        var pushResult = await workflow.PushAsync(
+            SalesforceSyncEntityType.Practitioner,
+            practitionerId,
+            new SalesforcePushRequest("idem-describe-sync-001", SalesforceEnvironmentCode.Production),
+            SampleActor(),
+            CancellationToken.None);
+
+        pushResult.IsSuccess.Should().BeTrue($"{pushResult.Error.Code}: {pushResult.Error.Description}");
+        pushResult.Value.Status.Should().Be("Succeeded");
+
+        var compositeLog = _mockServer.LogEntries.Should()
+            .ContainSingle(entry => entry.RequestMessage!.Path == "/services/data/v59.0/composite").Subject;
+        using var sentDoc = JsonDocument.Parse(compositeLog.RequestMessage!.Body!);
+        var subrequests = sentDoc.RootElement.GetProperty("compositeRequest").EnumerateArray().ToList();
+
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "credFile4")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("License");
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "credFile5")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("Certification");
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "psvFile1")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("Criminal Background Check");
+        subrequests.Single(r => r.GetProperty("referenceId").GetString() == "psvFile2")
+            .GetProperty("body").GetProperty("UC_Document_Type__c").GetString().Should().Be("LARA License Verification");
+
+        // Second call should be served from distributed cache without hitting WireMock again and omit inactive values
+        var cachedPicklist = await metadataService.GetContentVersionDocumentTypePicklistAsync(
+            forceRefresh: false,
+            SalesforceEnvironmentCode.Production,
+            CancellationToken.None);
+        cachedPicklist.IsSuccess.Should().BeTrue();
+        cachedPicklist.Value.Should().Contain("Criminal Background Check");
+        cachedPicklist.Value.Should().Contain("LARA License Verification");
+        cachedPicklist.Value.Should().NotContain("Ichat Background Check");
+        _mockServer.LogEntries.Count(entry => entry.RequestMessage!.Path == "/services/data/v59.0/sobjects/ContentVersion/describe")
+            .Should().Be(1);
     }
 
 

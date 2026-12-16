@@ -310,6 +310,12 @@ public sealed class SalesforceMetadataService(
             return recordTypesResult.Error;
         }
 
+        // Best-effort refresh of ContentVersion.UC_Document_Type__c active picklist values.
+        await GetContentVersionDocumentTypePicklistAsync(
+            forceRefresh: true,
+            activeEnv.Environment,
+            cancellationToken);
+
         var category = SalesforceConstants.PicklistCategories.ServiceListing;
         var existingListings = await dbContext.MasterPicklistItems
             .Where(item => item.Category == category)
@@ -543,6 +549,109 @@ public sealed class SalesforceMetadataService(
             cancellationToken);
 
         return Result.Success<IReadOnlyList<SalesforceRecordTypeItemDto>>(items);
+    }
+
+    public async Task<Result<IReadOnlyList<string>>> GetContentVersionDocumentTypePicklistAsync(
+        bool forceRefresh,
+        SalesforceEnvironmentCode? environmentOverride,
+        CancellationToken cancellationToken)
+    {
+        var environment = await ResolveActiveEnvironmentAsync(environmentOverride, cancellationToken);
+        var cacheKey = $"sf:contentversion:uc_document_type:{environment.ToString().ToLowerInvariant()}";
+
+        if (!forceRefresh)
+        {
+            var cachedJson = await distributedCache.GetStringAsync(cacheKey, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(cachedJson))
+            {
+                var cachedList = JsonSerializer.Deserialize<string[]>(cachedJson);
+                if (cachedList is not null)
+                {
+                    return Result.Success<IReadOnlyList<string>>(cachedList);
+                }
+            }
+        }
+
+        var path = $"/services/data/{SalesforceConstants.ApiVersion59}/sobjects/{SalesforceConstants.ContentVersion}/describe";
+        var httpResult = await apiClient.GetAsync(environment, path, cancellationToken);
+        if (httpResult.IsFailure)
+        {
+            return httpResult.Error;
+        }
+
+        if (httpResult.Value.StatusCode < 200 || httpResult.Value.StatusCode >= 300)
+        {
+            return Error.Failure(
+                "Salesforce.ContentVersionDescribeFailed",
+                $"Salesforce ContentVersion describe failed ({httpResult.Value.StatusCode}): {httpResult.Value.ResponseBody}");
+        }
+
+        var activeValues = ParseContentVersionDocumentTypePicklist(httpResult.Value.ResponseBody);
+
+        await distributedCache.SetStringAsync(
+            cacheKey,
+            JsonSerializer.Serialize(activeValues),
+            new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = MetadataCacheTtl,
+            },
+            cancellationToken);
+
+        return Result.Success<IReadOnlyList<string>>(activeValues);
+    }
+
+    private static string[] ParseContentVersionDocumentTypePicklist(string responseBody)
+    {
+        if (string.IsNullOrWhiteSpace(responseBody))
+        {
+            return [];
+        }
+
+        using var document = JsonDocument.Parse(responseBody);
+        if (!document.RootElement.TryGetProperty("fields", out var fields) ||
+            fields.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        foreach (var field in fields.EnumerateArray())
+        {
+            if (!field.TryGetProperty("name", out var nameElement) ||
+                !string.Equals(nameElement.GetString(), "UC_Document_Type__c", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!field.TryGetProperty("picklistValues", out var picklistValues) ||
+                picklistValues.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var results = new List<string>();
+            foreach (var entry in picklistValues.EnumerateArray())
+            {
+                var isActive = entry.TryGetProperty("active", out var activeElement) &&
+                    activeElement.ValueKind == JsonValueKind.True;
+                if (!isActive)
+                {
+                    continue;
+                }
+
+                var value = entry.TryGetProperty("value", out var valueElement)
+                    ? valueElement.GetString()?.Trim()
+                    : null;
+                if (!string.IsNullOrWhiteSpace(value) && seen.Add(value))
+                {
+                    results.Add(value);
+                }
+            }
+
+            return [.. results];
+        }
+
+        return [];
     }
 
     public async Task<Result<SalesforcePullResponse>> PullCredentialingProfileAsync(

@@ -48,13 +48,20 @@ public static class SalesforceConstants
         public const string CertificateOfLiability = "Certificate of Liability";
         public const string CurrentMalpracticeInsuranceCoverage = "Current Malpractice Insurance Coverage";
         public const string FiveYearWorkHistory = "Five year work history";
-        public const string IchatBackgroundCheck = "Ichat Background Check";
+        public const string IchatBackgroundCheck = "Criminal Background Check";
         public const string WorkforceBackgroundCheck = "Workforce Background Check";
         public const string License = "License";
         public const string LaraLicense = "LARA License";
+        public const string LaraLicenseVerification = "LARA License Verification";
         public const string Certification = "Certification";
-        public const string NursingCertification = "Nursing Certification";
+        public const string NursingCertification = "Nursing";
         public const string OfficialTranscript = "Official Transcript from Accredited School";
+        public const string NationalStudentClearinghouseDegreeVerification = "National Student Clearinghouse Degree Verification";
+        public const string MedicareBaseEnrollment = "Medicare Base Enrollment";
+        public const string MedicareOptOut = "Medicare Opt Out";
+        public const string AmaProfileVerification = "AMA Profile Verification";
+        public const string AoaProfileVerification = "AOA Profile Verification";
+        public const string Ecfmg = "ECFMG";
         public const string MdhhsSanctionCheck = "MDHHS Sanctioned Provider Check";
         public const string OigCheck = "Office of Inspector General Check";
         public const string SamGovCheck = "SAM.gov Check";
@@ -66,6 +73,8 @@ public static class SalesforceConstants
         public const string CommercialLiability = "Commercial Liability";
         public const string WorkersCompensation = "Workers' Compensation";
         public const string CyberLiability = "Cyber Liability (if applicable)";
+        public const string ProofOfAccreditation = "Proof of Accreditation";
+        public const string FacilityLicense = "Facility License";
         public const string McbapVerification = "MCBAP Verification";
 
         public static readonly IReadOnlyDictionary<string, string> EnumKeyToDefaultMappings =
@@ -78,6 +87,12 @@ public static class SalesforceConstants
                 ["WorkforceBackgroundCheck"] = WorkforceBackgroundCheck,
                 ["LaraLicense"] = License,
                 ["OfficialTranscriptFromAccreditedSchool"] = OfficialTranscript,
+                ["NationalStudentClearinghouseDegreeVerification"] = NationalStudentClearinghouseDegreeVerification,
+                ["MedicareBaseEnrollment"] = MedicareBaseEnrollment,
+                ["MedicareOptOut"] = MedicareOptOut,
+                ["AmaProfileVerification"] = AmaProfileVerification,
+                ["AoaProfileVerification"] = AoaProfileVerification,
+                ["Ecfmg"] = Ecfmg,
                 ["MdhhsSanctionedProviderCheck"] = MdhhsSanctionCheck,
                 ["OfficeOfInspectorGeneralCheck"] = OigCheck,
                 ["SamGovCheck"] = SamGovCheck,
@@ -89,6 +104,8 @@ public static class SalesforceConstants
                 ["CommercialLiability"] = CommercialLiability,
                 ["WorkersCompensation"] = WorkersCompensation,
                 ["CyberLiabilityIfApplicable"] = CyberLiability,
+                ["ProofOfAccreditation"] = ProofOfAccreditation,
+                ["FacilityLicense"] = FacilityLicense,
                 ["McbapVerification"] = McbapVerification,
                 ["Certification"] = Certification,
                 ["NursingCertification"] = NursingCertification,
@@ -101,10 +118,19 @@ public static class SalesforceConstants
                 [CurrentMalpracticeInsuranceCoverage] = "CurrentMalpracticeInsuranceCoverage",
                 [FiveYearWorkHistory] = "FiveYearWorkHistory",
                 [IchatBackgroundCheck] = "IchatBackgroundCheck",
+                ["Ichat Background Check"] = "IchatBackgroundCheck",
+                ["ICHAT Background Check"] = "IchatBackgroundCheck",
                 [WorkforceBackgroundCheck] = "WorkforceBackgroundCheck",
                 [LaraLicense] = "LaraLicense",
                 [License] = "LaraLicense",
+                [LaraLicenseVerification] = "LaraLicense",
                 [OfficialTranscript] = "OfficialTranscriptFromAccreditedSchool",
+                [NationalStudentClearinghouseDegreeVerification] = "NationalStudentClearinghouseDegreeVerification",
+                [MedicareBaseEnrollment] = "MedicareBaseEnrollment",
+                [MedicareOptOut] = "MedicareOptOut",
+                [AmaProfileVerification] = "AmaProfileVerification",
+                [AoaProfileVerification] = "AoaProfileVerification",
+                [Ecfmg] = "Ecfmg",
                 [MdhhsSanctionCheck] = "MdhhsSanctionedProviderCheck",
                 [OigCheck] = "OfficeOfInspectorGeneralCheck",
                 [SamGovCheck] = "SamGovCheck",
@@ -116,9 +142,12 @@ public static class SalesforceConstants
                 [CommercialLiability] = "CommercialLiability",
                 [WorkersCompensation] = "WorkersCompensation",
                 [CyberLiability] = "CyberLiabilityIfApplicable",
+                [ProofOfAccreditation] = "ProofOfAccreditation",
+                [FacilityLicense] = "FacilityLicense",
                 [McbapVerification] = "McbapVerification",
                 [Certification] = "Certification",
                 [NursingCertification] = "NursingCertification",
+                ["Nursing Certification"] = "NursingCertification",
             };
 
         public static readonly IReadOnlyDictionary<string, string> DefaultMappings = BuildDefaultMappings();
@@ -190,6 +219,47 @@ public static class SalesforceConstants
                     mappings[apiName] = defaultTarget;
                 }
             }
+
+            // PSV-scoped LARA License Verification maps to "LARA License Verification" (distinct from profile-level "License")
+            mappings["PsvVerification:LaraLicense"] = LaraLicenseVerification;
+            mappings["PsvVerification:LARA License"] = LaraLicenseVerification;
+            mappings["PsvVerification:License"] = LaraLicenseVerification;
+            mappings["PsvVerification:LARA License Verification"] = LaraLicenseVerification;
+            mappings["LARA License Verification"] = LaraLicenseVerification;
+            mappings["psv-laraLicense"] = LaraLicenseVerification;
+            mappings["PsvVerification:psv-laraLicense"] = LaraLicenseVerification;
+            mappings["psv-laraLicenseVerified"] = LaraLicenseVerification;
+            mappings["PsvVerification:psv-laraLicenseVerified"] = LaraLicenseVerification;
+
+            // PSV sub-slot ChildItemKey mappings
+            mappings["psv-ichat"] = IchatBackgroundCheck;
+            mappings["PsvVerification:psv-ichat"] = IchatBackgroundCheck;
+            mappings["psv-ichatBackgroundCheck"] = IchatBackgroundCheck;
+            mappings["PsvVerification:psv-ichatBackgroundCheck"] = IchatBackgroundCheck;
+            mappings["psv-workforceBackgroundCheck"] = WorkforceBackgroundCheck;
+            mappings["PsvVerification:psv-workforceBackgroundCheck"] = WorkforceBackgroundCheck;
+            mappings["psv-officialTranscriptVerified"] = OfficialTranscript;
+            mappings["PsvVerification:psv-officialTranscriptVerified"] = OfficialTranscript;
+            mappings["psv-degreeVerification"] = NationalStudentClearinghouseDegreeVerification;
+            mappings["PsvVerification:psv-degreeVerification"] = NationalStudentClearinghouseDegreeVerification;
+            mappings["psv-ecfmgVerification"] = Ecfmg;
+            mappings["PsvVerification:psv-ecfmgVerification"] = Ecfmg;
+            mappings["psv-amaVerification"] = AmaProfileVerification;
+            mappings["PsvVerification:psv-amaVerification"] = AmaProfileVerification;
+            mappings["psv-aoaVerification"] = AoaProfileVerification;
+            mappings["PsvVerification:psv-aoaVerification"] = AoaProfileVerification;
+            mappings["psv-mcbapVerification"] = McbapVerification;
+            mappings["PsvVerification:psv-mcbapVerification"] = McbapVerification;
+            mappings["psv-mdhhsSanctionedCheck"] = MdhhsSanctionCheck;
+            mappings["PsvVerification:psv-mdhhsSanctionedCheck"] = MdhhsSanctionCheck;
+            mappings["psv-oigCheck"] = OigCheck;
+            mappings["PsvVerification:psv-oigCheck"] = OigCheck;
+            mappings["psv-samGovCheck"] = SamGovCheck;
+            mappings["PsvVerification:psv-samGovCheck"] = SamGovCheck;
+            mappings["psv-miPsorCheck"] = MiSexOffenderRegistryCheck;
+            mappings["PsvVerification:psv-miPsorCheck"] = MiSexOffenderRegistryCheck;
+            mappings["psv-nationalPsorCheck"] = NationalSexOffenderRegistryCheck;
+            mappings["PsvVerification:psv-nationalPsorCheck"] = NationalSexOffenderRegistryCheck;
 
             return mappings;
         }

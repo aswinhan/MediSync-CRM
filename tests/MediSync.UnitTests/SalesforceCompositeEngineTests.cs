@@ -22,13 +22,28 @@ public sealed class SalesforceCompositeEngineTests
             CreateAttachment("Certification", "a20cs00000MftThAAJ_Board_Certification.pdf", DocumentCategoryCode.CvoApplication, UcDocumentTypeCode.Certification, "certification_0"),
         };
 
-        var psvAttachments = Enumerable.Range(1, 9)
-            .Select(index => CreateAttachment(
+        var psvAttachments = new[]
+        {
+            CreateAttachment(
                 "Ichat Background Check",
+                "a20cs00000MftThAAJ_PSV_1.pdf",
+                DocumentCategoryCode.PsvVerification,
+                UcDocumentTypeCode.IchatBackgroundCheck,
+                "psv-ichat"),
+            CreateAttachment(
+                "LARA License",
+                "a20cs00000MftThAAJ_PSV_2.pdf",
+                DocumentCategoryCode.PsvVerification,
+                UcDocumentTypeCode.LaraLicense,
+                "psv-laraLicense"),
+        }
+        .Concat(Enumerable.Range(3, 7)
+            .Select(index => CreateAttachment(
+                "Workforce Background Check",
                 $"a20cs00000MftThAAJ_PSV_{index}.pdf",
                 DocumentCategoryCode.PsvVerification,
-                UcDocumentTypeCode.IchatBackgroundCheck))
-            .ToArray();
+                UcDocumentTypeCode.WorkforceBackgroundCheck)))
+        .ToArray();
 
         var allAttachments = cvoAttachments.Concat(psvAttachments).ToArray();
         var resolvedTypes = allAttachments.ToDictionary(
@@ -103,9 +118,21 @@ public sealed class SalesforceCompositeEngineTests
         credFile4.FirstPublishLocationId.Should().Be("@{thisCredentialingProfile.Id}");
         credFile4.LinkedEntityId.Should().Be("@{thisCredentialingProfile.Id}");
         credFile4.AssociatedProvider.Should().Be("@{thisCredentialingProfile.Provider_Name__c}");
-        credFile4.UcDocumentType.Should().Be(SalesforceConstants.DocumentTypes.License);
+        credFile4.UcDocumentType.Should().Be("License");
         credFile4.Title.Should().Be("a20cs00000MftThAAJ_License_Social_Worker.pdf");
         credFile4.PathOnClient.Should().Be("a20cs00000MftThAAJ_License_Social_Worker.pdf");
+
+        var credFile5 = subrequests.Single(s => s.ReferenceId == "credFile5")
+            .Body.Should().BeOfType<SalesforceContentVersionSObject>().Subject;
+        credFile5.UcDocumentType.Should().Be("Certification");
+
+        var psvFile1 = subrequests.Single(s => s.ReferenceId == "psvFile1")
+            .Body.Should().BeOfType<SalesforceContentVersionSObject>().Subject;
+        psvFile1.UcDocumentType.Should().Be("Criminal Background Check");
+
+        var psvFile2 = subrequests.Single(s => s.ReferenceId == "psvFile2")
+            .Body.Should().BeOfType<SalesforceContentVersionSObject>().Subject;
+        psvFile2.UcDocumentType.Should().Be("LARA License Verification");
 
         foreach (var psvIndex in Enumerable.Range(1, 9))
         {
@@ -239,7 +266,35 @@ public sealed class SalesforceCompositeEngineTests
             UcDocumentTypeCode.IchatBackgroundCheck);
 
         SalesforceCompositeEngine.ResolveSalesforceDocumentType(psvIchatAttachment, defaultOptions)
-            .Should().Be("Ichat Background Check");
+            .Should().Be("Criminal Background Check");
+
+        var psvLaraAttachment = CreateAttachment(
+            "LARA License",
+            "a20cs00000MftThAAJ_PSV_LARA.pdf",
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentTypeCode.LaraLicense,
+            "psv-laraLicense");
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(psvLaraAttachment, null)
+            .Should().Be("LARA License Verification");
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(psvLaraAttachment, defaultOptions)
+            .Should().Be("LARA License Verification");
+
+        var cvoLaraAttachment = CreateAttachment(
+            "LARA License",
+            "a20cs00000MftThAAJ_License_Social_Worker.pdf",
+            DocumentCategoryCode.CvoApplication,
+            UcDocumentTypeCode.LaraLicense,
+            "license-0");
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(cvoLaraAttachment, defaultOptions)
+            .Should().Be("License");
+
+        var cvoNursingAttachment = CreateAttachment(
+            "Nursing Certification",
+            "a20cs00000MftThAAJ_Nursing_Certification_RN.pdf",
+            DocumentCategoryCode.CvoApplication,
+            UcDocumentTypeCode.NursingCertification);
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(cvoNursingAttachment, defaultOptions)
+            .Should().Be("Nursing");
 
         // Simulates appsettings.json having all defaults + dotnet user-secrets overriding only the enum key (even case-only change)
         var enumOverrideOptions = new SalesforceOptions();
@@ -280,6 +335,69 @@ public sealed class SalesforceCompositeEngineTests
         childSlotOverrideOptions.DocumentTypeMappings["PsvVerification:psv-degreeVerification"] = "Degree Verification";
         SalesforceCompositeEngine.ResolveSalesforceDocumentType(degreeAttachment, childSlotOverrideOptions)
             .Should().Be("Degree Verification");
+    }
+
+    [TestMethod]
+    public void ResolveSalesforceDocumentType_Should_Validate_Against_Active_Org_Picklist_And_Fallback_Safely()
+    {
+        var activeOrgPicklist = new[]
+        {
+            "Criminal Background Check",
+            "LARA License Verification",
+            "License",
+            "Certification",
+            "Nursing",
+            "Workforce Background Check",
+        };
+
+        var psvIchatAttachment = CreateAttachment(
+            "Ichat Background Check",
+            "a20cs00000MftThAAJ_Ichat_Background_Check.pdf",
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentTypeCode.IchatBackgroundCheck);
+
+        // Stale override not in org picklist falls back to exact default ("Criminal Background Check")
+        var staleOverrideOptions = new SalesforceOptions();
+        staleOverrideOptions.DocumentTypeMappings["IchatBackgroundCheck"] = "Ichat Background Check";
+        var resolved = SalesforceCompositeEngine.ResolveSalesforceDocumentType(
+            psvIchatAttachment,
+            staleOverrideOptions,
+            activeOrgPicklist,
+            out var fallbackWarning);
+        resolved.Should().Be("Criminal Background Check");
+        fallbackWarning.Should().Contain("falling back to 'Criminal Background Check'");
+
+        // Case-insensitive match normalizes to exact org casing
+        var lowercaseOverrideOptions = new SalesforceOptions();
+        lowercaseOverrideOptions.DocumentTypeMappings["WorkforceBackgroundCheck"] = "workforce background check";
+        var workforceAttachment = CreateAttachment(
+            "Workforce Background Check",
+            "a20cs00000MftThAAJ_Workforce.pdf",
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentTypeCode.WorkforceBackgroundCheck);
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(
+            workforceAttachment,
+            lowercaseOverrideOptions,
+            activeOrgPicklist,
+            out var caseWarning)
+            .Should().Be("Workforce Background Check");
+        caseWarning.Should().BeNull();
+
+        // If "LARA License Verification" is absent from org picklist, PSV LARA falls back to "License"
+        var psvLaraAttachment = CreateAttachment(
+            "LARA License",
+            "a20cs00000MftThAAJ_PSV_LARA.pdf",
+            DocumentCategoryCode.PsvVerification,
+            UcDocumentTypeCode.LaraLicense,
+            "psv-laraLicense");
+        var restrictedPicklistWithoutLaraVerification = new[] { "License", "Certification" };
+        SalesforceCompositeEngine.ResolveSalesforceDocumentType(
+            psvLaraAttachment,
+            new SalesforceOptions(),
+            restrictedPicklistWithoutLaraVerification,
+            out var laraFallbackWarning)
+            .Should().Be("License");
+        laraFallbackWarning.Should().Contain("falling back to 'License'");
     }
 
     [TestMethod]

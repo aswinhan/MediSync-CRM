@@ -117,7 +117,7 @@ public sealed class DocumentsValidationAndHydrationTests
 
         hydratedResult.IsSuccess.Should().BeTrue();
         hydratedResult.Value.Should().ContainSingle();
-        hydratedResult.Value[0].UcDocumentTypeApiName.Should().Be("LARA License");
+        hydratedResult.Value[0].UcDocumentTypeApiName.Should().Be("License");
         hydratedResult.Value[0].RawBytesLength.Should().Be(secondPdfBytes.LongLength);
         Convert.FromBase64String(hydratedResult.Value[0].Base64VersionData)
             .Should()
@@ -151,16 +151,24 @@ public sealed class DocumentsValidationAndHydrationTests
         UcDocumentType.CyberLiabilityIfApplicable.ToSalesforceApiName().Should().Be("Cyber Liability (if applicable)");
         UcDocumentType.McbapVerification.ToSalesforceApiName().Should().Be("MCBAP Verification");
         UcDocumentType.Certification.ToSalesforceApiName().Should().Be("Certification");
-        UcDocumentType.NursingCertification.ToSalesforceApiName().Should().Be("Nursing Certification");
+        UcDocumentType.NursingCertification.ToSalesforceApiName().Should().Be("Nursing");
+        UcDocumentType.IchatBackgroundCheck.ToSalesforceApiName().Should().Be("Criminal Background Check");
+        UcDocumentType.LaraLicense.ToSalesforceApiName().Should().Be("License");
 
         UcDocumentTypeExtensions.TryParseMappingKey("IchatBackgroundCheck", out var parsedByEnum).Should().BeTrue();
         parsedByEnum.Should().Be(UcDocumentType.IchatBackgroundCheck);
+
+        UcDocumentTypeExtensions.TryParseMappingKey("Criminal Background Check", out var parsedByExactApiName).Should().BeTrue();
+        parsedByExactApiName.Should().Be(UcDocumentType.IchatBackgroundCheck);
 
         UcDocumentTypeExtensions.TryParseMappingKey("Ichat Background Check", out var parsedByApiName).Should().BeTrue();
         parsedByApiName.Should().Be(UcDocumentType.IchatBackgroundCheck);
 
         UcDocumentTypeExtensions.TryParseMappingKey("PsvVerification:ICHAT Background Check", out var parsedByCategoryPrefixed).Should().BeTrue();
         parsedByCategoryPrefixed.Should().Be(UcDocumentType.IchatBackgroundCheck);
+
+        UcDocumentTypeExtensions.TryParseMappingKey("LARA License Verification", out var parsedByLaraPsv).Should().BeTrue();
+        parsedByLaraPsv.Should().Be(UcDocumentType.LaraLicense);
     }
 
     [TestMethod]

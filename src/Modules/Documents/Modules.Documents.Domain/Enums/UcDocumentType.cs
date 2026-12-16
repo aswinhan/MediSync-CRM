@@ -21,13 +21,13 @@ public enum UcDocumentType
     [UcDocumentTypeMapping("Five year work history", "5-Year Work History")]
     FiveYearWorkHistory = 2,
 
-    [UcDocumentTypeMapping("Ichat Background Check", "ICHAT Background Check")]
+    [UcDocumentTypeMapping("Criminal Background Check", "ICHAT Background Check")]
     IchatBackgroundCheck = 3,
 
     [UcDocumentTypeMapping("Workforce Background Check", "Workforce Background Check")]
     WorkforceBackgroundCheck = 4,
 
-    [UcDocumentTypeMapping("LARA License", "LARA License / Certification")]
+    [UcDocumentTypeMapping("License", "LARA License / Certification")]
     LaraLicense = 6,
 
     [UcDocumentTypeMapping("Official Transcript from Accredited School", "Official Transcript from Accredited School")]
@@ -72,7 +72,7 @@ public enum UcDocumentType
     [UcDocumentTypeMapping("Certification", "Board / Professional Certification")]
     Certification = 20,
 
-    [UcDocumentTypeMapping("Nursing Certification", "Nursing Certification")]
+    [UcDocumentTypeMapping("Nursing", "Nursing Certification")]
     NursingCertification = 21,
 }
 
@@ -120,6 +120,26 @@ public static class UcDocumentTypeExtensions
                 documentType = candidate;
                 return true;
             }
+        }
+
+        if (string.Equals(trimmed, "Ichat Background Check", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "ICHAT Background Check", StringComparison.OrdinalIgnoreCase))
+        {
+            documentType = UcDocumentType.IchatBackgroundCheck;
+            return true;
+        }
+
+        if (string.Equals(trimmed, "LARA License", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "LARA License Verification", StringComparison.OrdinalIgnoreCase))
+        {
+            documentType = UcDocumentType.LaraLicense;
+            return true;
+        }
+
+        if (string.Equals(trimmed, "Nursing Certification", StringComparison.OrdinalIgnoreCase))
+        {
+            documentType = UcDocumentType.NursingCertification;
+            return true;
         }
 
         documentType = default;

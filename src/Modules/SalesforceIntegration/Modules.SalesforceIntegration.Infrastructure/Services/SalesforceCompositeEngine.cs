@@ -92,10 +92,31 @@ public sealed class SalesforceCompositeEngine(
             })
             .ToArray();
 
+        IReadOnlyList<string> activeUcDocumentTypes = [];
+        var ucDocTypeLookup = await metadataService.GetContentVersionDocumentTypePicklistAsync(
+            forceRefresh: false,
+            environment,
+            cancellationToken);
+        if (ucDocTypeLookup.IsSuccess)
+        {
+            activeUcDocumentTypes = ucDocTypeLookup.Value;
+        }
+
         var salesforceOptions = optionsMonitor?.CurrentValue;
-        var resolvedDocTypes = attachments.ToDictionary(
-            doc => doc.DocumentId,
-            doc => ResolveSalesforceDocumentType(doc, salesforceOptions));
+        var resolvedDocTypes = new Dictionary<Guid, string>(attachments.Count);
+        foreach (var doc in attachments)
+        {
+            var resolved = ResolveSalesforceDocumentType(
+                doc,
+                salesforceOptions,
+                activeUcDocumentTypes,
+                out var fallbackWarning);
+            resolvedDocTypes[doc.DocumentId] = resolved;
+            if (!string.IsNullOrWhiteSpace(fallbackWarning))
+            {
+                logger?.LogWarning("{FallbackWarning}", fallbackWarning);
+            }
+        }
 
         var totalRawPdfBytes = attachments.Sum(doc => doc.RawBytesLength);
         var updatedDocumentTypes = attachments
@@ -1607,8 +1628,16 @@ public sealed class SalesforceCompositeEngine(
 
     public static string ResolveSalesforceDocumentType(
         HydratedBase64DocumentDto attachment,
-        SalesforceOptions? options)
+        SalesforceOptions? options) =>
+        ResolveSalesforceDocumentType(attachment, options, activeOrgPicklistValues: null, out _);
+
+    public static string ResolveSalesforceDocumentType(
+        HydratedBase64DocumentDto attachment,
+        SalesforceOptions? options,
+        IReadOnlyList<string>? activeOrgPicklistValues,
+        out string? fallbackWarning)
     {
+        fallbackWarning = null;
         var apiName = attachment.UcDocumentTypeApiName?.Trim() ?? string.Empty;
         var enumName = attachment.UcDocumentType?.ToString();
         if (string.IsNullOrWhiteSpace(enumName) &&
@@ -1620,6 +1649,7 @@ public sealed class SalesforceCompositeEngine(
         // Distinguish certification PDFs from license PDFs even for legacy records uploaded under LaraLicense.
         if (attachment.DocumentCategory == DocumentCategoryCode.CvoApplication &&
             (string.Equals(apiName, SalesforceConstants.DocumentTypes.LaraLicense, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(apiName, SalesforceConstants.DocumentTypes.License, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(enumName, "LaraLicense", StringComparison.OrdinalIgnoreCase)))
         {
             if (attachment.Title.Contains("_Nursing_Certification_", StringComparison.OrdinalIgnoreCase) ||
@@ -1636,41 +1666,110 @@ public sealed class SalesforceCompositeEngine(
             }
         }
 
-        var hasDefault = SalesforceConstants.DocumentTypes.TryResolveDefaultValue(apiName, enumName, out var defaultResolved);
+        var hasDefault = TryLookupDocumentMapping(
+            SalesforceConstants.DocumentTypes.DefaultMappings,
+            attachment.DocumentCategory,
+            apiName,
+            enumName,
+            attachment.ChildItemKey,
+            defaultValueToBeat: null,
+            out var defaultResolved);
 
-        if (options?.DocumentTypeMappings is { Count: > 0 } configured)
+        if (!hasDefault)
         {
-            if (TryLookupDocumentMapping(
-                    configured,
-                    attachment.DocumentCategory,
-                    apiName,
-                    enumName,
-                    attachment.ChildItemKey,
-                    hasDefault ? defaultResolved : null,
-                    out var configuredValue))
-            {
-                return configuredValue;
-            }
+            hasDefault = SalesforceConstants.DocumentTypes.TryResolveDefaultValue(apiName, enumName, out defaultResolved);
         }
 
-        if (hasDefault && !string.IsNullOrWhiteSpace(defaultResolved))
-        {
-            return defaultResolved;
-        }
-
-        if (TryLookupDocumentMapping(
-                SalesforceConstants.DocumentTypes.DefaultMappings,
+        string candidateResolved;
+        if (options?.DocumentTypeMappings is { Count: > 0 } configured &&
+            TryLookupDocumentMapping(
+                configured,
                 attachment.DocumentCategory,
                 apiName,
                 enumName,
                 attachment.ChildItemKey,
-                defaultValueToBeat: null,
-                out var defaultValue))
+                hasDefault ? defaultResolved : null,
+                out var configuredValue))
         {
-            return defaultValue;
+            candidateResolved = configuredValue;
+        }
+        else if (hasDefault && !string.IsNullOrWhiteSpace(defaultResolved))
+        {
+            candidateResolved = defaultResolved;
+        }
+        else
+        {
+            candidateResolved = apiName;
         }
 
-        return apiName;
+        if (activeOrgPicklistValues is not { Count: > 0 })
+        {
+            return candidateResolved;
+        }
+
+        if (TryMatchActivePicklistValue(activeOrgPicklistValues, candidateResolved, out var canonicalMatch))
+        {
+            return canonicalMatch;
+        }
+
+        if (hasDefault &&
+            !string.IsNullOrWhiteSpace(defaultResolved) &&
+            TryMatchActivePicklistValue(activeOrgPicklistValues, defaultResolved, out var defaultMatch))
+        {
+            fallbackWarning =
+                $"Configured UC_Document_Type__c '{candidateResolved}' for '{attachment.Title}' is not in the active Salesforce ContentVersion picklist; falling back to '{defaultMatch}'.";
+            return defaultMatch;
+        }
+
+        if (attachment.DocumentCategory == DocumentCategoryCode.PsvVerification &&
+            string.Equals(enumName, "LaraLicense", StringComparison.OrdinalIgnoreCase) &&
+            TryMatchActivePicklistValue(activeOrgPicklistValues, SalesforceConstants.DocumentTypes.License, out var licenseFallback))
+        {
+            fallbackWarning =
+                $"Resolved UC_Document_Type__c '{candidateResolved}' for '{attachment.Title}' is not in the active Salesforce ContentVersion picklist; falling back to '{licenseFallback}'.";
+            return licenseFallback;
+        }
+
+        if (string.Equals(enumName, "NursingCertification", StringComparison.OrdinalIgnoreCase) &&
+            TryMatchActivePicklistValue(activeOrgPicklistValues, SalesforceConstants.DocumentTypes.Certification, out var certFallback))
+        {
+            fallbackWarning =
+                $"Resolved UC_Document_Type__c '{candidateResolved}' for '{attachment.Title}' is not in the active Salesforce ContentVersion picklist; falling back to '{certFallback}'.";
+            return certFallback;
+        }
+
+        if (TryMatchActivePicklistValue(activeOrgPicklistValues, "Other", out var otherFallback))
+        {
+            fallbackWarning =
+                $"Resolved UC_Document_Type__c '{candidateResolved}' for '{attachment.Title}' is not in the active Salesforce ContentVersion picklist; falling back to '{otherFallback}'.";
+            return otherFallback;
+        }
+
+        fallbackWarning =
+            $"Resolved UC_Document_Type__c '{candidateResolved}' for '{attachment.Title}' was not found in the active Salesforce ContentVersion picklist.";
+        return candidateResolved;
+    }
+
+    private static bool TryMatchActivePicklistValue(
+        IReadOnlyList<string> activeOrgPicklistValues,
+        string? candidate,
+        out string canonicalValue)
+    {
+        if (!string.IsNullOrWhiteSpace(candidate))
+        {
+            var trimmed = candidate.Trim();
+            foreach (var active in activeOrgPicklistValues)
+            {
+                if (string.Equals(active, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    canonicalValue = active;
+                    return true;
+                }
+            }
+        }
+
+        canonicalValue = string.Empty;
+        return false;
     }
 
     private static bool TryLookupDocumentMapping(
@@ -1713,13 +1812,23 @@ public sealed class SalesforceCompositeEngine(
         }
 
         // Prefer any explicit non-default override (Ordinal comparison so case-only picklist adjustments
-        // like "ICHAT Background Check" vs "Ichat Background Check" take precedence over base defaults).
+        // like "ICHAT Background Check" vs "Criminal Background Check" take precedence over base defaults),
+        // without letting a lower-specificity default key (e.g. "LaraLicense" -> "License") override a
+        // higher-specificity default key (e.g. "PsvVerification:psv-laraLicense" -> "LARA License Verification").
         if (!string.IsNullOrWhiteSpace(defaultValueToBeat))
         {
             foreach (var candidateKey in candidateKeys)
             {
-                if (TryGetDocumentMappingValue(mappings, candidateKey, out var candidateValue) &&
-                    !string.Equals(candidateValue, defaultValueToBeat, StringComparison.Ordinal))
+                if (!TryGetDocumentMappingValue(mappings, candidateKey, out var candidateValue))
+                {
+                    continue;
+                }
+
+                var baselineForKey = SalesforceConstants.DocumentTypes.DefaultMappings.TryGetValue(candidateKey, out var keyDefault)
+                    ? keyDefault
+                    : defaultValueToBeat;
+
+                if (!string.Equals(candidateValue, baselineForKey, StringComparison.Ordinal))
                 {
                     mappedValue = candidateValue;
                     return true;
