@@ -1,6 +1,3 @@
-using System.Text.Json;
-using Modules.SalesforceIntegration.Domain.Entities;
-
 namespace MediSync.Host.Seeding;
 
 public static class MasterPicklistSeeder

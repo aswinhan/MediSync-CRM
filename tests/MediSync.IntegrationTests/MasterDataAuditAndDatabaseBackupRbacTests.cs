@@ -1,23 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text.Encodings.Web;
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Modules.ActivityAudit.Domain.Enums;
-using Modules.ActivityAudit.Infrastructure.Abstractions;
-using Modules.Common.API.Middleware;
-using Modules.IdentityAccess.Domain.Constants;
-using Modules.IdentityAccess.Domain.Entities;
-using Modules.IdentityAccess.Infrastructure.Authorization;
-using Modules.IdentityAccess.Infrastructure.Seeding;
-
 namespace MediSync.IntegrationTests;
 
 [TestClass]

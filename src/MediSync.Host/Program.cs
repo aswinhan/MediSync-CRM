@@ -1,26 +1,3 @@
-using MediSync.Host.Extensions;
-using MediSync.Host.OpenApi;
-using Modules.ActivityAudit.Features;
-using Modules.ActivityAudit.Infrastructure;
-using Modules.Common.API.Exceptions;
-using Modules.Common.API.Extensions;
-using Modules.Common.API.Middleware;
-using Modules.Common.API.Serialization;
-using Modules.Common.Application.DependencyInjection;
-using Modules.Common.Infrastructure.DependencyInjection;
-using Modules.Documents.Features;
-using Modules.Documents.Infrastructure;
-using Modules.IdentityAccess.Features;
-using Modules.IdentityAccess.Infrastructure;
-using Modules.Organization.Features;
-using Modules.Organization.Infrastructure;
-using Modules.Practitioner.Features;
-using Modules.Practitioner.Infrastructure;
-using Modules.SalesforceIntegration.Features;
-using Modules.SalesforceIntegration.Infrastructure;
-using Modules.Submissions.Features;
-using Modules.Submissions.Infrastructure;
-
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();

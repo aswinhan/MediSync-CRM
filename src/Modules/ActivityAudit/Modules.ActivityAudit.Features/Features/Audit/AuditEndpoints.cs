@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Modules.ActivityAudit.Features.Features.Audit;
 
 public sealed class GetAuditSummaryEndpoint : IApiEndpoint

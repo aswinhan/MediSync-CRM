@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore.Design;
-
 namespace Modules.ActivityAudit.Infrastructure.Persistence;
 
 internal sealed class ActivityAuditDbContextFactory : IDesignTimeDbContextFactory<ActivityAuditDbContext>

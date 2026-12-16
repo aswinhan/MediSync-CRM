@@ -1,5 +1,3 @@
-using Modules.SalesforceIntegration.Features.Features.Salesforce;
-
 namespace Modules.SalesforceIntegration.Features.Features.MasterData;
 
 public sealed class MasterDataEndpoints : IApiEndpoint

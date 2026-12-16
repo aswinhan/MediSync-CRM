@@ -1,5 +1,3 @@
-using Microsoft.Data.SqlClient;
-
 namespace Modules.ActivityAudit.Infrastructure.Services;
 
 public static class DatabaseBackupPathValidator

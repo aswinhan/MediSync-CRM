@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore.ChangeTracking;
-
 namespace Modules.ActivityAudit.Infrastructure.Persistence;
 
 public sealed class ActivityAuditDbContext(

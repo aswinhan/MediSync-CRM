@@ -1,6 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
-
 namespace Modules.SalesforceIntegration.Infrastructure.Services;
 
 public sealed class MasterDataService(

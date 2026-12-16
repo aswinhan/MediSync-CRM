@@ -1,6 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
-
 namespace Modules.ActivityAudit.Infrastructure.Services;
 
 public sealed class SqlDatabaseBackupExecutor : ISqlDatabaseBackupExecutor

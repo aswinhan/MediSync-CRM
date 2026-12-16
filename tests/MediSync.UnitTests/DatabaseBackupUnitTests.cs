@@ -1,7 +1,3 @@
-using Modules.ActivityAudit.Domain.Enums;
-using Modules.ActivityAudit.Features.Abstractions;
-using Modules.ActivityAudit.Infrastructure.Abstractions;
-
 namespace MediSync.UnitTests;
 
 [TestClass]

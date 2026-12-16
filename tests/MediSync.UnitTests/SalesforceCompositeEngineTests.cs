@@ -1,10 +1,3 @@
-using Modules.SalesforceIntegration.Domain;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Http;
-using Modules.SalesforceIntegration.Infrastructure.Serialization;
-using Modules.SalesforceIntegration.Infrastructure.Services;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-
 namespace MediSync.UnitTests;
 
 [TestClass]

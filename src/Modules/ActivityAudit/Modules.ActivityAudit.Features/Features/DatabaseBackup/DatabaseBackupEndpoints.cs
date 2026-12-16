@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Modules.ActivityAudit.Features.Features.DatabaseBackup;
 
 public sealed class DatabaseBackupEndpoints : IApiEndpoint

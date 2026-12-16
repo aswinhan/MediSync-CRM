@@ -27,3 +27,5 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Modules.Common.Infrastructure.Persistence.Interceptors;
 global using Modules.Submissions.Features;
 global using Modules.Submissions.Infrastructure.Services;
+global using System;
+global using Microsoft.EntityFrameworkCore.Design;

@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore.Design;
-
 namespace Modules.Submissions.Infrastructure.Persistence;
 
 internal sealed class SubmissionsDbContextFactory : IDesignTimeDbContextFactory<SubmissionsDbContext>

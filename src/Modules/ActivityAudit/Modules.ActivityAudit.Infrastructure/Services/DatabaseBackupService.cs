@@ -1,6 +1,3 @@
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Hosting;
-
 namespace Modules.ActivityAudit.Infrastructure.Services;
 
 public sealed class DatabaseBackupService(

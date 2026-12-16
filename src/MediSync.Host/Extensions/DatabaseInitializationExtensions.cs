@@ -1,12 +1,3 @@
-using MediSync.Host.Seeding;
-using Modules.ActivityAudit.Infrastructure.Persistence;
-using Modules.Documents.Infrastructure.Persistence;
-using Modules.IdentityAccess.Infrastructure.Persistence;
-using Modules.IdentityAccess.Infrastructure.Seeding;
-using Modules.Organization.Infrastructure.Persistence;
-using Modules.Practitioner.Infrastructure.Persistence;
-using Modules.Submissions.Infrastructure.Persistence;
-
 namespace MediSync.Host.Extensions;
 
 public static class DatabaseInitializationExtensions

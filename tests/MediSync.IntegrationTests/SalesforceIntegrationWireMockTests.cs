@@ -1,6 +1,3 @@
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Modules.SalesforceIntegration.Infrastructure.Http;
-
 namespace MediSync.IntegrationTests;
 
 [TestClass]

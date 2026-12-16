@@ -1,15 +1,3 @@
-using System.Net;
-using Modules.SalesforceIntegration.Domain;
-using Modules.SalesforceIntegration.Domain.Enums;
-using Modules.SalesforceIntegration.Infrastructure;
-using Modules.SalesforceIntegration.Infrastructure.Configuration;
-using Modules.SalesforceIntegration.Infrastructure.Http;
-using Modules.SalesforceIntegration.Infrastructure.Persistence;
-using Modules.SalesforceIntegration.Infrastructure.Security;
-using Modules.SalesforceIntegration.Infrastructure.Services;
-using Modules.SalesforceIntegration.PublicApi.Contracts;
-using Polly.Timeout;
-
 namespace MediSync.UnitTests;
 
 [TestClass]
