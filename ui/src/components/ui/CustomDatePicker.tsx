@@ -417,8 +417,8 @@ export function CustomDatePicker({
             role="dialog"
             aria-label="Select date"
             data-medisync-select-portal="true"
-            style={{ ...portalStyle, width: 296 }}
-            className="rounded-popover border border-border bg-surface p-3 shadow-overlay flex flex-col gap-2.5 overflow-visible"
+            style={{ ...portalStyle, width: 'min(296px, calc(100vw - 1.5rem))' }}
+            className="rounded-popover border border-border bg-surface p-3 shadow-overlay flex flex-col gap-2.5 overflow-visible animate-popover-in origin-top"
           >
           {/* Calendar Header with Month / Year Selectors */}
           <div className="flex items-center justify-between gap-1.5">

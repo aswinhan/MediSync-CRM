@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button, StatusBadge } from '../../components/ui';
 import { AppShellLayout } from '../../layouts';
 import { BADGE_VARIANT, BUTTON_VARIANT, ROUTE_PATH } from '../../types/constants';
@@ -26,10 +26,28 @@ export function ProtectedRoute({
 
   if (isInitializing) {
     return (
-      <main className="min-h-screen bg-neutral p-xl flex items-center justify-center">
-        <div className="bg-surface border border-border-subtle rounded-lg px-lg py-md shadow-card flex items-center gap-sm font-body text-body-md text-on-surface-muted">
-          <span className="size-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-          <span>Verifying enterprise session...</span>
+      <main className="min-h-screen bg-neutral p-4 sm:p-6 flex items-center justify-center">
+        <div className="w-full max-w-xs bg-surface border border-border-subtle rounded-xl px-6 py-6 shadow-card flex flex-col items-center gap-4 text-center">
+          <div className="relative flex items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="absolute size-12 rounded-xl bg-primary/25 animate-splash-ring"
+            />
+            <div className="relative size-12 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-sm">
+              <ShieldCheck className="size-6" aria-hidden="true" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="font-headline text-headline-md text-on-surface">
+              MediSync CVO &amp; PSV
+            </span>
+            <span className="font-body text-body-sm text-on-surface-muted">
+              Verifying enterprise session...
+            </span>
+          </div>
+          <div className="w-full h-[2.5px] rounded-full bg-surface-subtle overflow-hidden">
+            <div className="h-full w-1/2 rounded-full bg-primary animate-splash-bar" />
+          </div>
         </div>
       </main>
     );

@@ -824,9 +824,9 @@ export function SalesforceSyncQueuePage() {
   return (
     <div className="flex flex-col gap-lg">
       {/* Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-md">
-        <div className="flex flex-col gap-xs">
-          <div className="flex items-center gap-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+        <div className="flex flex-col gap-xs min-w-0">
+          <div className="flex flex-wrap items-center gap-sm">
             <h1 className="font-headline text-headline-display text-on-surface">
               Salesforce Sync Queue
             </h1>
@@ -844,6 +844,7 @@ export function SalesforceSyncQueuePage() {
 
         <Button
           variant={BUTTON_VARIANT.PRIMARY}
+          className="w-full sm:w-auto shrink-0"
           disabled={!canPush || selectedReadyItems.length === 0}
           leftIcon={<CloudUpload className="size-4" aria-hidden="true" />}
           onClick={() => void handleDispatchSelected()}
@@ -856,9 +857,9 @@ export function SalesforceSyncQueuePage() {
       {/* Top 4 KPI Cards (Exact Dashboard Anatomy) */}
       <section
         aria-label="Salesforce sync queue metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md items-stretch"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch"
       >
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Ready to Sync
           </h2>
@@ -872,7 +873,7 @@ export function SalesforceSyncQueuePage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-warning rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             In Progress / Syncing
           </h2>
@@ -886,7 +887,7 @@ export function SalesforceSyncQueuePage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Synced Today
           </h2>
@@ -900,7 +901,7 @@ export function SalesforceSyncQueuePage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-error rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-error rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Sync Failed
           </h2>
@@ -920,8 +921,8 @@ export function SalesforceSyncQueuePage() {
         aria-label="Search and filter sync queue"
         className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md"
       >
-        <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-70">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-sm">
+          <div className="relative w-full sm:flex-1 min-w-0">
             <Search
               className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"

@@ -788,8 +788,8 @@ export function DatabaseBackupPage() {
   return (
     <div className="flex flex-col gap-lg">
       {/* Page Header */}
-      <header className="flex flex-wrap items-start justify-between gap-md">
-        <div className="flex flex-col gap-xs">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+        <div className="flex flex-col gap-xs min-w-0">
           <div className="flex flex-wrap items-center gap-sm">
             <h1 className="font-headline text-headline-display text-on-surface">
               SQL Server Database Backup &amp; Restore
@@ -811,6 +811,7 @@ export function DatabaseBackupPage() {
 
         <Button
           variant={BUTTON_VARIANT.SECONDARY}
+          className="w-full sm:w-auto shrink-0"
           disabled={isLoadingSummary || isLoadingHistory}
           leftIcon={<RefreshCw className="size-4" aria-hidden="true" />}
           onClick={() => {
@@ -844,9 +845,9 @@ export function DatabaseBackupPage() {
       {/* 4 KPI Cards */}
       <section
         aria-label="Database backup telemetry"
-        className="grid grid-cols-1 gap-md sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <article className="bg-surface border border-border-subtle border-t-3 border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-primary rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Last Successful Backup
@@ -1493,7 +1494,7 @@ export function DatabaseBackupPage() {
                   tableRows.map((row) => (
                     <tr
                       key={row.id}
-                      className="hover:bg-surface-subtle/60 transition-colors"
+                      className="hover:bg-surface-subtle/60 table-row-interactive"
                     >
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="px-md py-md align-middle">

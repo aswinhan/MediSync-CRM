@@ -74,9 +74,9 @@ function ConfirmDeleteDialogContent({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-subtle flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-subtle animate-backdrop-in flex items-center justify-center p-3 sm:p-6"
     >
-      <div className="w-[min(42rem,calc(100vw-2rem))] shrink-0 max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-xl p-6 shadow-overlay flex flex-col gap-md">
+      <div className="w-[calc(100vw-1.5rem)] sm:w-[min(42rem,calc(100vw-2rem))] shrink-0 max-h-[90dvh] overflow-y-auto bg-surface border border-border-subtle rounded-xl p-4 sm:p-6 shadow-overlay flex flex-col gap-md animate-modal-in">
         <header className="flex items-start justify-between gap-sm">
           <div className="flex items-center gap-sm">
             <div className="size-9 rounded-full bg-error-subtle text-error flex items-center justify-center shrink-0">

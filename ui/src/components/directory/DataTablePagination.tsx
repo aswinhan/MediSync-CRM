@@ -34,8 +34,8 @@ export function DataTablePagination({
   );
 
   return (
-    <div className="px-md py-sm border-t border-border-subtle bg-surface flex flex-wrap items-center justify-between gap-md">
-      <div className="flex items-center gap-md">
+    <div className="px-3 sm:px-md py-sm border-t border-border-subtle bg-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-md">
         <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
           Showing {startRow}–{endRow} of {totalFilteredCount}
         </span>
@@ -55,7 +55,7 @@ export function DataTablePagination({
         </div>
       </div>
 
-      <div className="flex items-center gap-xs">
+      <div className="flex flex-wrap items-center justify-end gap-xs">
         <button
           type="button"
           disabled={pageIndex <= 0}

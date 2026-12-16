@@ -98,7 +98,7 @@ export function DocumentPreviewModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-subtle p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-subtle animate-backdrop-in p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="doc-preview-modal-title"
@@ -108,7 +108,7 @@ export function DocumentPreviewModal({
         }
       }}
     >
-      <div className="w-full max-w-4xl max-h-[90vh] rounded-xl border border-border-subtle bg-surface shadow-overlay flex flex-col overflow-hidden">
+      <div className="w-[calc(100vw-1.5rem)] sm:w-full max-w-4xl max-h-[90dvh] rounded-xl border border-border-subtle bg-surface shadow-overlay flex flex-col overflow-hidden animate-modal-in">
         {/* Header */}
         <header className="px-5 py-4 border-b border-border-subtle bg-surface-subtle/60 flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-start gap-3 min-w-0">

@@ -81,18 +81,22 @@ All transitions respect `@media (prefers-reduced-motion: reduce)` and animate on
    - Step changes transition with a smooth directional fade-slide (`200ms cubic-bezier(0.22, 1, 0.36, 1)`).
    - Stepper progress track animates width (`280ms ease-out`); autosave pill cross-fades `"Saving draft..."` -> `"Auto-saved"` with an animated checkmark.
    - PSV verification checkboxes (`ExpandableVerificationUploadCard`) smoothly reveal left-accented inline PDF dropzones when checked.
-4. **Slide-Over Drawers (Pre-Flight Sync & Activity Diff):**
-   - Backdrop fades over `180ms` (`backdrop-blur-xs`); `480px` (`max-w-120`) drawer glides from right (`translateX(100%) -> translateX(0)`, `250ms cubic-bezier(0.16, 1, 0.3, 1)`).
-5. **Loading Splash & Shimmer Skeletons:**
+4. **Centered Responsive Modals (Pre-Flight Sync, Pull from Salesforce, Confirm Delete, Restore, Document Preview & Guidelines):**
+   - Backdrop fades over `180ms` (`backdrop-blur-subtle`); centered modal (`w-[calc(100vw-1.5rem)] sm:w-[min(...,calc(100vw-2rem))]`, `max-h-[90dvh]`) enters with `200ms` scale-fade (`scale(0.96) translateY(6px) -> scale(1) translateY(0)`, `cubic-bezier(0.16, 1, 0.3, 1)`).
+   - Never use `max-w-2xl` on modals (because `--spacing-2xl: 32px` in `@theme inline`).
+5. **Responsive Navigation & Breakpoints (`360px`–`1440px+`):**
+   - Below `lg` (`< 1024px`), the fixed sidebar hides (`hidden lg:flex`) and a slide-out mobile navigation drawer (`translate-x-0` / `-translate-x-full`, `250ms cubic-bezier(0.16, 1, 0.3, 1)`) opens from a `44x44px` header menu button with backdrop blur, Escape close, and route-change auto-close.
+   - Page headers, KPI strips (`grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`), filter bars (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`), and pagination footers stack cleanly on mobile (`flex-col sm:flex-row`) with zero horizontal page overflow while preserving `overflow-x-auto` inside DataTables.
+6. **Loading Splash & Shimmer Skeletons:**
    - App boot splash features the **MediSync** emblem with a concentric pulse ring and slim `2.5px` indeterminate brand progress bar.
    - All DataTables, KPI strips, and wizard panels show shape-matched shimmer skeletons during fetches; action buttons morph to an inline `16px` spinner + active verb without width jitter.
 
 ---
 
 ## 5. Top-Right Toast Notifications & Structured Warning Banners
-- **Top-Right Floating Toasts (`top-4 right-4`, `z-50`):**
-  - Placed in the upper-right viewport below the `h-15` header so DataTable pagination footers and sticky wizard action bars are never covered.
-  - Card anatomy: `color/bg/card` with `backdrop-blur-md`, `border-l-4` semantic stripe, semantic icon + title + actionable message + close button, and a `2.5px` countdown bar (`4s` Success/Info, `6s` Warning, sticky for Critical Errors).
+- **Top-Right Floating Toasts (`inset-x-3 top-3 sm:inset-x-auto sm:top-4 sm:right-4`, `z-[10000]`):**
+  - Rendered via portal at `z-[10000]` above centered modals, placed in the upper-right viewport on desktop and centered top on mobile so DataTable pagination footers and sticky wizard action bars are never covered.
+  - Card anatomy: `color/bg/card` with `backdrop-blur-md`, `border-l-4` semantic stripe, semantic icon + title + actionable message + close button, and a `2.5px` countdown bar (`4s` Success/Info, `6s` Warning, persistent for Critical Errors).
   - Enters downward (`translateY(-14px) scale(0.97) -> translateY(0) scale(1)`, `200ms`).
 - **Structured Validation & Warning Banners:**
   - Left `4px` semantic accent border + soft tinted surface (`color/status/warning` or `color/status/error`) + icon + bold title + exact actionable fix (e.g., *"Complete Step 3 Liability PDF and Step 5 SAM.gov Check to unlock Salesforce Pre-Flight & Push"*).

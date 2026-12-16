@@ -45,6 +45,7 @@ interface ToastContextValue {
 }
 
 const DEFAULT_DURATION_MS = 4000;
+const WARNING_DURATION_MS = 6000;
 
 const TOAST_VARIANT_STYLES: Record<
   ToastVariant,
@@ -58,38 +59,38 @@ const TOAST_VARIANT_STYLES: Record<
 > = {
   success: {
     containerClass:
-      'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/90 dark:border-emerald-500 dark:text-emerald-100',
-    iconClass: 'text-emerald-600 dark:text-emerald-400',
-    progressClass: 'bg-emerald-500 dark:bg-emerald-400',
+      'bg-surface/95 border-border-subtle border-l-4 border-l-success text-on-surface',
+    iconClass: 'text-success',
+    progressClass: 'bg-success',
     closeButtonClass:
-      'text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/60',
+      'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle',
     Icon: CheckCircle2,
   },
   error: {
     containerClass:
-      'bg-red-50 border-red-400 text-red-900 dark:bg-red-950/90 dark:border-red-500 dark:text-red-100',
-    iconClass: 'text-red-600 dark:text-red-400',
-    progressClass: 'bg-red-500 dark:bg-red-400',
+      'bg-surface/95 border-border-subtle border-l-4 border-l-error text-on-surface',
+    iconClass: 'text-error',
+    progressClass: 'bg-error',
     closeButtonClass:
-      'text-red-700 hover:bg-red-100 dark:text-red-300 dark:hover:bg-red-900/60',
+      'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle',
     Icon: XCircle,
   },
   warning: {
     containerClass:
-      'bg-amber-50 border-amber-400 text-amber-900 dark:bg-amber-950/90 dark:border-amber-500 dark:text-amber-100',
-    iconClass: 'text-amber-600 dark:text-amber-400',
-    progressClass: 'bg-amber-500 dark:bg-amber-400',
+      'bg-surface/95 border-border-subtle border-l-4 border-l-warning text-on-surface',
+    iconClass: 'text-warning',
+    progressClass: 'bg-warning',
     closeButtonClass:
-      'text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/60',
+      'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle',
     Icon: AlertTriangle,
   },
   info: {
     containerClass:
-      'bg-blue-50 border-blue-400 text-blue-900 dark:bg-blue-950/90 dark:border-blue-500 dark:text-blue-100',
-    iconClass: 'text-blue-600 dark:text-blue-400',
-    progressClass: 'bg-blue-500 dark:bg-blue-400',
+      'bg-surface/95 border-border-subtle border-l-4 border-l-tertiary text-on-surface',
+    iconClass: 'text-tertiary',
+    progressClass: 'bg-tertiary',
     closeButtonClass:
-      'text-blue-700 hover:bg-blue-100 dark:text-blue-300 dark:hover:bg-blue-900/60',
+      'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle',
     Icon: Info,
   },
 };
@@ -120,7 +121,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const resolvedOptions: ToastOptions =
         typeof options === 'string' ? { variant: options } : (options ?? {});
       const variant = resolvedOptions.variant ?? TOAST_VARIANT.INFO;
-      const durationMs = resolvedOptions.durationMs ?? DEFAULT_DURATION_MS;
+      const defaultDuration =
+        variant === TOAST_VARIANT.ERROR
+          ? 0
+          : variant === TOAST_VARIANT.WARNING
+            ? WARNING_DURATION_MS
+            : DEFAULT_DURATION_MS;
+      const durationMs = resolvedOptions.durationMs ?? defaultDuration;
       const id = nextIdRef.current++;
 
       setToasts((prev) => {
@@ -128,10 +135,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         return [...trimmedList, { id, message: cleanMessage, variant, durationMs }];
       });
 
-      const timer = window.setTimeout(() => {
-        dismissToast(id);
-      }, durationMs);
-      timersRef.current.set(id, timer);
+      if (durationMs > 0) {
+        const timer = window.setTimeout(() => {
+          dismissToast(id);
+        }, durationMs);
+        timersRef.current.set(id, timer);
+      }
     },
     [dismissToast],
   );
@@ -159,7 +168,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             aria-live="polite"
             aria-label="Notifications"
-            className="fixed top-4 right-4 z-[10000] flex flex-col gap-2 w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto pointer-events-none"
+            className="fixed inset-x-3 top-3 sm:inset-x-auto sm:top-4 sm:right-4 z-[10000] flex flex-col gap-2 sm:w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100vh-1.5rem)] overflow-y-auto pointer-events-none"
           >
             {toasts.map((toast) => {
               const style = TOAST_VARIANT_STYLES[toast.variant];
@@ -173,7 +182,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   key={toast.id}
                   role={toast.variant === 'error' ? 'alert' : 'status'}
                   className={[
-                    'pointer-events-auto relative min-w-0 overflow-hidden rounded-lg border shadow-overlay backdrop-blur-sm animate-toast-in',
+                    'pointer-events-auto relative min-w-0 overflow-hidden rounded-lg border shadow-overlay backdrop-blur-md animate-toast-in',
                     style.containerClass,
                   ].join(' ')}
                 >
@@ -195,12 +204,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     </button>
                   </div>
 
-                  <div className="h-0.5 w-full bg-black/5 dark:bg-white/10">
-                    <div
-                      style={progressStyle}
-                      className={`h-full w-full animate-toast-progress ${style.progressClass}`}
-                    />
-                  </div>
+                  {toast.durationMs > 0 && (
+                    <div className="h-[2.5px] w-full bg-black/5 dark:bg-white/10">
+                      <div
+                        style={progressStyle}
+                        className={`h-full w-full animate-toast-progress ${style.progressClass}`}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}

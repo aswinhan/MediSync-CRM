@@ -653,17 +653,17 @@ export function DocumentVaultPage() {
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
-                  leftIcon={<Eye className="size-3.5" aria-hidden="true" />}
                   onClick={() => setPreviewDocId(doc.id)}
                 >
+                  <Eye className="size-3.5" aria-hidden="true" />
                 </Button>
                 <Button
                   variant={BUTTON_VARIANT.SECONDARY}
                   size={BUTTON_SIZE.SM}
-                  leftIcon={<RefreshCw className="size-3.5" aria-hidden="true" />}
                   disabled={!canUpload || doc.isSuperseded}
                   onClick={() => setRenewDocId(doc.id)}
                 >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
                 </Button>
                 <button
                   type="button"
@@ -717,9 +717,9 @@ export function DocumentVaultPage() {
   return (
     <div className="flex flex-col gap-lg">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-md">
-        <div className="flex flex-col gap-xs">
-          <div className="flex items-center gap-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+        <div className="flex flex-col gap-xs min-w-0">
+          <div className="flex flex-wrap items-center gap-sm">
             <h1 className="font-headline text-headline-display text-on-surface">
               Document Vault
             </h1>
@@ -735,7 +735,7 @@ export function DocumentVaultPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-sm">
+        <div className="flex flex-wrap items-center gap-sm w-full sm:w-auto shrink-0">
           <Button
             variant={BUTTON_VARIANT.SECONDARY}
             leftIcon={<Download className="size-4" aria-hidden="true" />}
@@ -759,9 +759,9 @@ export function DocumentVaultPage() {
       {/* Top 4 KPI Cards (Exact Dashboard Anatomy) */}
       <section
         aria-label="Document vault metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md items-stretch"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch"
       >
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-success rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Total Active PDFs
           </h2>
@@ -775,7 +775,7 @@ export function DocumentVaultPage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-warning rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-warning rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Expiring Within 30 Days
           </h2>
@@ -789,7 +789,7 @@ export function DocumentVaultPage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-tertiary rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Expiring in 60–90 Days
           </h2>
@@ -803,7 +803,7 @@ export function DocumentVaultPage() {
           </div>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-error rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="h-full bg-surface border border-border-subtle border-t-3 border-t-error rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <h2 className="font-label text-label-md text-on-surface-muted">
             Expired Documents
           </h2>
@@ -820,8 +820,8 @@ export function DocumentVaultPage() {
 
       {/* Uniform Filter Toolbar */}
       <section className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md">
-        <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-70">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-sm">
+          <div className="relative w-full sm:flex-1 min-w-0">
             <Search
               className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"

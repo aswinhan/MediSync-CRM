@@ -748,9 +748,9 @@ export function PractitionerDirectoryPage() {
   return (
     <div className="flex flex-col gap-lg">
       {/* Page Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-md">
-        <div className="flex flex-col gap-xs">
-          <div className="flex items-center gap-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+        <div className="flex flex-col gap-xs min-w-0">
+          <div className="flex flex-wrap items-center gap-sm">
             <h1 className="font-headline text-headline-display text-on-surface">
               Practitioners
             </h1>
@@ -766,7 +766,7 @@ export function PractitionerDirectoryPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-sm">
+        <div className="flex flex-wrap items-center gap-sm w-full sm:w-auto shrink-0">
           <Button
             variant={BUTTON_VARIANT.SECONDARY}
             disabled={!canPullSalesforce}
@@ -810,8 +810,8 @@ export function PractitionerDirectoryPage() {
         aria-label="Search and filter practitioners"
         className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md"
       >
-        <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-70">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-sm">
+          <div className="relative w-full sm:flex-1 min-w-0">
             <Search
               className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -1119,7 +1119,7 @@ export function PractitionerDirectoryPage() {
                 paginatedRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-14 hover:bg-surface-subtle/60 transition-colors duration-150"
+                    className="h-14 hover:bg-surface-subtle/60 table-row-interactive"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td

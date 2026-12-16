@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -10,11 +10,13 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Menu,
   RefreshCw,
   Settings,
   ShieldCheck,
   Stethoscope,
   Users,
+  X,
 } from 'lucide-react';
 import { MdHhsGuidelinesDrawer } from '../components/layout/MdHhsGuidelinesDrawer';
 import { ThemeToggleButton } from '../components/theme/ThemeProvider';
@@ -112,7 +114,35 @@ export function AppShellLayout({
   const { user, hasPermission, hasAnyPermission, signOut } = useAuth();
 
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const headerBreadcrumb = resolveHeaderBreadcrumb(location.pathname);
+
+  // Auto-close mobile navigation drawer when route changes
+  useEffect(() => {
+    setIsMobileNavOpen(false);
+  }, [location.pathname, location.search]);
+
+  // Close mobile navigation drawer on Escape key and lock background scroll
+  useEffect(() => {
+    if (!isMobileNavOpen) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsMobileNavOpen(false);
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMobileNavOpen]);
   const counts: AppShellCounts = controlledCounts ?? {};
   const activeUser: AppShellUserProfile = user ?? {
     fullName: 'Not signed in',
@@ -246,12 +276,13 @@ export function AppShellLayout({
       <NavLink
         key={navItem.key}
         to={navItem.to}
+        onClick={() => setIsMobileNavOpen(false)}
         className={({ isActive }) =>
           [
-            'h-9.5 px-3 rounded-md flex items-center justify-between gap-2 font-label text-label-lg transition-colors duration-150',
+            'h-10 px-3 rounded-md border-l-[3px] flex items-center justify-between gap-2 font-label text-label-lg transition-colors duration-150',
             isActive
-              ? 'bg-primary text-on-primary shadow-sm'
-              : 'text-on-secondary/75 hover:bg-secondary-hover hover:text-on-secondary',
+              ? 'bg-[rgba(79,70,229,0.24)] border-[#818CF8] text-white shadow-sm'
+              : 'border-transparent text-on-secondary/75 hover:bg-secondary-hover hover:text-on-secondary',
           ].join(' ')
         }
       >
@@ -279,13 +310,12 @@ export function AppShellLayout({
     );
   }
 
-  return (
-    <div className="min-h-screen flex bg-neutral text-on-surface">
-      {/* Fixed 240px Left Sidebar (30% Deep Midnight Indigo-Slate #181D31) */}
-      <aside className="w-60 shrink-0 h-screen bg-secondary text-on-secondary border-r border-secondary-hover flex flex-col justify-between sticky top-0">
-        <div className="flex flex-col overflow-y-auto">
-          {/* Brand Header */}
-          <div className="h-15 px-4 border-b border-secondary-hover flex items-center gap-2.5">
+  function renderSidebarContent(isMobileDrawer: boolean) {
+    return (
+      <>
+        {/* Brand Header */}
+        <div className="h-15 px-4 border-b border-secondary-border flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="size-8 rounded-md bg-primary flex items-center justify-center text-on-primary shrink-0">
               <ShieldCheck className="size-4.5" aria-hidden="true" />
             </div>
@@ -299,14 +329,26 @@ export function AppShellLayout({
             </div>
           </div>
 
-          {/* Primary Navigation */}
+          {isMobileDrawer && (
+            <button
+              type="button"
+              onClick={() => setIsMobileNavOpen(false)}
+              aria-label="Close navigation menu"
+              className="size-10 -mr-1.5 rounded-md text-on-secondary/75 hover:text-on-secondary hover:bg-secondary-hover flex items-center justify-center transition-colors duration-150"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {/* Scrollable Navigation Region (prevents clipping lower items on short viewports) */}
+        <div className="flex-1 overflow-y-auto min-h-0">
           <nav aria-label="Main navigation" className="p-3 flex flex-col gap-1">
             {visiblePrimaryItems.map(renderNavLink)}
           </nav>
 
-          {/* Administration Navigation (RBAC-Gated) */}
           {visibleAdminItems.length > 0 && (
-            <div className="px-3 pt-3 pb-4 border-t border-secondary-hover flex flex-col gap-1">
+            <div className="px-3 pt-3 pb-4 border-t border-secondary-border flex flex-col gap-1">
               <span className="px-3 py-1 font-label text-label-md uppercase text-on-secondary/50">
                 Administration
               </span>
@@ -315,8 +357,8 @@ export function AppShellLayout({
           )}
         </div>
 
-        {/* Clean Bottom User Card (No prototype role switcher) */}
-        <div className="p-3 border-t border-secondary-hover">
+        {/* Sticky Bottom User Profile Card */}
+        <div className="p-3 border-t border-secondary-border shrink-0">
           <div className="flex items-center justify-between gap-2 rounded-md bg-secondary-hover/50 p-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="size-8.5 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">
@@ -345,43 +387,87 @@ export function AppShellLayout({
               onClick={handleSignOutClick}
               aria-label="Sign out"
               title="Sign Out"
-              className="size-8 rounded-md text-on-secondary/70 hover:text-on-secondary hover:bg-secondary-hover flex items-center justify-center shrink-0 transition-colors duration-150"
+              className="size-9 rounded-md text-on-secondary/70 hover:text-on-secondary hover:bg-secondary-hover flex items-center justify-center shrink-0 transition-colors duration-150"
             >
               <LogOut className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="h-dvh overflow-hidden flex bg-neutral text-on-surface">
+      {/* Desktop Fixed 240px Left Sidebar (hidden below lg) */}
+      <aside className="hidden lg:flex w-60 shrink-0 h-full bg-secondary text-on-secondary border-r border-secondary-border flex-col">
+        {renderSidebarContent(false)}
       </aside>
 
-      {/* Main Workspace Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Sticky 60px Top Header matching Sidebar Deep Midnight Indigo-Slate (#181D31) */}
-        <header className="h-15 bg-secondary border-b border-secondary-hover text-on-secondary sticky top-0 z-20 px-6 flex items-center justify-between gap-md shrink-0">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0">
-            <span className="font-label text-label-md uppercase tracking-wider text-on-secondary/55 hidden sm:inline">
-              MediSync
-            </span>
-            {headerBreadcrumb.section && (
-              <>
-                <ChevronRight
-                  className="size-3.5 text-on-secondary/40 hidden sm:inline shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-label text-label-md text-on-secondary/70 hidden sm:inline truncate">
-                  {headerBreadcrumb.section}
-                </span>
-              </>
-            )}
-            <ChevronRight
-              className="size-3.5 text-on-secondary/40 hidden sm:inline shrink-0"
-              aria-hidden="true"
-            />
-            <span className="font-headline text-headline-md text-on-secondary truncate">
-              {headerBreadcrumb.pageTitle}
-            </span>
-          </nav>
+      {/* Mobile Slide-Out Navigation Drawer (< lg) */}
+      <div
+        className={[
+          'fixed inset-0 z-50 lg:hidden transition-opacity duration-200',
+          isMobileNavOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
+        ].join(' ')}
+        aria-hidden={!isMobileNavOpen}
+      >
+        <div
+          onClick={() => setIsMobileNavOpen(false)}
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-subtle"
+        />
+        <aside
+          aria-label="Mobile navigation drawer"
+          className={[
+            'relative z-10 w-68 max-w-[85vw] h-full bg-secondary text-on-secondary border-r border-secondary-border flex flex-col shadow-overlay transition-transform duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            isMobileNavOpen ? 'translate-x-0' : '-translate-x-full',
+          ].join(' ')}
+        >
+          {renderSidebarContent(true)}
+        </aside>
+      </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+      {/* Main Workspace Column */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        {/* Sticky 60px Top Header */}
+        <header className="h-15 bg-secondary border-b border-secondary-border text-on-secondary sticky top-0 z-30 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-md shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={isMobileNavOpen}
+              className="lg:hidden size-11 -ml-1.5 rounded-md text-on-secondary/85 hover:text-on-secondary hover:bg-secondary-hover flex items-center justify-center shrink-0 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </button>
+
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0">
+              <span className="font-label text-label-md uppercase tracking-wider text-on-secondary/55 hidden sm:inline shrink-0">
+                MediSync
+              </span>
+              {headerBreadcrumb.section && (
+                <>
+                  <ChevronRight
+                    className="size-3.5 text-on-secondary/40 hidden sm:inline shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-label text-label-md text-on-secondary/70 hidden md:inline truncate">
+                    {headerBreadcrumb.section}
+                  </span>
+                </>
+              )}
+              <ChevronRight
+                className="size-3.5 text-on-secondary/40 hidden md:inline shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-headline text-headline-md text-on-secondary truncate">
+                {headerBreadcrumb.pageTitle}
+              </span>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {headerActions}
 
             <ThemeToggleButton onDarkHeader />
@@ -398,8 +484,8 @@ export function AppShellLayout({
           </div>
         </header>
 
-        {/* Fluid Main Workspace Canvas (#E8ECF1 Light / #0C101D Dark, 24px padding) */}
-        <main className="flex-1 p-6 flex flex-col gap-5">
+        {/* Fluid Main Workspace Canvas */}
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
           {children ?? <Outlet />}
         </main>
       </div>

@@ -90,7 +90,7 @@ export function ExpandableVerificationUploadCard({
       <label
         htmlFor={id}
         className={[
-          'flex items-start justify-between gap-3 px-4 py-3.5 select-none',
+          'flex items-start justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 sm:py-3.5 select-none',
           disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
         ].join(' ')}
       >
@@ -129,7 +129,7 @@ export function ExpandableVerificationUploadCard({
       </label>
 
       {checked && (
-        <div className="mx-3.5 mb-3.5 pl-3.5 pr-3 py-3 rounded-r-md border-l-3 border-l-primary border-y border-r border-border-subtle bg-surface-subtle/60 flex flex-col gap-3">
+        <div className="mx-2.5 sm:mx-3.5 mb-3 sm:mb-3.5 pl-3 sm:pl-3.5 pr-2.5 sm:pr-3 py-3 rounded-r-md border-l-3 border-l-primary border-y border-r border-border-subtle bg-surface-subtle/60 flex flex-col gap-3 animate-popover-in origin-top">
           {children}
           <PdfDropzone
             label={pdfLabel}

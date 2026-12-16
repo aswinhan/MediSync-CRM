@@ -490,10 +490,10 @@ export function DashboardPage() {
         aria-label="Create new credentialing record"
         className="grid grid-cols-1 lg:grid-cols-2 gap-md items-stretch"
       >
-        <article className="h-full bg-surface border border-border-subtle rounded-lg p-lg flex items-center justify-between gap-md">
+        <article className="h-full bg-surface border border-border-subtle rounded-lg p-4 sm:p-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md kpi-card-interactive">
           <div className="flex items-start gap-md min-w-0">
-            <div className="size-12 rounded-full bg-primary-subtle text-primary flex items-center justify-center shrink-0">
-              <Stethoscope className="size-6" aria-hidden="true" />
+            <div className="size-11 sm:size-12 rounded-full bg-primary-subtle text-primary flex items-center justify-center shrink-0">
+              <Stethoscope className="size-5.5 sm:size-6" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-xs min-w-0">
               <h2 className="font-headline text-headline-md text-on-surface">
@@ -508,6 +508,7 @@ export function DashboardPage() {
 
           <Button
             variant={BUTTON_VARIANT.PRIMARY}
+            className="w-full sm:w-auto shrink-0"
             disabled={!canCreatePractitioner || isCreatingPractitioner}
             leftIcon={
               isCreatingPractitioner ? (
@@ -525,10 +526,10 @@ export function DashboardPage() {
           </Button>
         </article>
 
-        <article className="h-full bg-surface border border-border-subtle rounded-lg p-lg flex items-center justify-between gap-md">
+        <article className="h-full bg-surface border border-border-subtle rounded-lg p-4 sm:p-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md kpi-card-interactive">
           <div className="flex items-start gap-md min-w-0">
-            <div className="size-12 rounded-full bg-tertiary-subtle text-tertiary flex items-center justify-center shrink-0">
-              <Building2 className="size-6" aria-hidden="true" />
+            <div className="size-11 sm:size-12 rounded-full bg-tertiary-subtle text-tertiary flex items-center justify-center shrink-0">
+              <Building2 className="size-5.5 sm:size-6" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-xs min-w-0">
               <h2 className="font-headline text-headline-md text-on-surface">
@@ -543,6 +544,7 @@ export function DashboardPage() {
 
           <Button
             variant={BUTTON_VARIANT.TERTIARY}
+            className="w-full sm:w-auto shrink-0"
             disabled={!canCreateOrganization || isCreatingOrganization}
             leftIcon={
               isCreatingOrganization ? (
@@ -564,25 +566,34 @@ export function DashboardPage() {
       {/* 4 Compact KPI Metric Cards */}
       <section
         aria-label="Operational metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md items-stretch"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch"
       >
         {kpiMetrics.map((kpiItem) => (
           <article
             key={kpiItem.id}
-            className={`h-full bg-surface border border-border-subtle border-t-3 ${KPI_BORDER_CLASS_MAP[kpiItem.accentTone]} rounded-lg p-lg flex flex-col justify-between gap-sm`}
+            className={`h-full bg-surface border border-border-subtle border-t-3 ${KPI_BORDER_CLASS_MAP[kpiItem.accentTone]} rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive`}
           >
             <h2 className="font-label text-label-md text-on-surface-muted">
               {kpiItem.label}
             </h2>
             <div>
-              <p className="font-headline text-headline-display text-on-surface tabular-nums">
-                {isLoading ? '—' : kpiItem.value}
-              </p>
-              <p
-                className={`font-body text-body-sm mt-xs tabular-nums ${KPI_SUBLABEL_CLASS_MAP[kpiItem.accentTone]}`}
-              >
-                {kpiItem.sublabel}
-              </p>
+              {isLoading ? (
+                <div className="flex flex-col gap-2 py-1">
+                  <div className="h-7 w-16 rounded-md skeleton-shimmer" />
+                  <div className="h-3.5 w-28 rounded-sm skeleton-shimmer" />
+                </div>
+              ) : (
+                <>
+                  <p className="font-headline text-headline-display text-on-surface tabular-nums">
+                    {kpiItem.value}
+                  </p>
+                  <p
+                    className={`font-body text-body-sm mt-xs tabular-nums ${KPI_SUBLABEL_CLASS_MAP[kpiItem.accentTone]}`}
+                  >
+                    {kpiItem.sublabel}
+                  </p>
+                </>
+              )}
             </div>
           </article>
         ))}
@@ -674,7 +685,7 @@ export function DashboardPage() {
                     return (
                       <tr
                         key={draftItem.id}
-                        className="h-14 hover:bg-surface-subtle/60 transition-colors duration-150"
+                        className="h-14 hover:bg-surface-subtle/60 table-row-interactive"
                       >
                         <td className="px-md py-sm">
                           <div className="flex flex-col gap-xs">

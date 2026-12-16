@@ -505,12 +505,13 @@ export function OrganizationWizardPage() {
             ) : null}
 
             {activeStepNumber < 6 ? (
-              <footer className="flex items-center justify-between gap-4 pt-2">
+              <footer className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
                 <div>
                   {activeStepNumber > 1 ? (
                     <Button
                       type="button"
                       variant={BUTTON_VARIANT.SECONDARY}
+                      className="w-full sm:w-auto"
                       onClick={() => void handleStepSwitch(activeStepNumber - 1)}
                     >
                       &larr; Previous Step
@@ -521,6 +522,7 @@ export function OrganizationWizardPage() {
                 <Button
                   type="button"
                   variant={BUTTON_VARIANT.PRIMARY}
+                  className="w-full sm:w-auto"
                   onClick={() => void handleStepSwitch(activeStepNumber + 1)}
                 >
                   {activeStepNumber === 5

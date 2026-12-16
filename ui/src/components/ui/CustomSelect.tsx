@@ -287,7 +287,7 @@ export function CustomSelect<TValue extends string = string>({
             ref={menuRef}
             data-medisync-select-portal="true"
             style={portalStyle}
-            className="rounded-md border border-border bg-surface shadow-overlay overflow-hidden flex flex-col"
+            className="rounded-md border border-border bg-surface shadow-overlay max-w-[calc(100vw-1.5rem)] overflow-hidden flex flex-col animate-popover-in origin-top"
           >
             {showSearch && (
               <div className="p-2 border-b border-border-subtle bg-surface shrink-0">

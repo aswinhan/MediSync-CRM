@@ -505,11 +505,12 @@ export function PractitionerWizardPage() {
             )}
 
             {activeStepNumber < 6 && (
-              <footer className="pt-sm flex items-center justify-between gap-md">
+              <footer className="pt-sm flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   {activeStepNumber > 1 && (
                     <Button
                       variant={BUTTON_VARIANT.SECONDARY}
+                      className="w-full sm:w-auto"
                       onClick={() => void handleStepSwitch(activeStepNumber - 1)}
                     >
                       ← Back: {STEP_DEFINITIONS[activeStepNumber - 2]?.title}
@@ -517,9 +518,10 @@ export function PractitionerWizardPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-sm">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-sm">
                   <Button
                     variant={BUTTON_VARIANT.SECONDARY}
+                    className="w-full sm:w-auto"
                     onClick={() => {
                       void persistDraftNow().then((ok) => {
                         if (ok) {
@@ -534,6 +536,7 @@ export function PractitionerWizardPage() {
                   </Button>
                   <Button
                     variant={BUTTON_VARIANT.PRIMARY}
+                    className="w-full sm:w-auto"
                     onClick={() => void handleStepSwitch(activeStepNumber + 1)}
                   >
                     Next: {STEP_DEFINITIONS[activeStepNumber]?.title} →

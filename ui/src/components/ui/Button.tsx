@@ -11,6 +11,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   isLoading?: boolean;
+  onDarkHeader?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
 }
@@ -29,8 +30,8 @@ const VARIANT_CLASS_MAP: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASS_MAP: Record<ButtonSize, string> = {
-  [BUTTON_SIZE.SM]: 'h-8 px-sm text-label-md',
-  [BUTTON_SIZE.MD]: 'h-10 px-md text-label-lg',
+  [BUTTON_SIZE.SM]: 'h-8 px-sm text-label-md rounded-md',
+  [BUTTON_SIZE.MD]: 'h-9.5 px-md text-label-lg rounded-lg',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -38,6 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     variant = BUTTON_VARIANT.PRIMARY,
     size = BUTTON_SIZE.MD,
     isLoading = false,
+    onDarkHeader = false,
     leftIcon,
     rightIcon,
     disabled,
@@ -50,16 +52,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const isDisabled = Boolean(disabled || isLoading);
 
+  const variantClasses =
+    onDarkHeader && variant === BUTTON_VARIANT.SECONDARY
+      ? 'bg-secondary-hover/70 hover:bg-secondary-hover text-on-secondary border border-secondary-border focus-visible:ring-2 focus-visible:ring-primary/40'
+      : VARIANT_CLASS_MAP[variant];
+
   return (
     <button
       ref={forwardedRef}
       type={type}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center gap-sm rounded-md font-label whitespace-nowrap',
-        'transition-colors duration-150 ease-out focus:outline-none',
-        'disabled:opacity-60 disabled:cursor-not-allowed',
-        VARIANT_CLASS_MAP[variant],
+        'inline-flex items-center justify-center gap-sm font-label whitespace-nowrap',
+        'transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] focus:outline-none',
+        'disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100',
+        variantClasses,
         SIZE_CLASS_MAP[size],
         className,
       ]

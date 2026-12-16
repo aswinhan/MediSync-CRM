@@ -94,7 +94,7 @@ export function DocumentRenewModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-subtle p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-subtle animate-backdrop-in p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="doc-renew-modal-title"
@@ -104,7 +104,7 @@ export function DocumentRenewModal({
         }
       }}
     >
-      <div className="w-full max-w-135 rounded-xl border border-border-subtle bg-surface shadow-overlay flex flex-col overflow-hidden">
+      <div className="w-[calc(100vw-1.5rem)] sm:w-full max-w-135 max-h-[90dvh] overflow-y-auto rounded-xl border border-border-subtle bg-surface shadow-overlay flex flex-col animate-modal-in">
         {/* Header */}
         <header className="px-5 py-4 border-b border-border-subtle flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">

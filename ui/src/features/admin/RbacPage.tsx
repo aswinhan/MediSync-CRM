@@ -872,7 +872,7 @@ export function RbacPage() {
   return (
     <div className="flex flex-col gap-lg">
       {/* Page Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-md">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
         <div className="flex flex-col gap-xs">
           <div className="flex flex-wrap items-center gap-sm">
             <h1 className="font-headline text-headline-display text-on-surface">

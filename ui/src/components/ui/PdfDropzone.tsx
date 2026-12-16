@@ -392,9 +392,9 @@ export function PdfDropzone({
           role="dialog"
           aria-modal="true"
           aria-label={`PDF Preview: ${attachedFile.fileName}`}
-          className="fixed inset-0 z-50 bg-surface-dark/45 flex items-center justify-center p-md"
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-subtle animate-backdrop-in flex items-center justify-center p-3 sm:p-6"
         >
-          <div className="w-full max-w-3xl bg-surface border border-border-subtle rounded-lg shadow-overlay flex flex-col overflow-hidden max-h-[85vh]">
+          <div className="w-[calc(100vw-1.5rem)] sm:w-full max-w-3xl bg-surface border border-border-subtle rounded-xl shadow-overlay flex flex-col overflow-hidden max-h-[90dvh] animate-modal-in">
             <header className="px-lg py-md border-b border-border-subtle flex items-center justify-between gap-sm">
               <div className="flex items-center gap-sm min-w-0">
                 <FileText className="size-5 text-primary shrink-0" aria-hidden="true" />

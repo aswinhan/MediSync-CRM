@@ -19,3 +19,7 @@ dotnet user-secrets set "Salesforce:Password" "REPLACE_WITH_LOCAL_VALUE" --proje
 
 we can build one ai tool to extract that PSV file and we can append in our Practitioner or organization page and then we can add remaining details which are all missing just like how we had the button that pull the salesforce like that we had we can have one upload button to upload the psv document data from that we can extract and append the details in to our practitioner pages similarly we can do the same for the organization as well in their pages. 
 this is our next plan 
+
+next big thing we need to do is adding the microinteraction or transistion effect or more live web application. 
+next we need to focus on the complete mobile responsiveness and mobile responsive webapplication.
+needs to update the v3 design and details of the frontend.

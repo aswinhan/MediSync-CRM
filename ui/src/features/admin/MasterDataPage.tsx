@@ -348,7 +348,7 @@ export function MasterDataPage() {
 
   return (
     <div className="flex flex-col gap-lg">
-      <header className="flex flex-wrap items-start justify-between gap-md">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
         <div className="flex flex-col gap-xs">
           <h1 className="font-headline text-headline-display text-on-surface">Master Data</h1>
           <p className="font-body text-body-md text-on-surface-muted">

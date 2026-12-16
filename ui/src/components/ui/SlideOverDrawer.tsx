@@ -67,22 +67,22 @@ export function SlideOverDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
       role="presentation"
     >
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-subtle transition-opacity"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-subtle animate-backdrop-in"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative z-10 w-full ${resolvedWidthClass} shrink-0 max-h-[90vh] bg-surface border border-border-subtle rounded-xl shadow-overlay flex flex-col overflow-hidden`}
+        className={`relative z-10 w-[calc(100vw-1.5rem)] sm:w-full ${resolvedWidthClass} shrink-0 max-h-[90dvh] bg-surface border border-border-subtle rounded-xl shadow-overlay flex flex-col overflow-hidden animate-modal-in`}
       >
-        <header className="px-6 py-4 border-b border-border-subtle bg-surface-subtle/40 flex items-center justify-between gap-sm shrink-0">
+        <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border-subtle bg-surface-subtle/40 flex items-center justify-between gap-sm shrink-0">
           <div className="flex flex-wrap items-center gap-sm min-w-0">
             <h2
               id={titleId}
@@ -103,12 +103,12 @@ export function SlideOverDrawer({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-md">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-md">
           {children}
         </div>
 
         {footer && (
-          <footer className="px-6 py-4 border-t border-border-subtle bg-surface-subtle/30 flex items-center justify-end gap-sm shrink-0">
+          <footer className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-border-subtle bg-surface-subtle/30 flex flex-wrap items-center justify-end gap-sm shrink-0">
             {footer}
           </footer>
         )}

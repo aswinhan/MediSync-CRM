@@ -896,8 +896,8 @@ export function AuditLogPage() {
   return (
     <div className="flex flex-col gap-lg">
       {/* Page Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-md">
-        <div className="flex flex-col gap-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+        <div className="flex flex-col gap-xs min-w-0">
           <div className="flex flex-wrap items-center gap-sm">
             <h1 className="font-headline text-headline-display text-on-surface">
               Activity Audit Trail
@@ -920,7 +920,7 @@ export function AuditLogPage() {
         </div>
 
         {isSuperAdmin && (
-          <div className="flex flex-wrap items-center gap-sm">
+          <div className="flex flex-wrap items-center gap-sm w-full sm:w-auto shrink-0">
             {selectedEvents.length > 0 && (
               <Button
                 variant={BUTTON_VARIANT.DESTRUCTIVE}
@@ -947,9 +947,9 @@ export function AuditLogPage() {
       {/* Telemetry KPI Row matching DashboardPage anatomy */}
       <section
         aria-label="Audit telemetry summary"
-        className="grid grid-cols-1 gap-md sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <article className="bg-surface border border-border-subtle border-t-3 border-t-primary rounded-lg p-lg flex flex-col justify-between gap-sm">
+        <article className="bg-surface border border-border-subtle border-t-3 border-t-primary rounded-lg p-4 sm:p-lg flex flex-col justify-between gap-sm kpi-card-interactive">
           <div className="flex items-start justify-between gap-sm">
             <span className="font-body text-body-sm text-on-surface-muted font-medium">
               Recorded Immutable Events
@@ -1023,8 +1023,8 @@ export function AuditLogPage() {
         aria-label="Search and filter audit events"
         className="bg-surface border border-border-subtle rounded-lg p-md flex flex-col gap-md"
       >
-        <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="relative flex-1 min-w-70">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-sm">
+          <div className="relative w-full sm:flex-1 min-w-0">
             <Search
               className="size-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -1343,7 +1343,7 @@ export function AuditLogPage() {
                   <tr
                     key={row.id}
                     className={[
-                      'hover:bg-surface-subtle/60 transition-colors',
+                      'hover:bg-surface-subtle/60 table-row-interactive',
                       eventIdParam && row.original.id.toLowerCase() === eventIdParam.toLowerCase()
                         ? 'bg-primary-subtle/35 ring-1 ring-inset ring-primary/40'
                         : '',

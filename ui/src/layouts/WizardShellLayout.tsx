@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import {
   AlertCircle,
@@ -73,8 +73,8 @@ function renderAutosaveFeedback(
 ) {
   if (autosaveState === AUTOSAVE_STATE.SAVING) {
     return (
-      <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-on-surface-muted shrink-0">
-        <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+      <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-on-secondary/80 shrink-0">
+        <Loader2 className="size-4 animate-spin text-indigo-300" aria-hidden="true" />
         <span>Saving draft...</span>
       </span>
     );
@@ -82,7 +82,7 @@ function renderAutosaveFeedback(
 
   if (autosaveState === AUTOSAVE_STATE.ERROR) {
     return (
-      <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-error shrink-0">
+      <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-rose-300 shrink-0">
         <AlertCircle className="size-4" aria-hidden="true" />
         <span>Autosave failed</span>
       </span>
@@ -91,7 +91,7 @@ function renderAutosaveFeedback(
 
   if (autosaveState === AUTOSAVE_STATE.SAVED) {
     return (
-      <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-on-success-subtle shrink-0">
+      <span className="hidden sm:inline-flex items-center gap-xs text-body-sm text-emerald-300 shrink-0">
         <CloudCheck className="size-4" aria-hidden="true" />
         <span>{autosaveTimestampLabel}</span>
       </span>
@@ -155,53 +155,74 @@ export function WizardShellLayout({
     ),
   );
   const isAllCompleted = completedStepsCount === totalSteps;
+  const prevStepRef = useRef<number>(activeStepNumber);
+  const stepDirectionRef = useRef<'forward' | 'back'>('forward');
+
+  if (prevStepRef.current !== activeStepNumber) {
+    stepDirectionRef.current =
+      activeStepNumber >= prevStepRef.current ? 'forward' : 'back';
+  }
+
+  useEffect(() => {
+    prevStepRef.current = activeStepNumber;
+  }, [activeStepNumber]);
+
+  const stepAnimationClass =
+    stepDirectionRef.current === 'forward'
+      ? 'animate-wizard-step-forward'
+      : 'animate-wizard-step-back';
 
   return (
-    <div className="min-h-screen flex flex-col bg-neutral text-on-surface">
-      {/* Sticky 60px Top Bar */}
-      <header className="h-15 bg-surface border-b border-border sticky top-0 z-30 px-5 flex items-center justify-between gap-md shrink-0">
-        <div className="flex items-center gap-md min-w-0">
+    <div className="h-dvh overflow-hidden flex flex-col bg-neutral text-on-surface">
+      {/* Sticky 60px Top Bar (matches sidebar surface) */}
+      <header className="h-15 bg-secondary text-on-secondary border-b border-secondary-border sticky top-0 z-30 px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-md shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-md min-w-0">
           <Link
             to={backTo}
-            className="inline-flex items-center gap-xs h-9 px-sm rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-150 shrink-0"
+            aria-label={backLabel}
+            className="inline-flex items-center gap-xs h-9 px-2 sm:px-sm rounded-md text-on-secondary/80 hover:text-on-secondary hover:bg-secondary-hover font-label text-label-md transition-colors duration-150 shrink-0"
           >
             <ArrowLeft className="size-4.5" aria-hidden="true" />
-            <span>{backLabel}</span>
+            <span className="hidden md:inline">{backLabel}</span>
           </Link>
 
-          <span className="text-border" aria-hidden="true">
+          <span className="text-on-secondary/25 hidden sm:inline" aria-hidden="true">
             |
           </span>
 
-          <div className="flex items-center gap-sm min-w-0">
-            <h1 className="font-headline text-headline-md text-on-surface truncate">
+          <div className="flex items-center gap-1.5 sm:gap-sm min-w-0">
+            <h1 className="font-headline text-headline-md text-on-secondary truncate">
               {entityTitle}
             </h1>
             {entityTypeBadgeLabel && (
               <StatusBadge
                 variant={BADGE_VARIANT.PSV}
                 label={entityTypeBadgeLabel}
-                className="shrink-0"
+                className="shrink-0 hidden md:inline-flex"
               />
             )}
             <StatusBadge
               variant={PROFILE_STATUS_BADGE_MAP[entityStatus]}
               label={entityStatus}
-              className="shrink-0"
+              className="shrink-0 hidden sm:inline-flex"
             />
             {renderAutosaveFeedback(autosaveState, autosaveTimestampLabel)}
           </div>
         </div>
 
-        <div className="flex items-center gap-sm shrink-0">
-          <ThemeToggleButton />
+        <div className="flex items-center gap-1.5 sm:gap-sm shrink-0">
+          <ThemeToggleButton onDarkHeader />
 
           <Button
             variant={BUTTON_VARIANT.SECONDARY}
+            onDarkHeader
+            size="sm"
+            className="sm:h-9.5 sm:px-md sm:text-label-lg"
             isLoading={isSavingDraft}
             onClick={onSaveDraftAndExit}
           >
-            Save Draft &amp; Exit
+            <span className="sm:hidden">Save &amp; Exit</span>
+            <span className="hidden sm:inline">Save Draft &amp; Exit</span>
           </Button>
 
           {onOpenActivityLog && (
@@ -210,7 +231,7 @@ export function WizardShellLayout({
               onClick={onOpenActivityLog}
               aria-label="View Activity Log"
               title="Activity Log"
-              className="inline-flex items-center justify-center size-9 rounded-md bg-surface-input hover:bg-surface-subtle text-on-surface-muted hover:text-on-surface border border-border transition-colors duration-150"
+              className="inline-flex items-center justify-center size-8 sm:size-9 rounded-md border border-secondary-border bg-secondary-hover/70 hover:bg-secondary-hover text-on-secondary/85 hover:text-on-secondary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               <History className="size-4.5" aria-hidden="true" />
             </button>
@@ -219,6 +240,7 @@ export function WizardShellLayout({
           {onContinue && (
             <Button
               variant={BUTTON_VARIANT.PRIMARY}
+              className="hidden sm:inline-flex"
               isLoading={isContinueLoading}
               disabled={isContinueDisabled}
               onClick={onContinue}
@@ -229,9 +251,66 @@ export function WizardShellLayout({
         </div>
       </header>
 
-      {/* Wizard Body: Compact 220px Midnight Indigo-Slate Left Rail + Fluid Full-Width Content */}
-      <div className="flex-1 flex">
-        <aside className="w-55 shrink-0 bg-secondary text-on-secondary border-r border-secondary-hover p-4 flex flex-col justify-between sticky top-15 wizard-rail-height overflow-y-auto">
+      {/* Compact Mobile Horizontal Stepper (< lg) */}
+      <div className="lg:hidden bg-secondary text-on-secondary border-b border-secondary-border px-3 py-2.5 flex flex-col gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2 text-body-sm">
+          <span className="font-label text-label-sm text-on-secondary truncate">
+            {profileTypeLabel} • Step {activeStepNumber} of {totalSteps}
+          </span>
+          <span className="font-label text-label-sm text-on-secondary tabular-nums shrink-0">
+            {completionPercentage}%
+          </span>
+        </div>
+
+        <div className="w-full h-1.5 rounded-full bg-secondary-hover overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ease-out ${
+              isAllCompleted ? 'bg-success' : 'bg-primary'
+            }`}
+            style={{ width: `${completionPercentage}%` }}
+          />
+        </div>
+
+        <nav
+          aria-label="Mobile wizard steps"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        >
+          {steps.map((stepItem) => {
+            const isActive = stepItem.stepNumber === activeStepNumber;
+            const isCompleted = stepItem.state === WIZARD_STEP_STATE.COMPLETED;
+            const isError = stepItem.state === WIZARD_STEP_STATE.ERROR;
+
+            return (
+              <button
+                key={stepItem.stepNumber}
+                type="button"
+                aria-current={isActive ? 'step' : undefined}
+                onClick={() => onSelectStep(stepItem.stepNumber)}
+                className={[
+                  'shrink-0 px-2.5 py-1.5 rounded-md flex items-center gap-1.5 font-label text-label-sm transition-colors duration-150',
+                  isActive
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : isCompleted
+                      ? 'bg-secondary-hover/80 text-on-secondary'
+                      : isError
+                        ? 'bg-error/20 text-error'
+                        : 'bg-secondary-hover/40 text-on-secondary/75',
+                ].join(' ')}
+              >
+                <span className="tabular-nums">{stepItem.stepNumber}.</span>
+                <span className="whitespace-nowrap">{stepItem.title}</span>
+                {isCompleted && !isActive && (
+                  <Check className="size-3.5 text-success shrink-0" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Wizard Body: Compact 220px Midnight Indigo-Slate Left Rail (lg+) + Fluid Full-Width Content */}
+      <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+        <aside className="hidden lg:flex w-55 shrink-0 h-full bg-secondary text-on-secondary border-r border-secondary-border p-4 flex-col justify-between overflow-y-auto">
           <div className="flex flex-col gap-5">
             {/* Rail Header + Overall Progress */}
             <div className="flex flex-col gap-1.5">
@@ -343,9 +422,12 @@ export function WizardShellLayout({
           </div>
         </aside>
 
-        {/* Fluid Full-Width Content Canvas (max-w-360, 20px padding) */}
-        <main className="flex-1 min-w-0 p-5">
-          <div className="w-full max-w-360 mx-auto flex flex-col gap-4">
+        {/* Fluid Full-Width Content Canvas (max-w-360, responsive padding) */}
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto p-3.5 sm:p-5">
+          <div
+            key={activeStepNumber}
+            className={`w-full max-w-360 mx-auto flex flex-col gap-4 ${stepAnimationClass}`}
+          >
             {children ?? <Outlet />}
           </div>
         </main>
